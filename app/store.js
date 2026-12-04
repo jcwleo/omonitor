@@ -258,6 +258,7 @@ export function viewSession(T, reqs, now) {
   const lastErr = T.lastError || (T.turns || []).at(-1)?.error?.message || '';
   const o = {
     id: T.id, name: T.name || T.preview?.slice(0, 30) || '이름 없는 세션', cwd: shortPath(T.cwd), projectName: projOf(T),
+    spin: col === 'working', showDot: col !== 'working',
     model: (T.settings?.model || '').replace(/^.*\//, ''), col, statusColor: c.color, statusLabel: col === 'idle' && T.status?.type && T.status.type !== 'idle' ? T.status.type : c.label,
     elapsed: dur(now - (T.createdAt || now)), updatedAgo: ago(now - (T.updatedAt || now)), actLabel, actCode,
     // A collapsed card shows one time. Columns are ordered by last activity, so resting sessions show that; running and
