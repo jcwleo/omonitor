@@ -116,7 +116,7 @@ header{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-widt
 .list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -4px}
 .row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;height:${ROW}px;padding-right:6px;border-radius:var(--r-sm,6px)}
 .row:hover{background:var(--hover)}
-.row[aria-pressed=true]{background:var(--sel)}
+.row[aria-pressed=true]{background:var(--pick)}
 .row svg{flex:none;fill:none;stroke-width:1.6;stroke-linecap:round}
 .refs{flex:0 1 auto;max-width:55%;min-width:0;display:flex;gap:3px;overflow:hidden}
 .refs:empty{display:none}
@@ -131,7 +131,7 @@ header{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-widt
 .trees-head{display:flex;align-items:center;gap:5px;padding:2px 6px 3px;font-size:12px;font-weight:600;color:var(--fg3)}
 .trees-head .n{font:500 11px var(--mono);color:var(--fg2);background:var(--sel);border-radius:999px;padding:0 6px}
 .tree{display:flex;align-items:center;gap:6px;min-width:0;min-height:26px;padding:0 6px;border-radius:var(--r-sm,6px);font-size:12px}
-.tree.here{background:var(--sel)}
+.tree.here{background:var(--pick)}
 .tree svg{flex:none;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .tree svg.m{color:var(--fg3)}.tree svg.w{color:var(--acc-fg)}
 .tree .b{flex:0 1 auto;min-width:0;font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

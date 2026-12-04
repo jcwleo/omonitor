@@ -53,7 +53,7 @@ html,body{margin:0;height:var(--root-h, 100%);background:#161618;overflow:hidden
 /* UI text uses the system sans (SF, Apple SD Gothic Neo for Hangul). Code, paths, diffs and the terminal keep the terminal
    font of iTerm2's default profile (MesloLGS NF); Menlo and JetBrains Mono stand in where it is not installed. */
 :root{--term:"MesloLGS NF",Menlo,"JetBrains Mono",ui-monospace,monospace;--font-ui:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",system-ui,sans-serif;--font-body:var(--font-ui);--font-heading:var(--font-ui);--font-heading-weight:500}
-.mc{--bg:#161618;--bg2:#222225;--side:#111113;--card:#1c1c1f;--sel:rgba(255,255,255,.07);--seg:rgba(255,255,255,.09);--seg-shadow:none;--msg:rgba(255,255,255,.055);--fg:#ececee;--fg2:#a9a9ae;--fg3:#85858b;--line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.06);--line2:rgba(255,255,255,.13);--line3:rgba(255,255,255,.22);--hover:rgba(255,255,255,.045);--tint:rgba(255,255,255,.035);--acc:#94bce3;--acc-fg:#a9c9ea;--acc-tint:rgba(148,188,227,.16);--on-acc:#161618;--on-warn:#111;--warn:oklch(0.8 0.12 78);--warn-line:oklch(0.8 0.12 78 / .32);--warn-tint:oklch(0.8 0.12 78 / .08);--err:oklch(0.66 0.16 25);--err-fg:oklch(0.78 0.11 25);--err-line:oklch(0.66 0.16 25 / .4);--err-tint:oklch(0.66 0.16 25 / .1);--idle:#85858b;--arch:#5a5a60;--add-bg:oklch(0.72 0.13 155 / .11);--add-fg:oklch(0.82 0.09 155);--del-bg:oklch(0.66 0.16 25 / .11);--del-fg:oklch(0.8 0.08 25);--mono:var(--term);--r-sm:6px;--r-md:8px;--r:10px;--r-lg:14px;--radius-sm:6px;--radius-md:8px;--radius-lg:14px;--shadow-lg:0 24px 64px -20px rgba(0,0,0,.7),inset 0 1px rgba(255,255,255,.04);--color-bg:#161618;--color-text:#ececee;--color-surface:rgba(255,255,255,.04);--color-accent:#94bce3;--color-accent-600:#a9c9ea;--color-accent-700:#bfd6ee;--color-divider:rgba(255,255,255,.1)}
+.mc{--bg:#161618;--bg2:#222225;--side:#111113;--card:#1c1c1f;--sel:rgba(255,255,255,.07);--pick:var(--sel);--seg:rgba(255,255,255,.09);--seg-shadow:none;--msg:rgba(255,255,255,.055);--fg:#ececee;--fg2:#a9a9ae;--fg3:#85858b;--line:rgba(255,255,255,.09);--line-soft:rgba(255,255,255,.06);--line2:rgba(255,255,255,.13);--line3:rgba(255,255,255,.22);--hover:rgba(255,255,255,.045);--tint:rgba(255,255,255,.035);--acc:#94bce3;--acc-fg:#a9c9ea;--acc-tint:rgba(148,188,227,.16);--on-acc:#161618;--on-warn:#111;--warn:oklch(0.8 0.12 78);--warn-line:oklch(0.8 0.12 78 / .32);--warn-tint:oklch(0.8 0.12 78 / .08);--err:oklch(0.66 0.16 25);--err-fg:oklch(0.78 0.11 25);--err-line:oklch(0.66 0.16 25 / .4);--err-tint:oklch(0.66 0.16 25 / .1);--idle:#85858b;--arch:#5a5a60;--add-bg:oklch(0.72 0.13 155 / .11);--add-fg:oklch(0.82 0.09 155);--del-bg:oklch(0.66 0.16 25 / .11);--del-fg:oklch(0.8 0.08 25);--mono:var(--term);--r-sm:6px;--r-md:8px;--r:10px;--r-lg:14px;--radius-sm:6px;--radius-md:8px;--radius-lg:14px;--shadow-lg:0 24px 64px -20px rgba(0,0,0,.7),inset 0 1px rgba(255,255,255,.04);--color-bg:#161618;--color-text:#ececee;--color-surface:rgba(255,255,255,.04);--color-accent:#94bce3;--color-accent-600:#a9c9ea;--color-accent-700:#bfd6ee;--color-divider:rgba(255,255,255,.1)}
 .mc[data-theme="light"]{--bg:#fcfcfc;--bg2:#fff;--side:#f5f5f6;--card:#fff;--sel:rgba(24,24,27,.07);--seg:#fff;--seg-shadow:0 1px 2px rgba(0,0,0,.08),0 0 0 1px rgba(24,24,27,.06);--msg:rgba(24,24,27,.05);--fg:#27272a;--fg2:#52525b;--fg3:#6b6b74;--line:rgba(24,24,27,.1);--line-soft:rgba(24,24,27,.065);--line2:rgba(24,24,27,.15);--line3:rgba(24,24,27,.26);--hover:rgba(24,24,27,.04);--tint:rgba(24,24,27,.03);--acc:#5980a6;--acc-fg:#416180;--acc-tint:rgba(89,128,166,.13);--on-acc:#fff;--warn:oklch(0.62 0.14 62);--warn-line:oklch(0.62 0.14 62 / .4);--warn-tint:oklch(0.8 0.13 75 / .14);--err:oklch(0.58 0.2 25);--err-fg:oklch(0.5 0.18 25);--err-line:oklch(0.58 0.2 25 / .4);--err-tint:oklch(0.58 0.2 25 / .08);--idle:#71717a;--arch:#a1a1aa;--add-bg:oklch(0.7 0.15 155 / .14);--add-fg:oklch(0.42 0.11 155);--del-bg:oklch(0.58 0.2 25 / .1);--del-fg:oklch(0.47 0.16 25);--shadow-lg:0 24px 64px -24px rgba(0,0,0,.35),0 0 0 1px rgba(24,24,27,.04);--color-bg:#fcfcfc;--color-text:#27272a;--color-surface:#fff;--color-accent:#5980a6;--color-accent-600:#4d7397;--color-accent-700:#416180;--color-divider:rgba(24,24,27,.14)}
 .mc a{color:var(--acc-fg)}.mc a:hover{color:var(--fg)}
 /* Chat markdown in opencode2's default theme colors (opencode.json): emphasis is color, not boxes. Purple headings,
@@ -413,6 +413,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <div onClick="{{ closeThemePick }}" style="position:absolute;inset:0;z-index:{{ tpZ }}">
 <div data-theme-pick="1" role="dialog" aria-label="테마" onClick="{{ stop }}" style="animation:{{ tpAnim }};transform-origin:{{ tpOrigin }};position:absolute;top:{{ tpTop }};right:{{ tpRight }};bottom:{{ tpBottom }};left:{{ tpLeft }};width:{{ tpW }};max-height:{{ tpMaxH }};box-sizing:border-box;background:var(--bg2);border:1px solid var(--line2);border-radius:{{ tpRadius }};box-shadow:var(--shadow-lg);display:flex;flex-direction:column;overflow:hidden">
 <div style="flex:none;display:flex;align-items:center;gap:8px;padding:6px 4px 6px 12px;border-bottom:1px solid var(--line-soft)"><span style="font-size:13.5px;font-weight:600">테마</span><div role="group" aria-label="모드" style="margin-left:auto;display:flex;gap:2px;padding:2px;border-radius:var(--r-md);background:var(--tint)"><sc-for list="{{ tpModes }}" as="m" hint-placeholder-count="3"><button data-press="btn" type="button" onClick="{{ m.onTap }}" aria-pressed="{{ m.on }}" style="all:unset;cursor:pointer;display:flex;align-items:center;min-height:{{ tpModeH }};padding:0 8px;border-radius:var(--r-sm);font-size:12.5px;font-weight:500;color:{{ m.fg }};background:{{ m.bg }};box-shadow:{{ m.shadow }}" style-hover="color:var(--fg)">{{ m.label }}</button></sc-for></div><button data-press="btn" type="button" onClick="{{ closeThemePick }}" aria-label="닫기" style="all:unset;cursor:pointer;width:{{ tpModeH }};height:{{ tpModeH }};display:grid;place-items:center;color:var(--fg2)">✕</button></div>
+<div style="flex:none;padding:2px 2px 0"><label class="mc-enter-pref">선명하게<small>{{ tpVividHint }}</small><input type="checkbox" role="switch" aria-label="선명하게" checked="{{ tpVivid }}" onChange="{{ toggleVivid }}"></label></div>
 <sc-if value="{{ tpHasOnly }}"><div style="flex:none;padding:6px 12px 0;font-size:12px;color:var(--fg3)">{{ tpOnly }}</div></sc-if>
 <div data-theme-list="1" style="flex:1 1 auto;min-height:0;overflow:auto;padding:4px 4px {{ tpPadBottom }}">
 <sc-for list="{{ tpItems }}" as="t" hint-placeholder-count="8"><button data-press="row" type="button" data-theme-name="{{ t.name }}" onClick="{{ t.onTap }}" aria-pressed="{{ t.on }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;min-height:{{ tpRowH }};padding:0 8px;border-radius:var(--r-md);background:{{ t.bg }}" style-hover="background:var(--hover)"><span aria-hidden="true" style="flex:none;display:flex;align-items:center;gap:3px;height:20px;padding:0 6px;border-radius:5px;background:{{ t.swBg }};box-shadow:inset 0 0 0 1px var(--line2)"><sc-for list="{{ t.dots }}" as="d"><span style="width:6px;height:6px;border-radius:50%;background:{{ d.c }}"></span></sc-for></span><span style="flex:1;min-width:0;font:13px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.label }}</span><sc-if value="{{ t.hasNote }}"><span style="font-size:12px;color:var(--fg3);white-space:nowrap">{{ t.note }}</span></sc-if><span style="flex:none;width:14px;text-align:center;font-size:13px;color:var(--acc-fg)">{{ t.check }}</span></button></sc-for>
@@ -597,7 +598,7 @@ const SAVED_THEME = (() => {
 })();
 class Component extends DCLogic {
   state = { v: 0, now: Date.now(), w: window.innerWidth, view: 'board', selId: null, backTo: 'board', drawer: false, drawerMounted: false,
-    theme: SAVED_THEME.scheme || null, themeName: SAVED_THEME.name || 'omonitor', themeMode: SAVED_THEME.mode || 'dark', themePick: false,
+    theme: SAVED_THEME.scheme || null, themeName: SAVED_THEME.name || 'omonitor', themeMode: SAVED_THEME.mode || 'dark', themeVivid: !!SAVED_THEME.vivid, themePick: false,
     ipadEnterSends: false,
     pal: null, sheet: null, dialog: null, viewer: null, menu: false, umenu: null, selMode: false, sel: {}, multiText: '', grouped: false, groupOpen: {}, lg: true, lgC: {}, lgOpen: {}, lgWt: {}, panels: { left: false, right: false }, colC: {}, secC: { archived: true },
     exp: {}, agentOpen: {}, stepsOpen: {}, doneOpen: null, runFold: false, escArmed: null, allC: false, rtab: 'todo', ptab: 'tl', q: '', lf: 'all', focus: -1, pf: null, speedIdx: 0,
@@ -917,11 +918,11 @@ class Component extends DCLogic {
   setTheme(patch, vt) {
     const TH = this.TH;
     if (!TH) return;
-    const s = this.state, mode = patch.mode || s.themeMode, want = patch.name || s.themeName;
+    const s = this.state, mode = patch.mode || s.themeMode, want = patch.name || s.themeName, vivid = 'vivid' in patch ? patch.vivid : s.themeVivid;
     const name = TH.NAMES.includes(want) ? want : TH.DEFAULT, scheme = TH.schemeOf(name, mode, this.darkMq.matches);
-    const { css, bg } = TH.themeCss(name, scheme);
-    try { localStorage.setItem('mc.theme', JSON.stringify({ name, mode, scheme, css, bg })); } catch {}
-    const apply = () => new Promise((done) => { paintTheme(css, bg); this.setState({ themeName: name, themeMode: mode, theme: scheme }, done); });
+    const { css, bg } = TH.themeCss(name, scheme, vivid);
+    try { localStorage.setItem('mc.theme', JSON.stringify({ name, mode, vivid, scheme, css, bg })); } catch {}
+    const apply = () => new Promise((done) => { paintTheme(css, bg); this.setState({ themeName: name, themeMode: mode, themeVivid: vivid, theme: scheme }, done); });
     if (vt) this.viewTransition(apply); else apply();
   }
   openThemePick() {
@@ -949,9 +950,9 @@ class Component extends DCLogic {
     if (!s.themePick || !TH) return { themePickOpen: false, tpItems: [], tpModes: [] };
     const dark = this.darkMq.matches, only = TH.onlyMode(s.themeName);
     const tpItems = TH.NAMES.map((name) => {
-      const on = name === s.themeName, one = TH.onlyMode(name), sw = TH.swatch(name, TH.schemeOf(name, s.themeMode, dark));
+      const on = name === s.themeName, one = TH.onlyMode(name), sw = TH.swatch(name, TH.schemeOf(name, s.themeMode, dark), s.themeVivid);
       return {
-        name, label: name, on: on ? 'true' : 'false', bg: on ? 'var(--sel)' : 'transparent', check: on ? '✓' : '',
+        name, label: name, on: on ? 'true' : 'false', bg: on ? 'var(--pick)' : 'transparent', check: on ? '✓' : '',
         swBg: sw.bg, dots: sw.dots.map((c, i) => ({ key: String(i), c })),
         note: name === TH.DEFAULT ? '기본' : one ? `${MODE_LABEL[one]} 전용` : '', hasNote: name === TH.DEFAULT || !!one,
         onTap: () => this.setTheme({ name }, true),
@@ -965,6 +966,8 @@ class Component extends DCLogic {
     return {
       themePickOpen: true, tpItems, tpModes, closeThemePick: () => this.setState({ themePick: false }),
       tpHasOnly: !!only, tpOnly: only ? `이 테마는 ${MODE_LABEL[only]} 모드만 있습니다` : '', tpKeys: !isPhone && !COARSE,
+      tpVivid: s.themeVivid, toggleVivid: () => this.setTheme({ vivid: !this.state.themeVivid }, true),
+      tpVividHint: s.themeName === TH.DEFAULT ? '기본 테마는 이미 선명합니다' : s.theme === 'light' ? '배경은 밝게, 글자는 진하게' : '배경은 어둡게, 글자는 밝게',
       tpRowH: isPhone ? '44px' : '34px', tpZ: isPhone ? '72' : '45', tpModeH: isPhone ? '36px' : '28px',
       ...(isPhone
         ? { tpTop: 'auto', tpRight: '0', tpBottom: '0', tpLeft: '0', tpW: 'auto', tpMaxH: '62%', tpRadius: 'var(--r-lg) var(--r-lg) 0 0', tpAnim: 'mcSheet var(--dur-slow) var(--ease-out)', tpOrigin: '50% 100%', tpPadBottom: 'max(12px, env(safe-area-inset-bottom))' }
@@ -1646,7 +1649,7 @@ class Component extends DCLogic {
     const pick = (x) => setCwd(x.isParent ? `${x.path}/` : x.path);
     groups = groups.map((g) => ({ label: g.label, items: g.items.map((x) => {
       const idx = i++, on = idx === active, fav = favs.includes(x.p);
-      return { ...x, idx, bg: on ? 'var(--sel)' : 'transparent',
+      return { ...x, idx, bg: on ? 'var(--pick)' : 'transparent',
         onTap: (e) => { e.preventDefault(); pick(x); },
         star: fav ? '★' : '☆', starColor: fav ? 'var(--warn)' : 'var(--fg3)', starTitle: fav ? '즐겨찾기 해제' : '즐겨찾기',
         onStar: (e) => { e.preventDefault(); e.stopPropagation(); toggleFav(x.p); } };
@@ -1708,7 +1711,7 @@ class Component extends DCLogic {
       // stay for an iOS that still lays the page under it. Phone bars pad themselves; the wider layouts (iPad) start
       // below it here.
       safeTop: isPhone ? '0px' : 'env(safe-area-inset-top)',
-      openThemePick: () => this.openThemePick(), themeLabel: `${s.themeName} · ${MODE_LABEL[s.themeMode] || '다크'}`,
+      openThemePick: () => this.openThemePick(), themeLabel: `${s.themeName} · ${MODE_LABEL[s.themeMode] || '다크'}${s.themeVivid ? ' · 선명' : ''}`,
       ...this.themePickVals(s, isPhone),
       openPalette: () => this.setState({ pal: { q: '', idx: 0 } }), openNew: () => this.setState({ sheet: this.newSheet() }),
       serverInfo: this.info || '', skel: [1, 2, 3, 4, 5].slice(0, isPhone ? 1 : isDesk ? 5 : 4).map((k) => ({ h1: `${120 + (k % 3) * 40}px`, h2: `${80 + (k % 2) * 60}px` })),
@@ -1807,7 +1810,7 @@ class Component extends DCLogic {
         this.setState({ ipadEnterSends: on });
       },
       prefsOpen: s.prefs && !isPhone, togglePrefs: () => this.setState((x) => ({ prefs: !x.prefs })), closePrefs: () => this.setState({ prefs: false }),
-      prefsBg: s.prefs ? 'var(--sel)' : 'transparent', prefsTop: `calc(${connState === 'reconnecting' ? 97 : 52}px + env(safe-area-inset-top))`,
+      prefsBg: s.prefs ? 'var(--pick)' : 'transparent', prefsTop: `calc(${connState === 'reconnecting' ? 97 : 52}px + env(safe-area-inset-top))`,
       // Push on this device: finished, failed and waiting sessions reach it even with the app closed (app/push.js).
       pushOn: s.push.on, pushTrack: s.push.on ? 'var(--acc)' : 'var(--line3)', pushX: s.push.on ? '12px' : '0px',
       pushDisabled: !s.push.ready || s.push.busy || (!s.push.on && !!s.push.why), pushOpacity: !s.push.ready || (!s.push.on && s.push.why) ? '.55' : '1',
@@ -1822,8 +1825,8 @@ class Component extends DCLogic {
       openDrawer: () => { this.setState({ drawerMounted: true }); requestAnimationFrame(() => this.setState({ drawer: true })); },
       closeDrawer: () => this.setState({ drawer: false }),
       drawerMounted: s.drawerMounted && isPhone, drawerX: s.drawer ? '0%' : '-102%', drawerO: s.drawer ? '1' : '0', drawerPE: s.drawer ? 'auto' : 'none',
-      hasProjectFilter: !!s.pf, projectFilter: s.pf || '', clearProjectFilter: () => this.setState({ pf: null, drawer: false }), allProjBg: s.pf ? 'transparent' : 'var(--sel)',
-      projects: Object.entries([...st.s.threads.values()].reduce((m, T) => { const p = S.projOf(T); m[p] = (m[p] || 0) + 1; return m; }, {})).map(([name, n]) => ({ name, count: String(n), bg: s.pf === name ? 'var(--sel)' : 'transparent', fg: s.pf === name ? 'var(--fg)' : 'var(--fg2)', onTap: () => this.setState({ pf: s.pf === name ? null : name, drawer: false }) })),
+      hasProjectFilter: !!s.pf, projectFilter: s.pf || '', clearProjectFilter: () => this.setState({ pf: null, drawer: false }), allProjBg: s.pf ? 'transparent' : 'var(--pick)',
+      projects: Object.entries([...st.s.threads.values()].reduce((m, T) => { const p = S.projOf(T); m[p] = (m[p] || 0) + 1; return m; }, {})).map(([name, n]) => ({ name, count: String(n), bg: s.pf === name ? 'var(--pick)' : 'transparent', fg: s.pf === name ? 'var(--fg)' : 'var(--fg2)', onTap: () => this.setState({ pf: s.pf === name ? null : name, drawer: false }) })),
       speedLabel: SPEEDS[s.speedIdx] === 0 ? '정지' : `${SPEEDS[s.speedIdx]}×`,
       cycleSpeed: () => { const n = (s.speedIdx + 1) % SPEEDS.length; this.client.setSpeed(SPEEDS[n]); this.setState({ speedIdx: n }); },
       simDisconnect: () => { this.client.simulateDisconnect(); this.setState({ drawer: false }); },
@@ -1892,7 +1895,7 @@ class Component extends DCLogic {
     const listRow = (v) => {
       const i = rowAt++;
       return { ...v, ...termMark(v.id), showProj: !s.lg, mini: v.hasReq ? v.reqKind : v.hasTodo ? `${v.todoText} ${v.phaseName}` : v.actLabel, miniColor: v.hasReq ? 'var(--warn)' : 'var(--fg3)',
-        bg: v.id === s.selId ? 'var(--sel)' : 'transparent', ring: s.view === 'session' && s.focus === i ? '2px solid var(--acc)' : 'none', onTap: () => this.openSession(v.id),
+        bg: v.id === s.selId ? 'var(--pick)' : 'transparent', ring: s.view === 'session' && s.focus === i ? '2px solid var(--acc)' : 'none', onTap: () => this.openSession(v.id),
         nameW: v.unseen ? '600' : '500' };
     };
     const counts = Object.fromEntries(S.COLS.map((c) => [c.key, allViews.filter((v) => v.col === c.key).length]));
@@ -1903,14 +1906,14 @@ class Component extends DCLogic {
     const wtRows = (git) => (git?.worktrees || []).filter((w) => !w.missing).map((w) => {
       const n = wtUse.get(w.path) || 0, ab = [w.ahead && `↑${w.ahead}`, w.behind && `↓${w.behind}`].filter(Boolean).join(' ');
       return { key: w.path, branch: w.branch || `HEAD 분리됨${w.head ? ` · ${w.head.slice(0, 7)}` : ''}`, isMain: w.main, isWt: !w.main,
-        where: w.main ? '기본 체크아웃' : '', whereFont: 'var(--font-ui)', bg: w.path === selTree ? 'var(--sel)' : 'transparent',
+        where: w.main ? '기본 체크아웃' : '', whereFont: 'var(--font-ui)', bg: w.path === selTree ? 'var(--pick)' : 'transparent',
         ab, hasAB: !!ab, ch: w.changes ? `변경 ${w.changes}` : '', hasCh: !!w.changes, use: n ? `세션 ${n}` : '', hasUse: n > 0,
         title: [S.shortPath(w.path), w.upstream && `${w.upstream} 기준 ↑${w.ahead} ↓${w.behind}`, w.changes ? `커밋하지 않은 변경 ${w.changes}개` : '변경 없음'].filter(Boolean).join('\n') };
     });
     Object.assign(vals, {
       q: s.q, onQ: (e) => this.setState({ q: e.target.value }),
       listFilters: [{ key: 'all', label: '전체', color: 'var(--fg)', n: allViews.length - counts.archived }, ...S.COLS.map((c) => ({ key: c.key, label: c.label, color: c.color, n: counts[c.key] }))].map((f) => ({
-        label: f.label, count: String(f.n), dot: f.color, bd: listFilter === f.key ? 'transparent' : 'var(--line-soft)', bg: listFilter === f.key ? 'var(--sel)' : 'transparent', fg: listFilter === f.key ? 'var(--fg)' : 'var(--fg2)', onTap: () => this.setState({ lf: f.key }) })),
+        label: f.label, count: String(f.n), dot: f.color, bd: listFilter === f.key ? 'transparent' : 'var(--line-soft)', bg: listFilter === f.key ? 'var(--pick)' : 'transparent', fg: listFilter === f.key ? 'var(--fg)' : 'var(--fg2)', onTap: () => this.setState({ lf: f.key }) })),
       listGroups: groups.map((g, gi) => {
         const rv = g.all.find((v) => v.hasRepoBranch) || {}, wtOpen = s.lg && !!s.lgWt[g.name] && !!rv.hasRepoWt;
         return {
@@ -1925,7 +1928,7 @@ class Component extends DCLogic {
         // Grouped, each project is a card: a header band, a rule, then its sessions.
         gap: s.lg && gi ? '8px' : '0px', pad: s.lg ? '3px' : '0px', box: s.lg ? '1px solid var(--line)' : '0', boxBg: s.lg ? 'var(--card)' : 'transparent',
         divider: s.lg ? '1px solid var(--line-soft)' : '0', bodyGap: s.lg ? '3px' : '0px',
-        bg: g.folded && g.all.some((v) => v.id === s.selId) ? 'var(--sel)' : 'transparent', anim: s.lg ? 'mcDrop var(--dur) var(--ease-out)' : 'none',
+        bg: g.folded && g.all.some((v) => v.id === s.selId) ? 'var(--pick)' : 'transparent', anim: s.lg ? 'mcDrop var(--dur) var(--ease-out)' : 'none',
         items: g.shown.map(listRow),
         hasMore: s.lg && !g.folded && g.all.length > GROUP_CAP, moreLabel: g.more ? `최근 ${GROUP_CAP}개만 보기` : `${g.all.length - GROUP_CAP}개 더 보기`,
         onToggle: () => this.setListPrefs((x) => ({ lgC: { ...x.lgC, [g.name]: !g.folded || undefined } })),
@@ -1985,7 +1988,7 @@ class Component extends DCLogic {
       const tabsDef = [['todo', 'Todo', sel.hasTodo ? sel.todoText : ''], ['agents', '에이전트', sel.agents.length ? String(sel.agents.length) : ''], ['diff', '변경', diff.length ? String(diff.length) : ''], ['git', 'Git', ''], ['terminal', '터미널', termOf.has(T.id) ? '●' : '']];
       const rtab = s.rtab, ptab = s.ptab;
       const panel = isPhone ? ptab : rtab;
-      const mkTab = (cur, set) => ([k, label, count]) => ({ label, count, fg: cur === k ? 'var(--fg)' : 'var(--fg3)', bg: cur === k ? 'var(--sel)' : 'transparent', onTap: () => this.setState({ [set]: k }) });
+      const mkTab = (cur, set) => ([k, label, count]) => ({ label, count, fg: cur === k ? 'var(--fg)' : 'var(--fg3)', bg: cur === k ? 'var(--pick)' : 'transparent', onTap: () => this.setState({ [set]: k }) });
       Object.assign(vals, {
         sel, selItems: items, selItemsEmpty: items.length === 0 && !T.revert, agentName: 'opencode', onUserMsg: this.openUserMenu,
         // A staged revert: what it took back, until the next message commits it or 되살리기 clears it.
@@ -2336,6 +2339,7 @@ class Component extends DCLogic {
       const actions = [
         ['새 세션', 'N', () => this.setState({ sheet: this.newSheet() })], ['보드로 이동', '⌥1 · g b', () => this.go('board')],
         ['세션 화면으로 이동', '⌥2 · g s', () => this.go('session')], ['터미널 관리로 이동', '⌥3 · g t', () => this.go('terminals')], ['테마 선택…', s.themeName, () => this.openThemePick()], [`${theme === 'dark' ? '라이트' : '다크'} 모드로 전환`, '', () => this.setTheme({ mode: theme === 'dark' ? 'light' : 'dark' }, true)],
+        [`테마 선명하게 ${s.themeVivid ? '끄기' : '켜기'}`, '', () => this.setTheme({ vivid: !s.themeVivid }, true)],
         ...(q && this.TH ? this.TH.NAMES.map((n) => [`테마: ${n}`, '', () => this.setTheme({ name: n }, true)]) : []),
         ['여러 세션에 메시지 보내기', '', () => this.setState({ view: 'board', selMode: true, sel: {} })],
         ...(s.view === 'session' && T ? [['발화로 이동…', '이 세션의 내 메시지', () => this.openPrompts(T.id)]] : []),
@@ -2352,7 +2356,7 @@ class Component extends DCLogic {
       const flat = PT ? prompts : [...sess, ...actions];
       const idx = Math.min(pal.idx, Math.max(0, flat.length - 1));
       let k = 0;
-      const row = (x) => { const i = k++; return { row: true, ...x, bg: i === idx ? 'var(--sel)' : 'transparent', onTap: (e) => { e.preventDefault(); this.setState({ pal: null }); x.run(); } }; };
+      const row = (x) => { const i = k++; return { row: true, ...x, bg: i === idx ? 'var(--pick)' : 'transparent', onTap: (e) => { e.preventDefault(); this.setState({ pal: null }); x.run(); } }; };
       const items = [];
       if (prompts.length) { items.push({ head: true, label: '내 메시지' }); prompts.forEach((x) => items.push(row(x))); }
       if (!PT && sess.length) { items.push({ head: true, label: '세션' }); sess.forEach((x) => items.push(row(x))); }

@@ -164,7 +164,7 @@ class Component extends DCLogic {
     let i = 0;
     const groups = raw.map((g) => ({ label: g.label, items: g.items.map((it) => {
       const idx = i++, on = idx === active;
-      return { idx, label: it.label || `/${it.name}`, desc: it.desc || '', user: it.source === 'user', bg: on ? 'var(--sel)' : 'transparent', onTap: (e) => { e.preventDefault(); this.pick(it); } };
+      return { idx, label: it.label || `/${it.name}`, desc: it.desc || '', user: it.source === 'user', bg: on ? 'var(--pick)' : 'transparent', onTap: (e) => { e.preventDefault(); this.pick(it); } };
     }) }));
     const models = c.models || [];
     // model/list ids are "provider/model"; tolerate a bare model id as well.
@@ -186,7 +186,7 @@ class Component extends DCLogic {
       items: ms.map((m) => {
         const on = m === cur, fav = favs.includes(m.id);
         return {
-          id: m.id, label: m.displayName || m.id, cur: on ? 'true' : 'false', mark: on ? '✓' : '', bg: on ? 'var(--sel)' : 'transparent', onTap: () => { c.onSettings?.({ model: m.id }); },
+          id: m.id, label: m.displayName || m.id, cur: on ? 'true' : 'false', mark: on ? '✓' : '', bg: on ? 'var(--pick)' : 'transparent', onTap: () => { c.onSettings?.({ model: m.id }); },
           star: fav ? '★' : '☆', starColor: fav ? 'var(--warn)' : 'var(--fg3)', starTitle: fav ? '즐겨찾기 해제' : '즐겨찾기',
           // Starring from the full list keeps it open, so several models can be starred in one go.
           onStar: () => { if (allModels) this.setState({ allModels: true }); c.onFavModel?.(m.id); },
