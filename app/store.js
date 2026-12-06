@@ -317,6 +317,20 @@ export function countdown(r, now) {
   return `${Math.floor(left / M)}:${String(Math.floor((left % M) / 1000)).padStart(2, '0')} 남음`;
 }
 
+// ── side questions (/btw) ──
+// `/btw <question>` asks the session's model about the conversation without adding to it or stopping its run, as in
+// opencode's TUI. null: not a /btw message; '': /btw with nothing to ask.
+export const asideQuestion = (text = '') => { const m = text.match(/^\/btw(?:\s+([\s\S]*))?$/); return m ? (m[1] || '').trim() : null; };
+const usd = (n) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
+export function asideView(a, now) {
+  const running = a.status === 'running';
+  return {
+    key: a.id, question: a.question, running, done: a.status === 'done', failed: a.status === 'failed', answer: a.answer || '', error: a.error || '',
+    wait: `답을 만드는 중… ${dur(now - a.createdAt)}`,
+    meta: running ? '대화에 기록되지 않습니다' : ['대화에 기록 안 됨', a.cost ? usd(a.cost) : '', a.doneAt && dur(a.doneAt - a.createdAt)].filter(Boolean).join(' · '),
+  };
+}
+
 // ── pasted images ──
 // Images travel as file paths in the message text and the agent opens them with its read tool. The block is parsed
 // back out so the timeline shows thumbnails instead of the paths.
@@ -454,7 +468,10 @@ export class Store {
     this.v = 0;
     this.fns = new Set();
     // unread: the backend's shared unread notifications (thread id → notification id), null where it keeps none (mock).
-    this.s = { conn: { state: 'closed' }, loading: true, threads: new Map(), requests: new Map(), models: [], skills: [], toasts: [], resolved: [], notify: { browser: true, sound: false, push: false }, unread: null };
+    // asides: side questions (/btw) by id, kept by the backend until dismissed.
+    this.s = { conn: { state: 'closed' }, loading: true, threads: new Map(), requests: new Map(), asides: new Map(), models: [], skills: [], toasts: [], resolved: [], notify: { browser: true, sound: false, push: false }, unread: null };
+    this.mine = new Set(); // asides asked from this page: their answer is announced here when the session is not on screen
+    this.shown = () => null; // the session on screen, set by the page
     this.msgAt = new Map(); // thread id → last activity time (ms), via the backend
     this.readSent = ''; // "threadId:notificationId" last sent to the backend as read
     this.modelsSeq = 0; // model/list reads, see readModels
@@ -468,8 +485,9 @@ export class Store {
     if (this.raf) return;
     this.raf = requestAnimationFrame(() => { this.raf = 0; this.v++; this.fns.forEach((f) => f(this.v)); });
   }
-  toast(text, kind = 'error') {
-    const t = { id: Math.random().toString(36).slice(2), text, kind };
+  // threadId: tapping the toast opens that session.
+  toast(text, kind = 'error', threadId = null) {
+    const t = { id: Math.random().toString(36).slice(2), text, kind, threadId };
     this.s.toasts = [...this.s.toasts, t];
     this.emit();
     // It fades out over its last 200ms. A toast that has gone stays as an empty slot until every toast has: the list is
@@ -483,6 +501,7 @@ export class Store {
   }
   T(id) { return this.s.threads.get(id); }
   reqsFor(id) { return [...this.s.requests.values()].filter((r) => r.params?.threadId === id); }
+  asidesFor(id) { return [...this.s.asides.values()].filter((a) => a.threadId === id).sort((a, b) => a.createdAt - b.createdAt); }
 
   async init() {
     await this.c.connect();
@@ -507,6 +526,17 @@ export class Store {
     for (const id of loaded.data || []) if (this.T(id) && !this.T(id).archived) this.resume(id, true).catch(() => {});
     this.loadSkills();
     this.loadUnread();
+    this.loadAsides();
+  }
+  loadAsides() {
+    this.c.request('thread/aside/list').then((r) => { this.s.asides = new Map((r.data || []).map((a) => [a.id, a])); this.emit(); })
+      .catch((e) => console.warn('[omonitor] /btw 답변을 읽지 못했습니다:', e?.message || e));
+  }
+  // The answer to a request can arrive after the notification that it finished; a running copy never replaces it.
+  putAside(a) {
+    const cur = this.s.asides.get(a.id);
+    if (cur && cur.status !== 'running' && a.status === 'running') return;
+    this.s.asides.set(a.id, a);
   }
   // Snapshots carry a revision, so one read late over the socket never undoes a newer one.
   setUnread(snap) {
@@ -598,6 +628,7 @@ export class Store {
     // again, since the new version may offer other models.
     this.loadSkills();
     this.loadUnread();
+    this.loadAsides();
     this.readModels().catch((e) => console.warn('[omonitor] 다시 연결한 뒤 모델 목록을 읽지 못했습니다:', e?.message || e));
     await Promise.all([...subs].map((id) => this.resume(id, true, true).catch(() => {})));
   }
@@ -711,7 +742,15 @@ export class Store {
       } break;
       case 'thread/archived': if (T) { T.archived = true; T.subscribed = false; } break;
       case 'thread/closed': if (T) T.subscribed = false; break;
-      case 'thread/deleted': this.s.threads.delete(p.threadId); for (const r of this.reqsFor(p.threadId)) this.s.requests.delete(r.id); break;
+      case 'thread/deleted': this.s.threads.delete(p.threadId); for (const r of this.reqsFor(p.threadId)) this.s.requests.delete(r.id); for (const a of this.asidesFor(p.threadId)) this.s.asides.delete(a.id); break;
+      case 'thread/aside/updated': if (p.aside?.id) {
+        const a = p.aside;
+        this.putAside(a);
+        if (a.status !== 'running' && this.mine.delete(a.id) && this.shown() !== a.threadId) {
+          this.toast(`${T?.name || T?.preview?.slice(0, 30) || '세션'} · /btw ${a.status === 'done' ? '답변이 왔습니다' : '답을 받지 못했습니다'}`, a.status === 'done' ? 'info' : 'error', a.threadId);
+        }
+      } break;
+      case 'thread/aside/removed': this.s.asides.delete(p.asideId); this.mine.delete(p.asideId); break;
       case 'thread/name/updated': if (T) T.name = p.threadName ?? p.name; break;
       case 'thread/settings/updated': if (T && p.threadSettings) T.settings = { model: modelRef(p.threadSettings.model, p.threadSettings.modelProvider), effort: p.threadSettings.effort }; break;
       case 'thread/unarchived': if (T) T.archived = false; break;
@@ -803,12 +842,28 @@ export class Store {
     this.mark(reqId, '답변함');
   }
   async send(id, text) {
+    const q = asideQuestion(text);
+    if (q !== null) return this.aside(id, q);
     let T = this.T(id);
     const input = [{ type: 'text', text }];
     if (!T.subscribed) T = await this.resume(id);
     const cur = currentTurn(T);
     if (cur && T.status?.type === 'active') return this.guard(this.c.request('turn/steer', { threadId: id, expectedTurnId: cur.id, input }), '끼어들기 실패');
     return this.guard(this.c.request('turn/start', { threadId: id, input }), '메시지를 보내지 못했습니다');
+  }
+  async aside(id, question) {
+    if (!question) { this.toast('/btw 뒤에 물어볼 내용을 적어 주세요'); return null; }
+    const r = await this.guard(this.c.request('thread/aside/start', { threadId: id, question }), '/btw 질문을 보내지 못했습니다');
+    this.putAside(r.aside);
+    if (r.aside.status === 'running') this.mine.add(r.aside.id);
+    this.emit();
+    return r.aside;
+  }
+  dismissAside(asideId) {
+    this.s.asides.delete(asideId);
+    this.mine.delete(asideId);
+    this.emit();
+    this.c.request('thread/aside/dismiss', { asideId }).catch((e) => console.warn('[omonitor] /btw 답변을 닫지 못했습니다:', e?.message || e));
   }
   upload(file) { return this.guard(this.c.backend.upload(file), '이미지를 올리지 못했습니다'); }
   open(target, cwd) { return this.guard(this.c.backend.open(target, cwd), '열지 못했습니다'); }

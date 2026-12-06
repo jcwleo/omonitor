@@ -360,6 +360,22 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-if value="{{ rAgents }}"><div style="display:contents"><sc-if value="{{ agentsNone }}"><div style="font-size:13px;color:var(--fg3);padding:6px 0;margin-bottom:6px">실행 중인 서브에이전트가 없습니다.</div></sc-if><sc-for list="{{ agentGroups }}" as="ag"><div style="display:flex;flex-direction:column;margin-bottom:8px;padding:3px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)"><button data-press="row" onClick="{{ ag.onHead }}" aria-expanded="{{ ag.expanded }}" title="{{ ag.hint }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:{{ ag.h }};padding:0 8px 0 5px;box-sizing:border-box;border-radius:var(--r-md);min-width:0" style-hover="background:var(--hover)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ ag.rot }})"><path d="m6 9 6 6 6-6"></path></svg><sc-if value="{{ ag.isRun }}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--acc-fg);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg></sc-if><sc-if value="{{ ag.isDone }}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></sc-if><span style="font:600 13.5px var(--font-heading);color:var(--fg)">{{ ag.title }}</span><span style="flex:none;font:500 11.5px var(--mono);color:var(--fg2);background:var(--sel);border-radius:999px;padding:1px 7px">{{ ag.count }}</span></button><sc-if value="{{ ag.open }}"><div style="display:flex;flex-direction:column;border-top:1px solid var(--line-soft);margin-top:3px;padding-top:2px;animation:mcDrop var(--dur) var(--ease-out)"><sc-for list="{{ ag.rows }}" as="a"><div style="display:flex;flex-direction:column;border-top:{{ a.sep }}"><button onClick="{{ a.onToggle }}" title="{{ a.hint }}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;gap:3px;padding:7px 8px;box-sizing:border-box;width:100%;min-width:0;border-radius:var(--r-md)" style-hover="background:var(--hover)"><div style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;box-sizing:border-box;border-radius:50%;flex:none;background:{{ a.fill }};border:1.5px solid {{ a.color }}"></span><span style="font:12px var(--mono);color:var(--fg2)">{{ a.type }}</span><span style="margin-left:auto;font-size:12px;color:var(--fg3)">{{ a.stateLabel }}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ a.chevRot }})"><path d="m6 9 6 6 6-6"></path></svg></div><span style="font-size:13.5px;line-height:1.4;white-space:{{ a.nameWs }};overflow:hidden;text-overflow:ellipsis">{{ a.name }}</span></button><sc-if value="{{ a.open }}"><div style="animation:mcDrop var(--dur) var(--ease-out);display:flex;flex-direction:column;gap:4px;padding:0 8px 8px 21px"><sc-if value="{{ a.hasSummary }}"><span style="font-size:12.5px;line-height:1.45;color:var(--fg2)">{{ a.summary }}</span></sc-if><sc-if value="{{ a.hasModel }}"><span style="font:12px var(--mono);color:var(--fg3)">{{ a.model }}</span></sc-if><span style="font-size:12.5px;color:var(--fg3)">{{ a.act }}</span><sc-if value="{{ a.hasFinal }}"><div style="font-size:12.5px;line-height:1.5;color:var(--fg2);border-left:1px solid var(--line2);padding-left:6px;white-space:pre-wrap;word-break:break-word">{{ a.final }}</div></sc-if><sc-if value="{{ a.hasChild }}"><button onClick="{{ a.onChild }}" style="all:unset;cursor:pointer;font-size:12.5px;color:var(--acc-fg);min-height:32px;display:flex;align-items:center">자식 세션 열기 ›</button></sc-if></div></sc-if></div></sc-for></div></sc-if></div></sc-for></div></sc-if>
 <sc-if value="{{ rDiff }}"><div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:12px;color:var(--fg3)">이번 턴 동안 누적된 변경</div><sc-for list="{{ diffItems }}" as="it"><dc-import name="McItem" it="{{ it }}" hint-size="100%,120px"></dc-import></sc-for><sc-if value="{{ diffNone }}"><div style="font-size:13px;color:var(--fg3)">이번 턴에 변경 사항이 없습니다.</div></sc-if></div></sc-if>
 </div></sc-if>
+<sc-if value="{{ hasAsides }}"><div role="region" aria-label="/btw 곁가지 질문" style="flex:none;max-height:{{ asideMaxH }};overflow:auto;overscroll-behavior:contain;border-top:1px solid var(--line-soft);padding:6px 10px">
+<div style="max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:6px">
+<sc-for list="{{ asides }}" as="a"><div style="animation:mcRise var(--dur) var(--ease-out);border:1px solid color-mix(in oklab, var(--acc) 35%, var(--line));border-radius:var(--r);background:var(--card);display:flex;flex-direction:column;min-width:0">
+<div style="display:flex;align-items:flex-start;gap:2px;padding:2px">
+<button data-press="row" onClick="{{ a.onToggle }}" aria-expanded="{{ a.expanded }}" title="{{ a.hint }}" style="all:unset;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:7px;min-height:{{ a.headH }};padding:4px 6px 4px 8px;box-sizing:border-box;border-radius:var(--r-md)" style-hover="background:var(--hover)"><span style="flex:none;font:600 12.5px var(--mono);color:var(--acc-fg)">/btw</span><span style="flex:1;min-width:0;font-size:13.5px;line-height:1.45;color:var(--fg);white-space:{{ a.qWs }};overflow:hidden;text-overflow:ellipsis;word-break:break-word">{{ a.question }}</span><sc-if value="{{ a.running }}"><span role="img" aria-label="답을 만드는 중" style="width:12px;height:12px;box-sizing:border-box;flex:none;border-radius:50%;border:1.75px solid color-mix(in oklab, var(--acc) 25%, transparent);border-top-color:var(--acc);animation:mcSpin .8s linear infinite"></span></sc-if><sc-if value="{{ a.failedMark }}"><span role="img" aria-label="답을 받지 못했습니다" style="width:7px;height:7px;flex:none;border-radius:50%;background:var(--err)"></span></sc-if><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ a.rot }})"><path d="m6 9 6 6 6-6"></path></svg></button>
+<button onClick="{{ a.onClose }}" title="닫기" aria-label="/btw 답변 닫기" style="all:unset;cursor:pointer;flex:none;width:{{ a.headH }};height:{{ a.headH }};display:grid;place-items:center;border-radius:var(--r-md);color:var(--fg3)" style-hover="color:var(--fg);background:var(--hover)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.8;stroke-linecap:round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+<sc-if value="{{ a.open }}"><div style="display:flex;flex-direction:column;gap:6px;padding:6px 10px 8px;border-top:1px solid var(--line-soft)">
+<sc-if value="{{ a.running }}"><div style="font-size:13px;color:var(--fg3)">{{ a.wait }}</div></sc-if>
+<sc-if value="{{ a.done }}"><dc-import name="McItem" it="{{ a.item }}" on-image="{{ openImage }}" on-open="{{ openHere }}" hint-size="100%,60px"></dc-import></sc-if>
+<sc-if value="{{ a.failed }}"><div style="font-size:13px;line-height:1.5;color:var(--err-fg);word-break:break-word">{{ a.error }}</div></sc-if>
+<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="flex:1;min-width:0;font-size:12px;color:var(--fg3)">{{ a.meta }}</span><sc-if value="{{ a.done }}"><button class="btn btn-secondary" onClick="{{ a.onCopy }}" style="min-height:{{ a.btnH }};font-size:12.5px;color:var(--fg)">{{ a.copyLabel }}</button></sc-if><button class="btn btn-secondary" onClick="{{ a.onFold }}" style="min-height:{{ a.btnH }};font-size:12.5px;color:var(--fg)">접기</button></div>
+</div></sc-if>
+</div></sc-for>
+</div>
+</div></sc-if>
 <sc-if value="{{ showComposer }}"><dc-import name="McComposer" c="{{ composer }}" hint-size="100%,110px"></dc-import></sc-if>
 </div>
 <sc-if value="{{ showRightRail }}"><button onClick="{{ toggleRight }}" title="Todo·에이전트·목표·변경 펼치기" style="all:unset;cursor:pointer;width:36px;flex:none;border-left:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;box-sizing:border-box;background:var(--tint);color:var(--fg2)" style-hover="background:var(--hover)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m15 6-6 6 6 6"></path></svg><span style="writing-mode:vertical-rl;font:600 13px var(--font-heading);letter-spacing:.02em">Todo · 에이전트 · 목표 · 변경</span></button></sc-if>
@@ -579,7 +595,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 </sc-if>
 
 <div style="position:absolute;z-index:70;right:14px;left:{{ toastLeft }};bottom:{{ toastBottom }};display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none">
-<sc-for list="{{ toasts }}" as="t"><sc-if value="{{ t.show }}"><div style="animation:{{ t.anim }};pointer-events:auto;max-width:420px;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:var(--shadow-lg);padding:9px 12px;font-size:13px;display:flex;gap:8px;align-items:flex-start"><span style="width:7px;height:7px;margin-top:5px;flex:none;border-radius:50%;background:{{ t.bd }}"></span>{{ t.text }}</div></sc-if></sc-for>
+<sc-for list="{{ toasts }}" as="t"><sc-if value="{{ t.show }}"><div onClick="{{ t.onTap }}" style="animation:{{ t.anim }};pointer-events:auto;cursor:{{ t.cursor }};max-width:420px;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);box-shadow:var(--shadow-lg);padding:9px 12px;font-size:13px;display:flex;gap:8px;align-items:flex-start"><span style="width:7px;height:7px;margin-top:5px;flex:none;border-radius:50%;background:{{ t.bd }}"></span>{{ t.text }}<sc-if value="{{ t.canOpen }}"><span style="flex:none;color:var(--acc-fg);white-space:nowrap">열기 ›</span></sc-if></div></sc-if></sc-for>
 <sc-if value="{{ showOmonitorBtn }}"><button onClick="{{ onOmonitorBtn }}" title="{{ omonitorTitle }}" style="all:unset;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:{{ omonitorBg }};border:1px solid {{ omonitorBd }};font:12px var(--mono);color:{{ omonitorFg }};animation:{{ omonitorAnim }}" style-hover="background:var(--hover)"><sc-if value="{{ omonitorHasDot }}"><span style="width:6px;height:6px;border-radius:50%;background:var(--acc);flex:none"></span></sc-if>{{ omonitorLabel }}</button></sc-if>
 <sc-if value="{{ showUpdateBtn }}"><button onClick="{{ onUpdateBtn }}" title="{{ updateTitle }}" style="all:unset;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:{{ updateBg }};border:1px solid {{ updateBd }};font:12px var(--mono);color:{{ updateFg }};animation:{{ updateAnim }}" style-hover="background:var(--hover)"><sc-if value="{{ updateHasDot }}"><span style="width:6px;height:6px;border-radius:50%;background:{{ updateDot }};flex:none"></span></sc-if>{{ updateLabel }}</button></sc-if>
 </div>
@@ -635,6 +651,7 @@ class Component extends DCLogic {
     ipadEnterSends: false,
     pal: null, sheet: null, dialog: null, viewer: null, menu: false, umenu: null, selMode: false, sel: {}, multiText: '', grouped: false, groupOpen: {}, bgC: {}, far: {}, lg: true, lgC: {}, lgOpen: {}, lgWt: {}, panels: { left: false, right: false }, colC: {}, secC: { archived: true },
     exp: {}, agentOpen: {}, stepsOpen: {}, doneOpen: null, runFold: false, escArmed: null, allC: false, rtab: 'todo', ptab: 'tl', q: '', lf: 'all', focus: -1, pf: null, speedIdx: 0,
+    asideOpen: {}, asideCopied: null, composeFocus: false,
     fatal: null, nb: false, ns: false, ocVer: null, ocUpdating: false, ocRestarting: false, omonitorVer: null, omonitorUpdating: false, panelWidths: {}, termLive: {}, terms: [], termPolicy: null, termErr: '', prefs: false, acct: false, acctAuth: null, push: { ready: false, on: false, busy: false, why: '' } };
   tlRef = React.createRef();
   detailRef = React.createRef();
@@ -848,6 +865,13 @@ class Component extends DCLogic {
     // Another dashboard tab saw a session: its mark clears here too (on the next tick).
     this.onStorage = (e) => { if (e.key === 'mc.viewed') this.viewed = loadViewed(); };
     window.addEventListener('storage', this.onStorage);
+    // A phone's keyboard leaves little room: /btw cards fold to their question while the message box has the focus.
+    this.onComposeFocus = (e) => {
+      const on = e.type === 'focusin' && !!e.target?.classList?.contains('mc-compose-ta');
+      if (on !== this.state.composeFocus) this.setState({ composeFocus: on });
+    };
+    document.addEventListener('focusin', this.onComposeFocus);
+    document.addEventListener('focusout', this.onComposeFocus);
     try { this.setState({ favs: JSON.parse(localStorage.getItem('mc.favCwds') || '[]') }); } catch {}
     try { this.setState({ favModels: JSON.parse(localStorage.getItem('mc.favModels') || '[]') }); } catch {}
     if (IPAD) this.setState({ ipadEnterSends: localStorage.getItem('mc.ipadEnterSends') === '1' });
@@ -909,6 +933,7 @@ class Component extends DCLogic {
     const store = new this.S.Store(client);
     store.s.notify = { browser: this.notify.browser && this.notifyAllowed(), sound: !!this.notify.sound };
     store.subscribe((v) => this.onStore(v));
+    store.shown = () => this.shownId();
     client.on('notification', (m) => {
       // Plan usage after each finished turn (the backend caches Claude for 3 minutes, ChatGPT for 30s).
       if (m.method === 'turn/completed') this.checkUsage();
@@ -922,7 +947,7 @@ class Component extends DCLogic {
     });
     return rt;
   }
-  componentWillUnmount() { this.agentChatTarget = null; clearTimeout(this.agentChatTimer); this.agentHistoryObserver?.disconnect(); window.visualViewport?.removeEventListener('resize', this.fitViewport); window.visualViewport?.removeEventListener('scroll', this.fitViewport); window.removeEventListener('scroll', this.fitViewport); document.removeEventListener('touchstart', this.onTouchStart); document.removeEventListener('touchmove', this.onTouchMove); document.removeEventListener('touchend', this.onTouchEnd); document.removeEventListener('touchcancel', this.onTouchEnd); window.removeEventListener('resize', this.onResize); window.removeEventListener('keydown', this.onKey); window.removeEventListener('keydown', this.onModalKey, true); window.removeEventListener('dragover', this.onWinDrag); window.removeEventListener('drop', this.onWinDrag); document.removeEventListener('mc-terminal-live', this.onTermLive); document.removeEventListener('visibilitychange', this.onVisibility); window.removeEventListener('storage', this.onStorage); this.darkMq?.removeEventListener('change', this.onScheme); clearInterval(this.tick); clearInterval(this.versionTick); clearInterval(this.usageTick); clearInterval(this.termTick); clearInterval(this.gitTick); clearTimeout(this.gitSoon); this.exits?.disconnect(); this.client?.close(); }
+  componentWillUnmount() { this.agentChatTarget = null; clearTimeout(this.agentChatTimer); this.agentHistoryObserver?.disconnect(); window.visualViewport?.removeEventListener('resize', this.fitViewport); window.visualViewport?.removeEventListener('scroll', this.fitViewport); window.removeEventListener('scroll', this.fitViewport); document.removeEventListener('touchstart', this.onTouchStart); document.removeEventListener('touchmove', this.onTouchMove); document.removeEventListener('touchend', this.onTouchEnd); document.removeEventListener('touchcancel', this.onTouchEnd); window.removeEventListener('resize', this.onResize); window.removeEventListener('keydown', this.onKey); window.removeEventListener('keydown', this.onModalKey, true); window.removeEventListener('dragover', this.onWinDrag); window.removeEventListener('drop', this.onWinDrag); document.removeEventListener('mc-terminal-live', this.onTermLive); document.removeEventListener('visibilitychange', this.onVisibility); window.removeEventListener('storage', this.onStorage); document.removeEventListener('focusin', this.onComposeFocus); document.removeEventListener('focusout', this.onComposeFocus); this.darkMq?.removeEventListener('change', this.onScheme); clearInterval(this.tick); clearInterval(this.versionTick); clearInterval(this.usageTick); clearInterval(this.termTick); clearInterval(this.gitTick); clearTimeout(this.gitSoon); this.exits?.disconnect(); this.client?.close(); }
   // The conversation follows the finger during a back swipe. Styles go straight to the element so the drag does not
   // re-render; React leaves them alone because the template sets no transform, transition or shadow there.
   slideDetail(dx) {
@@ -1241,6 +1266,13 @@ class Component extends DCLogic {
     try { id = await this.store.fork(um.id, um.key); } catch { return; }
     this.restorePrompt(id, um);
     this.openSession(id);
+  }
+  async copyAside(a) {
+    try { await this.clip.writeClipboardText(a.answer); }
+    catch (e) { this.store.toast(`복사하지 못했습니다: ${e?.message || e}`); return; }
+    this.setState({ asideCopied: a.id });
+    clearTimeout(this.asideCopiedT);
+    this.asideCopiedT = setTimeout(() => this.setState({ asideCopied: null }), 1500);
   }
   async copyPrompt(um) {
     this.setState({ umenu: null });
@@ -1921,7 +1953,8 @@ class Component extends DCLogic {
       cycleSpeed: () => { const n = (s.speedIdx + 1) % SPEEDS.length; this.client.setSpeed(SPEEDS[n]); this.setState({ speedIdx: n }); },
       simDisconnect: () => { this.client.simulateDisconnect(); this.setState({ drawer: false }); },
       showDemoChip: this.mode === 'mock' && !isPhone && s.view === 'board' && !s.selMode && (this.props.showDemo ?? true), isMock: this.mode === 'mock',
-      toasts: st.s.toasts.map((t) => ({ text: t.text, bd: t.kind === 'error' ? 'var(--err)' : 'var(--acc)', show: !t.gone, anim: t.leaving ? 'mcRiseOut var(--dur) ease-in forwards' : 'mcRise var(--dur) var(--ease-out)' })),
+      toasts: st.s.toasts.map((t) => ({ text: t.text, bd: t.kind === 'error' ? 'var(--err)' : 'var(--acc)', show: !t.gone, anim: t.leaving ? 'mcRiseOut var(--dur) ease-in forwards' : 'mcRise var(--dur) var(--ease-out)',
+        canOpen: !!t.threadId, cursor: t.threadId ? 'pointer' : 'default', onTap: t.threadId ? () => this.openSession(t.threadId) : () => {} })),
       toastLeft: isPhone ? '14px' : 'auto', toastBottom: isPhone ? (s.view === 'session' ? '130px' : '70px') : '14px',
       multiBar: s.selMode && Object.values(s.sel).some(Boolean) && s.view === 'board',
       multiCount: String(Object.values(s.sel).filter(Boolean).length), multiText: s.multiText,
@@ -2210,11 +2243,34 @@ class Component extends DCLogic {
           padBottom: isPhone ? 'max(10px, env(safe-area-inset-bottom))' : '10px',
           threadId: T.id, draft: this.draftOf(T.id), draftRev: this.draftRevs.get(T.id) || 0, onDraft: (id, d) => this.saveDraft(id, d), patchDraftImage: (id, imgId, patch) => this.patchDraftImage(id, imgId, patch),
           takeFocus: () => { const w = this.wantFocus; this.wantFocus = false; return w; },
-          onSend: (text, images = []) => { this.stick = true; st.send(T.id, S.withImages(text, images)).catch(() => {}); },
+          // A /btw question goes out as text alone; the box keeps one it cannot send so it can be fixed.
+          onSend: (text, images = []) => {
+            const q = S.asideQuestion(text);
+            if (q !== null && (images.length || !q)) { st.toast(images.length ? '/btw 질문에는 이미지를 붙일 수 없습니다' : '/btw 뒤에 물어볼 내용을 적어 주세요'); return false; }
+            if (q === null) this.stick = true;
+            st.send(T.id, S.withImages(text, images)).catch(() => {});
+          },
           onUpload: st.c.backend?.upload ? (file) => st.upload(file) : null, imageFiles: S.imageFiles,
           onInterrupt: () => this.confirm('interrupt', T.id), onEscape: () => this.escStop(T.id), escArmed: s.escArmed === T.id,
           onSettings: (patch) => { st.setSettings(T.id, patch).catch(() => {}); },
         },
+      });
+      // Side questions (/btw) sit between the timeline and the message box, the newest open. While a phone's keyboard is
+      // up they show only their questions; opening one puts the keyboard away.
+      const asides = st.asidesFor(T.id), kbFold = isPhone && s.composeFocus;
+      const asideH = COARSE ? '44px' : '36px', asideBtnH = COARSE ? '40px' : '32px';
+      Object.assign(vals, {
+        hasAsides: asides.length > 0 && (!isPhone || ptab === 'tl'), asideMaxH: 'calc(var(--app-h, 100dvh) * .4)',
+        asides: asides.map((a, i) => {
+          const v = S.asideView(a, now);
+          const open = !kbFold && (s.asideOpen[a.id] ?? i === asides.length - 1);
+          const setOpen = (o) => this.setState((x) => ({ asideOpen: { ...x.asideOpen, [a.id]: o } }));
+          return { ...v, open, expanded: open ? 'true' : 'false', rot: open ? '0deg' : '-90deg', hint: open ? '접기' : '답 보기', qWs: open ? 'normal' : 'nowrap',
+            headH: asideH, btnH: asideBtnH, failedMark: v.failed && !open, item: { key: a.id, isAgent: true, text: v.answer },
+            onToggle: () => { if (kbFold) { document.activeElement?.blur?.(); setOpen(true); return; } setOpen(!open); },
+            onFold: () => setOpen(false), onClose: () => st.dismissAside(a.id),
+            copyLabel: s.asideCopied === a.id ? '복사됨' : '복사', onCopy: () => this.copyAside(a) };
+        }),
       });
       const sep = '1px solid var(--line-soft)';
       vals.menuItems = [
@@ -2415,6 +2471,8 @@ class Component extends DCLogic {
     });
     this.sheetGo = sh ? vals.createSession : null; // Enter (key)
 
+    // The update badges sit over the bottom right: off over the terminal's keys, and on a phone over /btw cards' buttons.
+    const badgesOff = s.view === 'session' && ((isPhone ? s.ptab : s.rtab) === 'terminal' || (isPhone && !!vals.hasAsides));
     // ── opencode2 update ──
     const ver = s.ocVer;
     const ocUpdating = s.ocUpdating || s.ocRestarting;
@@ -2423,7 +2481,7 @@ class Component extends DCLogic {
     const ocStale = !!ver?.stale && !hasOcUpdate && !ocUpdating;
     const ocLit = hasOcUpdate || ocStale;
     Object.assign(vals, {
-      showUpdateBtn: !!ver && !(s.view === 'session' && (isPhone ? s.ptab : s.rtab) === 'terminal'),
+      showUpdateBtn: !!ver && !badgesOff,
       updateHasDot: ocLit,
       updateDot: 'var(--acc)',
       updateAnim: ocUpdating ? 'mcPulse 1.2s infinite' : 'none',
@@ -2444,7 +2502,7 @@ class Component extends DCLogic {
     const monUpdating = s.omonitorUpdating;
     const monReady = !!monV?.updateAvailable && !monV.blocked && !monUpdating;
     Object.assign(vals, {
-      showOmonitorBtn: (!!monV?.updateAvailable || monUpdating) && !(s.view === 'session' && (isPhone ? s.ptab : s.rtab) === 'terminal'),
+      showOmonitorBtn: (!!monV?.updateAvailable || monUpdating) && !badgesOff,
       omonitorHasDot: monReady,
       omonitorAnim: monUpdating ? 'mcPulse 1.2s infinite' : 'none',
       omonitorLabel: monUpdating ? 'omonitor 업데이트 중…' : `omonitor 업데이트 (${monV?.behind || 0})`,

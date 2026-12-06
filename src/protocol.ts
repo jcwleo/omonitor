@@ -65,6 +65,14 @@ export interface TurnSteerParams { threadId: string; expectedTurnId: string; inp
 export interface TurnInterruptParams { threadId: string; turnId: string }
 export interface ThreadSettingsUpdateParams { threadId: string; model?: string; effort?: string }
 
+// ── side questions (/btw, opencode2 only) ──
+/** Answered from the session's context by opencode2's POST /session/:id/generate; never added to the session and never
+ * steers or starts a turn. The backend keeps them in memory (up to 10 per session) until dismissed; cost is in USD. */
+export interface Aside { id: string; threadId: string; question: string; status: 'running' | 'done' | 'failed'; answer: string; error: string; cost: number | null; createdAt: number; doneAt: number | null }
+/** thread/aside/start → { aside } (running); thread/aside/list → Page-like { data: Aside[] }; thread/aside/dismiss → {}. */
+export interface AsideStartParams { threadId: string; question: string }
+export interface AsideDismissParams { asideId: string }
+
 // ── todo list (opencode2's todowrite, a dynamicToolCall whose arguments carry the whole list) ──
 export type TodoStatus = 'pending' | 'in_progress' | 'completed' | 'abandoned';
 export interface TodoState { phases: { name: string; tasks: { text: string; status: TodoStatus }[] }[] }
@@ -98,6 +106,9 @@ export interface NotificationMap {
   'thread/commands/updated': { threadId: string; commands: RunningCommand[] };
   /** opencode2 only: models, providers or commands changed (a location it was loading is in); read model/list and the palette again. */
   'catalog/updated': Record<string, never>;
+  /** opencode2 only: a side question started or finished; sent to every dashboard. */
+  'thread/aside/updated': { threadId: string; aside: Aside };
+  'thread/aside/removed': { threadId: string; asideId: string };
   'serverRequest/resolved': { threadId: string; requestId: RequestId };
   /** Not in the guaranteed list — the UI shows context size only if this arrives. */
   'thread/tokenUsage/updated': { threadId: string; tokenUsage: { total?: { totalTokens?: number }; modelContextWindow?: number } };

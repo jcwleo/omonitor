@@ -27,7 +27,7 @@ const mcp = (server, tool, args, result) => ({ type: 'mcpToolCall', id: nid('it'
 
 const PAY = '/Users/me/work/payments-api';
 const SKILLS = [
-  ...[['init', 'AGENTS.md 만들기'], ['review', '변경 사항 리뷰']].map(([name, desc]) => ({ kind: 'command', name, desc, source: 'builtin' })),
+  ...[['btw', '곁가지 질문 · 대화에 남지 않고 작업도 멈추지 않습니다'], ['init', 'AGENTS.md 만들기'], ['review', '변경 사항 리뷰']].map(([name, desc]) => ({ kind: 'command', name, desc, source: 'builtin' })),
   ...[['refactor', '리팩터링 + 테스트 검증'], ['git-master', '원자적 커밋 · 리베이스 · 이력 추적'], ['frontend', 'UI/UX 구현 · 스타일링'], ['debugging', '재현 → 원인 추적 → 수정 검증'], ['security-review', '변경 사항 보안 검토'], ['payments-runbook', '결제 장애 대응 절차 (사용자 스킬)', 'user'], ['korean-copy', '한국어 UI 카피 톤 가이드 (사용자 스킬)', 'user']].map(([name, desc, source = 'builtin']) => ({ kind: 'skill', name, label: `/skill:${name}`, insert: `/skill:${name} `, desc, source })),
 ];
 const PAY_PLAN = ['기존 PaymentService 호출부 파악', '게이트웨이별 차이점 정리', '테스트 커버리지 확인', 'PaymentAdapter 인터페이스 정의', 'TossAdapter 구현', 'StripeAdapter 구현', 'PaymentService 의존성 주입으로 교체', '단위 테스트 추가', '통합 테스트 실행'];
@@ -272,6 +272,7 @@ export class MockClient {
     this.runners = new Map();
     this.reqSeq = 700;
     this.started = new Set();
+    this.asides = new Map();
     this.threads = seed(Date.now());
     this.models = [
       { id: 'claude-opus-5', displayName: 'Claude Opus 5', supportedReasoningEfforts: ['low', 'medium', 'high'] },
@@ -719,6 +720,30 @@ export class MockClient {
       const r = this.runners.get(threadId);
       if (r) r.steer.push(input[0].text); else this._genericScript(t, turn, input[0].text);
       return { turnId: turn.id };
+    },
+    // Side questions (/btw) as the backend keeps them: "실패" in the question fails it, "길게" gets a long answer.
+    'thread/aside/list'() { return { data: [...this.asides.values()].map((a) => ({ ...a })) }; },
+    'thread/aside/start'({ threadId, question }) {
+      const t = this._th(threadId);
+      if (typeof question !== 'string' || !question.trim()) throw { code: -32602, message: '물어볼 내용을 입력하세요' };
+      const a = { id: nid('as'), threadId, question: question.trim(), status: 'running', answer: '', error: '', cost: null, createdAt: Date.now(), doneAt: null };
+      this.asides.set(a.id, a);
+      this._notify('thread/aside/updated', { threadId, aside: { ...a } }, false);
+      this._tick(2600).then(() => {
+        if (this.asides.get(a.id) !== a) return;
+        const long = /길게/.test(a.question) ? `\n\n${Array.from({ length: 14 }, (_, k) => `${k + 1}. \`step-${k + 1}\` 단계에서 확인한 내용을 한 줄로 정리했습니다.`).join('\n')}` : '';
+        Object.assign(a, /실패/.test(a.question)
+          ? { status: 'failed', error: 'opencode가 요청을 거절했습니다: 시뮬레이터가 일부러 실패시킨 질문입니다' }
+          : { status: 'done', answer: `**${t.name || '이 세션'}** 기준으로 답하면, 지금까지 \`README.md\`를 읽었고 아직 파일은 바꾸지 않았습니다.\n\n- 진행 중인 작업은 그대로 계속됩니다\n- 이 답은 대화 기록에 남지 않습니다${long}`, cost: 0.0042 },
+          { doneAt: Date.now() });
+        this._notify('thread/aside/updated', { threadId, aside: { ...a } }, false);
+      });
+      return { aside: { ...a } };
+    },
+    'thread/aside/dismiss'({ asideId }) {
+      const a = this.asides.get(asideId);
+      if (a) { this.asides.delete(asideId); this._notify('thread/aside/removed', { threadId: a.threadId, asideId }, false); }
+      return {};
     },
     'turn/interrupt'({ threadId, turnId }) {
       const t = this._th(threadId); const turn = t.turns.find((u) => u.id === turnId);

@@ -208,6 +208,18 @@ type Shell = { id: string; command: string; cwd: string; startedAt: number; by?:
 // threadId is the session the dashboard shows the request in; sessionId owns it and takes the answer. They differ for a
 // subagent: no dashboard follows a child session, so its request waits in the top-level session above it.
 type Req = { id: string; threadId: string; sessionId: string; kind: 'permission' | 'form'; form?: any; msg: any };
+// A side question (/btw) and its answer, kept here so a reload or another device still shows it until it is dismissed.
+type Aside = { id: string; threadId: string; question: string; status: 'running' | 'done' | 'failed'; answer: string; error: string; cost: number | null; createdAt: number; doneAt: number | null };
+// What opencode's TUI puts before a /btw question (packages/tui/src/feature-plugins/prompt/btw.tsx). session.generate
+// offers the session's tools but runs no tool loop, so a tool call would come back as an empty answer.
+const ASIDE_PROMPT = [
+  'The user is asking a quick side question about the conversation so far.',
+  'Answer directly and concisely in markdown from what you already know.',
+  'Do not call any tools and do not take any actions.',
+].join(' ');
+// opencode dropped its own client timeout for /btw; a slow model on a long session can take minutes.
+const ASIDE_MS = 10 * 60_000;
+const ASIDES_KEPT = 10; // per session; the oldest finished ones go first
 
 // Events: 'settled' (threadId, run) when a top-level run can notify, 'question' ({ threadId, requestId, kind, text, subagent? }) when
 // one waits for an answer, 'synced' when the connection is up with the session list read in full. Child sessions
@@ -233,6 +245,7 @@ export class OpencodeBridge extends EventEmitter {
   #models: { at: number; data: Promise<any[]> } | null = null;
   #commands: { at: number; names: Promise<Set<string>> } | null = null;
   #catalogTimer: ReturnType<typeof setTimeout> | null = null;
+  #asides = new Map<string, Aside>();
 
   start() { this.ready().catch(() => {}); }
 
@@ -335,7 +348,9 @@ export class OpencodeBridge extends EventEmitter {
     const [cmds, skills] = await Promise.all([this.#api('GET', '/api/command'), this.#api('GET', '/api/skill')]);
     const commands = (cmds.data || []).map((c: any) => ({ kind: 'command', name: String(c.name), desc: String(c.description || ''), source: 'builtin' }));
     this.#commands = { at: Date.now(), names: Promise.resolve(new Set(commands.map((c: any) => c.name))) };
-    return [...commands, ...(skills.data || []).map((k: any) => ({ kind: 'skill', name: String(k.id), label: `/skill:${k.id}`, insert: `/skill:${k.id} `, desc: String(k.description || ''), source: 'builtin' }))];
+    // /btw is the dashboard's own (thread/aside/start), as it is the TUI's: the server has no such command.
+    const btw = { kind: 'command', name: 'btw', desc: '곁가지 질문 · 대화에 남지 않고 작업도 멈추지 않습니다', source: 'builtin' };
+    return [btw, ...commands, ...(skills.data || []).map((k: any) => ({ kind: 'skill', name: String(k.id), label: `/skill:${k.id}`, insert: `/skill:${k.id} `, desc: String(k.description || ''), source: 'builtin' }))];
   }
 
   // ── connection ──
@@ -697,7 +712,35 @@ export class OpencodeBridge extends EventEmitter {
     for (const r of [...this.#reqs.values()]) if (r.sessionId === s.id || r.threadId === s.id) this.#resolve(r);
     if (s.parentID) { this.#tasksChanged(s.parentID); return; }
     if (s.turn) this.#endTurn(s, 'interrupted');
+    for (const a of [...this.#asides.values()]) if (a.threadId === s.id) this.#asides.delete(a.id);
     this.#notifyAll('thread/deleted', { threadId: s.id });
+  }
+
+  // A side question: opencode answers it from the session's context and current model without adding it to the session
+  // or stopping a run (POST /generate, as the TUI's /btw). Its cost counts toward the session's totals. Every dashboard
+  // hears it start and end, so the device that asked can be another than the one reading.
+  #aside(s: Sess, question: string) {
+    const a: Aside = { id: crypto.randomUUID(), threadId: s.id, question, status: 'running', answer: '', error: '', cost: null, createdAt: Date.now(), doneAt: null };
+    this.#asides.set(a.id, a);
+    const all = [...this.#asides.values()].filter((x) => x.threadId === s.id);
+    for (const old of all.filter((x) => x.status !== 'running').slice(0, Math.max(0, all.length - ASIDES_KEPT))) this.#dropAside(old);
+    this.#notifyAll('thread/aside/updated', { threadId: s.id, aside: a });
+    this.#api('POST', `/api/session/${enc(s.id)}/generate`, { prompt: `${ASIDE_PROMPT}\n\n${question}` }, ASIDE_MS).then(
+      (r) => {
+        const d = r.data || r, text = String(d?.text || '').trim();
+        Object.assign(a, text ? { status: 'done', answer: text } : { status: 'failed', error: '모델이 빈 답을 보냈습니다' }, { cost: typeof d?.cost === 'number' ? d.cost : null });
+      },
+      (e) => Object.assign(a, { status: 'failed', error: String(e?.message || e) }),
+    ).finally(() => {
+      a.doneAt = Date.now();
+      // Dismissed while it ran: nobody shows it any more.
+      if (this.#asides.get(a.id) === a) this.#notifyAll('thread/aside/updated', { threadId: s.id, aside: a });
+    });
+    return a;
+  }
+  #dropAside(a: Aside) {
+    if (!this.#asides.delete(a.id)) return;
+    this.#notifyAll('thread/aside/removed', { threadId: a.threadId, asideId: a.id });
   }
 
   #shellStarted(info: any, sessionId: string, startedAt: number) {
@@ -1001,6 +1044,14 @@ export class OpencodeBridge extends EventEmitter {
         return { turnId: s.turn?.id || p.expectedTurnId || '' };
       }
       case 'turn/interrupt': await this.#api('POST', `/api/session/${enc(id)}/interrupt`); return {};
+      case 'thread/aside/start': {
+        const s = this.#sess(id);
+        const question = typeof p.question === 'string' ? p.question.trim() : '';
+        if (!question) throw new OpencodeError('물어볼 내용을 입력하세요');
+        return { aside: this.#aside(s, question) };
+      }
+      case 'thread/aside/list': return { data: [...this.#asides.values()] };
+      case 'thread/aside/dismiss': { const a = this.#asides.get(String(p.asideId || '')); if (a) this.#dropAside(a); return {}; }
       // A model switch without an effort lets the server pick the new model's default variant.
       case 'thread/settings/update': {
         const s = this.#sess(id);

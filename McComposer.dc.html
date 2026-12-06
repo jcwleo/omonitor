@@ -150,7 +150,7 @@ class Component extends DCLogic {
     if (images.some((m) => m.status === 'uploading') || this.palOpen(text)) return;
     const paths = images.filter((m) => m.status === 'ready').map((m) => m.path);
     if (!t && !paths.length) return;
-    this.props.c?.onSend?.(t, paths);
+    if (this.props.c?.onSend?.(t, paths) === false) return;
     images.forEach((m) => URL.revokeObjectURL(m.preview));
     this.setState({ text: '', images: [], wide: false, idx: 0 }, () => this.fit());
   }
@@ -198,6 +198,8 @@ class Component extends DCLogic {
     const imgs = this.state.images;
     const uploading = imgs.some((m) => m.status === 'uploading');
     const readyN = imgs.filter((m) => m.status === 'ready').length;
+    // A /btw side question neither steers a running turn nor starts one, so the hint and the button say so.
+    const aside = /^\/btw\s/.test(text);
     return {
       c, text, palShow: show, palEmpty: show && flat.length === 0, groups, palRef: this.palRef, taRef: this.taRef,
       placeholder: c.placeholder || (c.onUpload ? '메시지 · / 명령·스킬 · 이미지 붙여넣기' : '메시지 · / 명령·스킬'),
@@ -231,11 +233,11 @@ class Component extends DCLogic {
         this.attach(c.imageFiles?.(e.dataTransfer) || []);
       },
       dropBg: this.state.drag ? 'var(--acc-tint)' : 'var(--bg)', dropRing: this.state.drag ? 'inset 0 0 0 1px var(--acc)' : 'none',
-      modeHint: c.running ? (c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : `${c.activity || '작업 중'} — 보내면 끼어들기로 방향을 바꿉니다`) : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
+      modeHint: c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.running ? `${c.activity || '작업 중'} — 보내면 끼어들기로 방향을 바꿉니다` : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
       modeColor: c.running && c.escArmed ? 'var(--err-fg)' : 'inherit', stopKeys: !TOUCH_KEYBOARD,
       modeDot: c.running || c.activity ? 'var(--acc)' : 'var(--idle)',
       modeAnim: c.running ? 'mcPulse 1.4s infinite' : 'none',
-      sendLabel: c.running ? '끼어들기' : '보내기',
+      sendLabel: aside ? '묻기' : c.running ? '끼어들기' : '보내기',
       sendDisabled: (!text.trim() && !readyN) || show || uploading,
       areas: wide ? '"input input input input" "model ctx send stop"' : '"model input send stop" "ctx ctx ctx ctx"',
       padBottom: c.padBottom || '7px',
