@@ -84,6 +84,8 @@ export interface AgentTask {
   task_id?: string; name?: string; task_summary?: string; description?: string; agent_type?: string; category?: string; model?: string;
   child_session_id?: string; run_stats?: Record<string, number | undefined>; live_progress?: { activity?: string; started_at?: number | null; current_tool?: string } | null;
   final_response?: string; error_message?: string;
+  // 'agy': the subagent ran on Antigravity through the omo-opencode2 plugin; it takes no messages from the dashboard.
+  via?: 'agy';
 }
 
 // ── notifications ──

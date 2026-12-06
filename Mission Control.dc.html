@@ -673,7 +673,7 @@ class Component extends DCLogic {
     clearTimeout(this.agentChatTimer);
     this.agentStick = true;
     const key = a.childId;
-    this.agentChatTarget = { id: a.childId, parentId: this.state.selId, taskId: a.id, name: a.name, type: a.type, client: this.client, key };
+    this.agentChatTarget = { id: a.childId, parentId: this.state.selId, taskId: a.id, name: a.name, type: a.type, via: a.via, client: this.client, key };
     this.setState({ agentChat: { ...this.agentChatTarget, turns: [], loading: true, error: '', draft: this.agentDrafts[key] || '', sendError: '', sent: false } });
     this.readAgentChat();
   }
@@ -2331,10 +2331,10 @@ class Component extends DCLogic {
       agentChatEmptyText: chat?.loading ? '대화 기록을 읽고 있습니다.' : '아직 저장된 대화가 없습니다.\n기록이 생기면 자동으로 표시합니다.',
       agentChatItems: chatItems.map((item) => ({ ...item, userLabel: item.key === firstRequest ? '맡긴 요청' : '요청' })), refreshAgentChat: () => this.readAgentChat(),
       agentChatDraft: chat?.draft || '', agentChatSending: !!chat && this.agentSending.has(chat.key),
-      agentChatSendDisabled: !chat?.draft.trim() || this.agentSending.has(chat?.key) || st.s.conn.state !== 'open',
+      agentChatSendDisabled: !chat?.draft.trim() || this.agentSending.has(chat?.key) || st.s.conn.state !== 'open' || chat?.via === 'agy',
       agentChatSendError: chat?.sendError || '', sendAgentChat: this.sendAgentChat,
       agentChatSendLabel: this.agentSending.has(chat?.key) ? '전송 중' : '보내기',
-      agentChatSendHint: st.s.conn.state !== 'open' ? '다시 연결되면 보낼 수 있습니다.' : chat?.sent ? chat.sendStatus : COARSE ? '실행 중이면 끼어들기, 끝났으면 후속 작업을 시작합니다.' : '⌘/Ctrl+Enter 전송 · Enter 줄바꿈',
+      agentChatSendHint: chat?.via === 'agy' ? 'Antigravity(agy)에서 실행된 서브에이전트입니다. 이어서 맡기려면 메인 세션에서 요청하세요.' : st.s.conn.state !== 'open' ? '다시 연결되면 보낼 수 있습니다.' : chat?.sent ? chat.sendStatus : COARSE ? '실행 중이면 끼어들기, 끝났으면 후속 작업을 시작합니다.' : '⌘/Ctrl+Enter 전송 · Enter 줄바꿈',
       onAgentChatDraft: (e) => { const draft = e.target.value; this.agentDrafts[chat.key] = draft; this.setState((x) => ({ agentChat: { ...x.agentChat, draft, sent: false } })); },
       agentChatKey: (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) this.sendAgentChat(); } },
     });

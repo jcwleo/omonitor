@@ -106,7 +106,7 @@ export function parseTasks(data) {
       // A name that is only the task id says nothing about the work; task_summary does.
       id: String(t.task_id ?? t.name ?? i), name: String((t.name !== t.task_id && t.name) || t.task_summary || t.description || t.agent_type || '작업'),
       summary: t.task_summary ? String(t.task_summary) : '', type: String(t.agent_type ?? t.category ?? 'agent'), category: t.category ? String(t.category) : '',
-      model: t.model ? String(t.model) : '', childId: t.child_session_id ? String(t.child_session_id) : null,
+      model: t.model ? String(t.model) : '', childId: t.child_session_id ? String(t.child_session_id) : null, via: t.via ? String(t.via) : '',
       activity: live?.activity ? String(live.activity) : '', tool: live?.current_tool ? String(live.current_tool) : '', startedAt: Number(live?.started_at) || null,
       final: t.final_response ? String(t.final_response) : '', error: t.error_message ? String(t.error_message) : '', stats: t.run_stats && typeof t.run_stats === 'object' ? t.run_stats : {}, state,
     };

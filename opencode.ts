@@ -200,8 +200,27 @@ type Sess = {
   id: string; parentID: string | null; title: string | null; preview: string; previewRead: boolean; cwd: string; agent: string | null; model: Model | null;
   createdAt: number; updatedAt: number; idleAt: number | null; startedAt: number | null; archived: boolean; outcome: string | null; revert: Revert | null;
   running: boolean; turn: Turn | null; seq: number; inbox: Map<string, string>; tools: Map<string, { name: string; input: any }>; compacting: { id: string; own: boolean } | null;
-  shells: Map<string, Shell>; settledRun: symbol | null;
+  shells: Map<string, Shell>; settledRun: symbol | null; metadata: Record<string, any> | null;
 };
+// A subagent the omo-opencode2 plugin ran on Antigravity (`agy acp`) never runs in opencode: no execution events, no
+// messages. The plugin keeps its state in the session's metadata instead: state running|completed|failed, the agy model,
+// and one round per task handed over (task, startedAt, reply, finishedAt, error).
+type AgyRound = { task?: string; reply?: string; error?: string; startedAt?: number; finishedAt?: number };
+type AgyRecord = { state?: string; model?: string; rounds?: AgyRound[] };
+const agyOf = (s: Sess): AgyRecord | null => (s.metadata?.via === 'agy' ? s.metadata : null);
+const AGY_OUTCOME: Record<string, string> = { completed: 'succeeded', failed: 'failed' };
+// Whether a session is still doing work, opencode's own run or an agy one.
+const working = (s: Sess) => s.running || agyOf(s)?.state === 'running';
+// An agy subagent's history: each round as the task it was given and the reply it sent back.
+function agyTurns(agy: AgyRecord, id: string) {
+  return (agy.rounds || []).filter((r) => typeof r?.task === 'string').map((r, i) => {
+    const running = typeof r.finishedAt !== 'number';
+    const items: any[] = [{ type: 'userMessage', id: `${id}:agy${i}:u`, content: [{ type: 'text', text: r.task }] }];
+    if (r.reply?.trim()) items.push({ type: 'agentMessage', id: `${id}:agy${i}:t`, text: r.reply, status: 'completed' });
+    return { id: `agy-${id}-${i}`, status: running ? 'inProgress' : r.error ? 'failed' : 'completed', items, askedAt: r.startedAt || 0, lastAt: r.finishedAt || r.startedAt || 0,
+      ...(r.error && { error: { message: r.error } }) };
+  });
+}
 // A command still running in a shell the session (or a subagent below it) started. A command moved to the background
 // outlives the run that started it; the session counts as working until it exits.
 type Shell = { id: string; command: string; cwd: string; startedAt: number; by?: string };
@@ -309,6 +328,8 @@ export class OpencodeBridge extends EventEmitter {
   async history(id: string) {
     await this.ready();
     const s = this.#byId.get(id);
+    const agy = s && agyOf(s);
+    if (agy) return agyTurns(agy, id).slice(-HISTORY_TURNS);
     let msgs = await this.#messages(id);
     if (s?.revert) { const at = msgs.findIndex((m) => m.id === s.revert!.messageID); msgs = at >= 0 ? msgs.slice(0, at) : []; }
     return historyTurns(msgs, s?.cwd || '', id).slice(-HISTORY_TURNS);
@@ -491,12 +512,12 @@ export class OpencodeBridge extends EventEmitter {
     let s = this.#byId.get(info.id);
     if (!s) {
       s = { id: info.id, parentID: null, title: null, preview: '', previewRead: false, cwd: '', agent: null, model: null, createdAt: 0, updatedAt: 0, idleAt: null, startedAt: null,
-        archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null };
+        archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null, metadata: null };
       this.#byId.set(info.id, s);
     }
     const t = info.time || {};
     Object.assign(s, {
-      parentID: info.parentID || null, title: info.title || null, cwd: info.location?.directory || s.cwd, agent: info.agent || s.agent, model: info.model || s.model,
+      parentID: info.parentID || null, title: info.title || null, cwd: info.location?.directory || s.cwd, agent: info.agent || s.agent, model: info.model || s.model, metadata: info.metadata || s.metadata,
       createdAt: t.created || s.createdAt, updatedAt: Math.max(t.updated || 0, s.updatedAt), idleAt: t.idle ?? s.idleAt, archived: !!t.archived, outcome: info.outcome ?? s.outcome,
       revert: info.revert?.messageID === s.revert?.messageID ? s.revert : info.revert || null,
     });
@@ -615,13 +636,20 @@ export class OpencodeBridge extends EventEmitter {
   }
 
   #agentsOf(parentId: string) {
-    return [...this.#byId.values()].filter((c) => c.parentID === parentId).sort((a, b) => a.createdAt - b.createdAt).map((c) => ({
-      task_id: c.id, child_session_id: c.id, name: c.title || c.agent || '하위 에이전트', task_summary: c.title || '', agent_type: c.agent || 'agent', model: c.model?.id,
-      ...(c.running
-        ? { live_progress: { activity: '실행 중', started_at: c.startedAt } }
-        : { live_progress: null, final_response: c.outcome === 'succeeded' ? '완료' : '', error_message: c.outcome === 'failed' ? '실패' : c.outcome === 'interrupted' ? '중단됨' : '',
-          run_stats: { duration_ms: c.idleAt && c.createdAt ? c.idleAt - c.createdAt : undefined } }),
-    }));
+    return [...this.#byId.values()].filter((c) => c.parentID === parentId).sort((a, b) => a.createdAt - b.createdAt).map((c) => {
+      const agy = agyOf(c), round = agy?.rounds?.at(-1);
+      const outcome = agy ? AGY_OUTCOME[agy.state || ''] ?? null : c.outcome;
+      const startedAt = agy ? round?.startedAt ?? null : c.startedAt;
+      const duration = agy ? (round?.finishedAt && round.startedAt ? round.finishedAt - round.startedAt : undefined) : c.idleAt && c.createdAt ? c.idleAt - c.createdAt : undefined;
+      return {
+        task_id: c.id, child_session_id: c.id, name: c.title || c.agent || '하위 에이전트', task_summary: c.title || '', agent_type: c.agent || 'agent', model: agy?.model || c.model?.id,
+        ...(agy && { via: 'agy' }),
+        ...(working(c)
+          ? { live_progress: { activity: agy ? 'Antigravity에서 실행 중' : '실행 중', started_at: startedAt } }
+          : { live_progress: null, final_response: outcome === 'succeeded' ? '완료' : '',
+            error_message: outcome === 'failed' ? (agy && round?.error) || '실패' : outcome === 'interrupted' ? '중단됨' : '', run_stats: { duration_ms: duration } }),
+      };
+    });
   }
   #tasksChanged(parentId: string) { this.#notifyAll('thread/agents/updated', { threadId: parentId, agents: this.#agentsOf(parentId) }); }
 
@@ -690,7 +718,7 @@ export class OpencodeBridge extends EventEmitter {
   #recordSettledRun(s: Sess) {
     // Snapshot at the parent's end, not after the debounce: even if the last child finishes meanwhile,
     // only the parent's next run can report that it processed the result.
-    const finished = s.outcome === 'succeeded' && ![...this.#byId.values()].some((c) => c.running && c.parentID && this.#rootOf(c) === s);
+    const finished = s.outcome === 'succeeded' && ![...this.#byId.values()].some((c) => working(c) && c.parentID && this.#rootOf(c) === s);
     s.settledRun = finished || s.outcome === 'failed' ? Symbol() : null;
     if (s.settledRun && !s.shells.size) this.emit('settled', s.id, s.settledRun);
   }
@@ -813,6 +841,10 @@ export class OpencodeBridge extends EventEmitter {
         this.#notifyAll('thread/settings/updated', { threadId: s.id, threadSettings: { model: s.model?.id, modelProvider: s.model?.providerID, effort: s.model?.variant } });
         return;
       case 'session.agent.selected': s.agent = d.agent || s.agent; return;
+      case 'session.metadata.updated':
+        s.metadata = d.metadata || null;
+        if (s.parentID) this.#tasksChanged(s.parentID);
+        return;
       case 'session.execution.started': this.#began(s); return;
       case 'session.execution.succeeded': this.#settled(s, 'succeeded'); return;
       case 'session.execution.failed': this.#settled(s, 'failed', d.error?.message || '오류로 실행이 끝났습니다'); return;
@@ -1001,7 +1033,7 @@ export class OpencodeBridge extends EventEmitter {
       case 'thread/list': return { data: await this.#list(!!p.archived), nextCursor: null };
       // Every session lives in the server, so "loaded" means the ones the dashboard should follow right away.
       case 'thread/loaded/list': {
-        const childParents = new Set([...this.#byId.values()].filter((s) => s.running && s.parentID).map((s) => s.parentID));
+        const childParents = new Set([...this.#byId.values()].filter((s) => working(s) && s.parentID).map((s) => s.parentID));
         return { data: [...this.#byId.values()].filter((s) => !s.parentID && (s.running || s.shells.size || childParents.has(s.id) || [...this.#reqs.values()].some((r) => r.threadId === s.id))).map((s) => s.id) };
       }
       case 'model/list': return {
@@ -1020,6 +1052,8 @@ export class OpencodeBridge extends EventEmitter {
       case 'agent/message': {
         const s = this.#sess(id);
         if (!s.parentID || s.parentID !== p.parentThreadId) throw new OpencodeError('이 세션의 서브에이전트가 아닙니다');
+        // A prompt would run the child on its opencode model, not on Antigravity where its conversation lives.
+        if (agyOf(s)) throw new OpencodeError('Antigravity(agy)에서 실행된 서브에이전트라 여기서는 보낼 수 없습니다. 메인 세션에서 이 세션 ID로 이어서 맡기세요.');
         if (typeof p.text !== 'string' || !p.text.trim()) throw new OpencodeError('보낼 메시지를 입력하세요');
         // Direct agent messages are plain prompts, not slash commands, and do not add the child to the board.
         await this.#api('POST', `/api/session/${enc(id)}/prompt`, { text: p.text.trim(), ...(s.running && { delivery: 'steer' }) });
