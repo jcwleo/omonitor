@@ -223,7 +223,11 @@ class Component extends DCLogic {
       },
     };
     if (it.isAgent) {
-      vals.md = React.createElement('div', { style: { fontSize: 14, lineHeight: 1.55, wordBreak: 'break-word', color: 'var(--md-text)' }, onClick: this.onLink, dangerouslySetInnerHTML: { __html: mdToHtml(it.text || '', !!this.props.onOpen) + (it.live ? '<span style="display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--acc)"></span>' : '') } });
+      // Parsing is the costliest part of drawing an answer and the timeline re-renders every second and on every streamed
+      // token, so an answer is parsed again only when its text changes.
+      const here = !!this.props.onOpen;
+      if (this.mdText !== it.text || this.mdHere !== here) Object.assign(this, { mdText: it.text, mdHere: here, mdHtml: mdToHtml(it.text || '', here) });
+      vals.md = React.createElement('div', { style: { fontSize: 14, lineHeight: 1.55, wordBreak: 'break-word', color: 'var(--md-text)' }, onClick: this.onLink, dangerouslySetInnerHTML: { __html: this.mdHtml + (it.live ? '<span style="display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--acc)"></span>' : '') } });
     }
     if (it.isFile) {
       vals.files = (it.files || []).map((f) => {

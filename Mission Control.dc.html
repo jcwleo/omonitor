@@ -859,7 +859,8 @@ class Component extends DCLogic {
       this.refreshTerms();
     };
     document.addEventListener('mc-terminal-live', this.onTermLive);
-    this.tick = setInterval(() => this.setState({ now: Date.now() }), 1000);
+    // Times and countdowns move once a second while the page is visible; a hidden page catches up on its next tick.
+    this.tick = setInterval(() => { if (document.visibilityState === 'visible') this.setState({ now: Date.now() }); }, 1000);
     this.onVisibility = () => this.trackShown();
     document.addEventListener('visibilitychange', this.onVisibility);
     // Another dashboard tab saw a session: its mark clears here too (on the next tick).
@@ -1114,6 +1115,14 @@ class Component extends DCLogic {
       const el = document.querySelector(`[data-sid="${CSS.escape(id)}"]`);
       if (el) el.animate({ backgroundColor: ['color-mix(in oklab, var(--warn) 22%, var(--card))', getComputedStyle(el).backgroundColor] }, { duration: 1400, easing: 'ease-out' });
     }
+  }
+  // The open session's accumulated diff, split into files once per change: it can run to thousands of lines, and the
+  // screen renders every second and on every streamed token.
+  diffView(src) {
+    if (this.diffMemo?.src === src) return this.diffMemo;
+    const files = this.S.diffFiles(src);
+    const items = files.map((f) => ({ key: f.path, isFile: true, files: [{ path: f.path, kind: f.isNew ? 'add' : f.isDel ? 'delete' : 'update', add: f.add, del: f.del, lines: f.text.split('\n').filter((l) => !/^(diff --git|index |--- |\+\+\+ |new file)/.test(l)) }] }));
+    return (this.diffMemo = { src, files, items });
   }
   // Timeline items that arrive while a session is open rise in; the ones there when it opened, or when its saved history
   // loaded, do not. The window outlasts the animation, so a re-render half-way does not cut it off.
@@ -1838,10 +1847,11 @@ class Component extends DCLogic {
     if (!st || !S) return base;
     const conn = st.s.conn;
     const loading = st.s.loading;
-    const threads = [...st.s.threads.values()].filter((T) => !s.pf || S.projOf(T) === s.pf);
     const nav = this.navIds();
     const focusId = s.focus >= 0 ? nav[s.focus] : null;
-    const views = threads.map((T) => this.sessionView(T, now, lay, focusId));
+    // Every session's card once per render, shared by the board (the picked project's), the session list and the palette.
+    const allViews = [...st.s.threads.values()].map((T) => this.sessionView(T, now, lay, focusId));
+    const views = s.pf ? allViews.filter((v) => v.projectName === s.pf) : allViews;
     const reqsAll = [...st.s.requests.values()].sort((a, b) => a.receivedAt - b.receivedAt);
     const inboxN = reqsAll.length;
     // The waiting-count badge bumps once each time the count goes up: switching between two identical keyframes
@@ -2001,7 +2011,6 @@ class Component extends DCLogic {
 
     // ── session detail ──
     const listFilter = s.lf;
-    const allViews = [...st.s.threads.values()].map((T) => this.sessionView(T, now, lay, null));
     const bumpAt = (id) => this.bumpAt.get(id) ?? (st.T(id).updatedAt || 0);
     // Project chips over the board and the session list: every project with a live (unarchived) session, the most
     // recently active first, dotted with its most urgent state. The picked project stays listed even with none live.
@@ -2159,7 +2168,7 @@ class Component extends DCLogic {
       const todo = S.replayTodos(S.allItems(T));
       // The latest user message is what the agent is working on now; the Todo panel shows it above the list.
       const ask = items.findLast((x) => x.isUser);
-      const diff = S.diffFiles(T.diff || '');
+      const { files: diff, items: diffItems } = this.diffView(T.diff || '');
       // Commands still running close the timeline, below the last message and any open request.
       const cmds = S.commandsView(T, now);
       const cmdOpen = s.cmdOpen ?? true;
@@ -2235,7 +2244,7 @@ class Component extends DCLogic {
           }) : [],
         })),
         agentsNone: !sel.agents.length,
-        diffItems: diff.map((f) => ({ key: f.path, isFile: true, files: [{ path: f.path, kind: f.isNew ? 'add' : f.isDel ? 'delete' : 'update', add: f.add, del: f.del, lines: f.text.split('\n').filter((l) => !/^(diff --git|index |--- |\+\+\+ |new file)/.test(l)) }] })),
+        diffItems,
         diffNone: diff.length === 0,
         composer: {
           enterSends: IPAD ? s.ipadEnterSends : !COARSE,

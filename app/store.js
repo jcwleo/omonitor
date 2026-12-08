@@ -20,12 +20,16 @@ export const dur = (ms) => {
   return `${Math.floor(h / 24)}일`;
 };
 export const ago = (ms) => (ms < 60000 ? `${Math.max(1, Math.floor(ms / 1000))}초 전` : `${dur(ms)} 전`);
-// Wall-clock time of a message: "오후 2:32" today, with the date on other days (and the year in other years).
+// Wall-clock time of a message: "오후 2:32" today, with the date on other days (and the year in other years). The
+// formatters are made once: toLocaleTimeString builds a new one on every call, and the timeline has a time per turn.
+const TIME_FMT = new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit' });
+const DAY_FMT = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric' });
+const YEAR_DAY_FMT = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 export function clock(ms, now) {
   const d = new Date(ms), n = new Date(now);
-  const time = d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+  const time = TIME_FMT.format(d);
   if (d.toDateString() === n.toDateString()) return time;
-  return `${d.toLocaleDateString('ko-KR', { ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }), month: 'long', day: 'numeric' })} ${time}`;
+  return `${(d.getFullYear() !== n.getFullYear() ? YEAR_DAY_FMT : DAY_FMT).format(d)} ${time}`;
 }
 export const proj = (cwd = '') => cwd.split('/').filter(Boolean).pop() || cwd;
 export const shortPath = (p = '') => p.replace(/^\/Users\/[^/]+/, '~');
@@ -384,36 +388,54 @@ function stepsView(run) {
   const problems = tally(['실패', '거절', '중단'], problemOf).map(([label, n]) => `${label} ${n}`).join(' · ');
   return { text: counts || (busy ? STEP_BUSY[stepKind(busy)] : ''), live: !!busy, hasFails: !!problems, fails: problems };
 }
+// A turn's rows are kept between renders: the timeline is rebuilt every second and on every streamed token, and the
+// rows change only with the turn's items, status, place, error, end time, the steps opened in it, or the day (the time
+// row drops its date today). The live row is the one part that moves each second, so it is added outside.
+const turnRowsMemo = new WeakMap();
+function turnRows(u, ti, open, now, day) {
+  const at = u.lastAt || toMs(u.completedAt), err = u.error?.message;
+  const c = turnRowsMemo.get(u);
+  if (c && c.items === u.items && c.status === u.status && c.ti === ti && c.err === err && c.at === at && c.day === day
+    && c.steps.every(([key, was]) => !!open[key] === was)) return c;
+  const head = [], tail = [], steps = [];
+  const label = { inProgress: '진행 중', completed: '완료', failed: '실패', interrupted: '중단됨' }[u.status] || u.status || '';
+  head.push({ key: `turn-${u.id}`, isTurn: true, text: `턴 ${ti + 1}`, meta: label, metaColor: u.status === 'failed' ? 'var(--err-fg)' : u.status === 'inProgress' ? 'var(--acc-fg)' : 'var(--fg3)' });
+  // The run is keyed by its first step, so the row keeps its key (and its open state) while later steps join it.
+  let run = [], named = false;
+  const flush = () => {
+    if (!run.length) return;
+    const key = `steps-${run[0].key}`, expanded = !!open[key];
+    steps.push([key, expanded]);
+    head.push({ key, isSteps: true, open: expanded, ...stepsView(run) });
+    if (expanded) head.push(...run.map((v) => ({ ...v, inSteps: true })));
+    run = [];
+  };
+  const add = (v) => { if (stepKind(v)) return run.push(v); flush(); head.push(v); };
+  (u.items || []).filter((i) => !isEmptyReasoning(i)).forEach((i) => {
+    // A read of a SKILL.md is a skill load and gets a skill row instead of a tool row.
+    const own = i.type === 'dynamicToolCall' && /^read$/i.test(i.tool || '') ? skillOf(i.arguments?.path || i.arguments?.file_path) : '';
+    if (own) return add(skillView(i, [own], i.id));
+    const v = viewItem(i);
+    if (v.isAgent) { v.named = !named; named = true; }
+    add(v);
+  });
+  flush();
+  if (err) tail.push({ key: `err-${u.id}`, isError: true, text: err });
+  // A finished turn ends with the time of its last message (file history: lastAt; live: last item event).
+  if (u.status !== 'inProgress' && at) tail.push({ key: `at-${u.id}`, isTime: true, text: clock(at, now), title: new Date(at).toLocaleString('ko-KR') });
+  const rows = { items: u.items, status: u.status, ti, err, at, day, steps, head, tail };
+  turnRowsMemo.set(u, rows);
+  return rows;
+}
 export function viewItems(T, now = Date.now(), open = {}) {
   const out = [];
   const live = liveStatus(T, now);
+  const day = new Date(now).toDateString();
   (T.turns || []).forEach((u, ti) => {
-    const label = { inProgress: '진행 중', completed: '완료', failed: '실패', interrupted: '중단됨' }[u.status] || u.status || '';
-    out.push({ key: `turn-${u.id}`, isTurn: true, text: `턴 ${ti + 1}`, meta: label, metaColor: u.status === 'failed' ? 'var(--err-fg)' : u.status === 'inProgress' ? 'var(--acc-fg)' : 'var(--fg3)' });
-    // The run is keyed by its first step, so the row keeps its key (and its open state) while later steps join it.
-    let run = [], named = false;
-    const flush = () => {
-      if (!run.length) return;
-      const key = `steps-${run[0].key}`, expanded = !!open[key];
-      out.push({ key, isSteps: true, open: expanded, ...stepsView(run) });
-      if (expanded) out.push(...run.map((v) => ({ ...v, inSteps: true })));
-      run = [];
-    };
-    const add = (v) => { if (stepKind(v)) return run.push(v); flush(); out.push(v); };
-    (u.items || []).filter((i) => !isEmptyReasoning(i)).forEach((i) => {
-      // A read of a SKILL.md is a skill load and gets a skill row instead of a tool row.
-      const own = i.type === 'dynamicToolCall' && /^read$/i.test(i.tool || '') ? skillOf(i.arguments?.path || i.arguments?.file_path) : '';
-      if (own) return add(skillView(i, [own], i.id));
-      const v = viewItem(i);
-      if (v.isAgent) { v.named = !named; named = true; }
-      add(v);
-    });
-    flush();
+    const rows = turnRows(u, ti, open, now, day);
+    out.push(...rows.head);
     if (live?.turnId === u.id) out.push({ key: `live-${u.id}`, isLive: true, text: live.label, code: live.code, hasCode: !!live.code, meta: live.elapsed });
-    if (u.error?.message) out.push({ key: `err-${u.id}`, isError: true, text: u.error.message });
-    // A finished turn ends with the time of its last message (file history: lastAt; live: last item event).
-    const at = u.lastAt || toMs(u.completedAt);
-    if (u.status !== 'inProgress' && at) out.push({ key: `at-${u.id}`, isTime: true, text: clock(at, now), title: new Date(at).toLocaleString('ko-KR') });
+    out.push(...rows.tail);
   });
   return out;
 }
