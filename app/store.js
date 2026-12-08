@@ -480,6 +480,7 @@ function viewItem(i) {
   }
 }
 
+const MAX_TURNS = 60;
 // model/list names a model "provider/id"; thread responses return model and modelProvider separately.
 const modelRef = (model, provider) => (model && provider && provider !== 'unknown' ? `${provider}/${model}` : model || '');
 
@@ -743,9 +744,16 @@ export class Store {
     send({ threadId: r.params.threadId, requestId: r.id, kind: q ? 'question' : 'approval', title: `${T?.name || '세션'} · ${sub ? '서브에이전트 ' : ''}${q ? '질문' : '승인 요청'}`.slice(0, 200), body: String(sub ? `${sub.name}: ${body}` : body).slice(0, 500) })
       .catch((e) => console.warn('[omonitor] 푸시 알림을 요청하지 못했습니다:', e?.message || e));
   }
+  // Saved history comes as its last 60 turns (opencode.ts HISTORY_TURNS), and live turns are trimmed back to that as
+  // they arrive. The session on screen keeps them all: the timeline is drawn by position, so rows dropped above would
+  // move what is open and where the reader is; it is trimmed at its first new turn after leaving the screen.
   turnFor(T, turnId) {
     let u = T.turns.find((x) => x.id === turnId);
-    if (!u) { u = { id: turnId, status: 'inProgress', items: [] }; T.turns = [...T.turns, u]; }
+    if (!u) {
+      u = { id: turnId, status: 'inProgress', items: [] };
+      T.turns = [...T.turns, u];
+      if (T.turns.length > MAX_TURNS && this.shown() !== T.id) T.turns = T.turns.slice(-MAX_TURNS);
+    }
     return u;
   }
   onNote({ method, params: p = {} }) {
