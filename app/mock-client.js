@@ -635,6 +635,10 @@ export class MockClient {
     },
     'thread/loaded/list'() { return { data: [...this.threads.values()].filter((t) => t.loaded).map((t) => t.id) }; },
     'thread/read'({ threadId, includeTurns }) { return { thread: this._pub(this._th(threadId), includeTurns) }; },
+    'thread/diff'({ threadId }) {
+      const items = this._th(threadId).turns.at(-1)?.items || [];
+      return { files: items.filter((i) => i.type === 'fileChange' && i.status === 'completed').flatMap((i) => i.changes) };
+    },
     'thread/resume'({ threadId }) {
       const t = this._th(threadId);
       this.subs.add(threadId);

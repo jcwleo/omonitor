@@ -34,6 +34,9 @@ export interface Page<T> { data: T[]; nextCursor: string | null }
 
 export interface ThreadListParams { cursor?: string | null; limit?: number; archived?: boolean }
 export interface ThreadReadParams { threadId: string; includeTurns?: boolean }
+/** thread/diff: newest turn, or the last visible prompt before a staged revert. */
+export interface ThreadDiffParams { threadId: string; from?: string }
+export interface ThreadDiffResult { files: (FileChange & { add?: number; del?: number; more?: boolean })[] }
 export interface ThreadStartParams { cwd: string }
 export interface ThreadStartResult { thread: Thread; model?: string; reasoningEffort?: string }
 export interface ThreadResumeResult { thread: Thread; model?: string; reasoningEffort?: string }

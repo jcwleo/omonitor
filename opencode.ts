@@ -1068,6 +1068,19 @@ export class OpencodeBridge extends EventEmitter {
         const s = this.#sess(id);
         return { thread: { ...(await this.#threadOf(s)), turns: p.includeTurns && s.turn ? [{ ...s.turn, items: [...s.turn.items] }] : [] } };
       }
+      case 'thread/diff': {
+        const s = this.#sess(id);
+        // The newest prompt normally selects the whole turn, including steering. Staged messages still
+        // exist upstream, so a revert needs the last prompt that remains visible in the conversation.
+        if (s.revert && !p.from) return { files: [] };
+        const from = s.revert ? `&from=${enc(p.from)}` : '';
+        const { data } = await this.#api('GET', `/api/session/${enc(id)}/diff?context=3${from}`);
+        if (!Array.isArray(data)) throw new OpencodeError('파일 변경 내역을 읽을 수 없습니다');
+        return { files: data.map((f) => ({
+          path: f.file, kind: f.status === 'added' ? 'add' : f.status === 'deleted' ? 'delete' : 'update',
+          diff: f.patch, add: f.additions, del: f.deletions, more: !!f.more,
+        })) };
+      }
       case 'thread/resume': { const s = this.#sess(id); this.#subscribe(c, s); return this.#opened(s); }
       case 'thread/unsubscribe': c.subs.delete(id); return {};
       case 'agent/message': {

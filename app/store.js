@@ -193,13 +193,19 @@ function diffStats(diff = '') {
   return { add, del };
 }
 export function diffFiles(diff = '') {
+  if (Array.isArray(diff)) return diff.map((f) => ({
+    path: f.path, text: f.diff || '', isNew: f.kind === 'add', isDel: f.kind === 'delete', more: f.more,
+    ...(f.add == null || f.del == null ? diffStats(f.diff) : { add: f.add, del: f.del }),
+  }));
+  if (!diff.trim()) return [];
   const files = [];
   let cur = null;
   for (const l of diff.split('\n')) {
     const m = l.match(/^\+\+\+ (?:b\/)?(.+)$/) || null;
     if (l.startsWith('diff --git')) { cur = { path: l.split(' b/').pop(), lines: [] }; files.push(cur); continue; }
-    if (m && cur && m[1] !== '/dev/null') cur.path = m[1];
+    if (!cur && !l.trim()) continue;
     if (!cur) { cur = { path: '(unknown)', lines: [] }; files.push(cur); }
+    if (m && m[1] !== '/dev/null') cur.path = m[1];
     cur.lines.push(l);
   }
   return files.filter((f) => f.lines.length).map((f) => ({ path: f.path, ...diffStats(f.lines.join('\n')), text: f.lines.join('\n'), isNew: f.lines.some((l) => l.startsWith('--- /dev/null')), isDel: f.lines.some((l) => l.startsWith('+++ /dev/null')) }));
@@ -753,8 +759,43 @@ export class Store {
     // notifications are already inside the saved history, except the running one.
     cur.turns = mergeTurns(normTurns(turns), fromFile ? cur.turns.filter((u) => u.id.startsWith('file-') || u.id === live?.id) : cur.turns, !fromFile);
     Object.assign(cur, { historyLoaded: true, historyFromFile: fromFile });
+    this.refreshDiff(id, true);
     this.emit();
     this.loadMeta(id);
+  }
+  // Snapshot comparisons can be large. Keep only the open panel's read, coalescing edits while it runs.
+  watchDiff(id) {
+    if ((this.diffWatch?.id || null) === id) return;
+    this.diffWatch = id ? { id } : null;
+    if (id) this.refreshDiff(id);
+  }
+  async refreshDiff(id, reset = false) {
+    const T = this.T(id);
+    if (!T) return;
+    T.diffCount = null;
+    if (reset) T.diff = '';
+    if (this.diffWatch?.id !== id) return;
+    if (reset) this.diffWatch = { id };
+    const watch = this.diffWatch;
+    if (watch.loading) { watch.again = true; return; }
+    watch.loading = true;
+    watch.error = '';
+    this.emit();
+    try {
+      const from = T.revert ? allItems(T).findLast((i) => i.type === 'userMessage')?.id : undefined;
+      const { files } = await this.c.request('thread/diff', { threadId: id, from });
+      if (this.diffWatch !== watch || !this.T(id)) return;
+      watch.files = files;
+      this.T(id).diffCount = files.length;
+    } catch (e) {
+      watch.error = `변경 내역을 읽지 못했습니다. ${e?.message || e}`;
+    } finally {
+      if (this.diffWatch === watch) {
+        watch.loading = false;
+        if (watch.again) { watch.again = false; this.refreshDiff(id); }
+        this.emit();
+      }
+    }
   }
   // Settles an idle report that arrived without turn/completed by reading the thread's status back. The thread is loaded
   // (it reported idle), so thread/read has no side effects here.
@@ -791,6 +832,7 @@ export class Store {
     if (e.state === 'reconnecting' || e.state === 'closed') {
       this.syncSeq++;
       this.historyReads.clear();
+      this.diffWatch = null;
       this.metaReads.clear();
       this.s.requests.clear();
     }
@@ -872,7 +914,13 @@ export class Store {
       case 'thread/unarchived': if (T) T.archived = false; break;
       case 'thread/tokenUsage/updated': if (T) T.usage = { used: p.tokenUsage?.total?.totalTokens ?? 0, window: p.tokenUsage?.modelContextWindow ?? 0 }; break;
       // A subagent's completion wakes its parent with a new turn, so turn starts refresh the agents tab too.
-      case 'turn/started': if (T) { const u = this.turnFor(T, p.turn.id); u.status = 'inProgress'; u.phaseAt = Date.now(); T.diff = ''; this.loadMeta(T.id); } break;
+      case 'turn/started': if (T) {
+        const u = this.turnFor(T, p.turn.id);
+        u.status = 'inProgress'; u.phaseAt = Date.now();
+        T.diff = ''; T.diffCount = null;
+        if (this.diffWatch?.id === T.id) this.diffWatch = { id: T.id, files: [] };
+        this.loadMeta(T.id);
+      } break;
       case 'turn/completed': if (T) {
         const u = this.turnFor(T, p.turn.id);
         u.status = p.turn.status;
@@ -882,6 +930,7 @@ export class Store {
         if (p.turn.error) { u.error = p.turn.error; T.lastError = p.turn.error.message; }
         const read = this.historyReads.get(T.id);
         if (read) read.settled = true;
+        this.refreshDiff(T.id);
         this.loadMeta(T.id);
       } break;
       case 'item/started': case 'item/completed': if (T) {
@@ -897,6 +946,7 @@ export class Store {
         T.updatedAt = T.liveAt = u.phaseAt = u.lastAt = Date.now();
         // A subagent call changes the agents tab.
         if (method === 'item/completed' && item.type === 'dynamicToolCall' && item.tool === 'subagent') this.loadMeta(T.id);
+        if (method === 'item/completed' && (item.type === 'fileChange' || item.type === 'commandExecution' || EDIT_TOOLS.has(item.tool))) this.refreshDiff(T.id);
       } break;
       case 'item/agentMessage/delta': if (T) {
         const u = this.turnFor(T, p.turnId);
@@ -908,17 +958,23 @@ export class Store {
         const u = this.turnFor(T, p.turnId);
         u.items = u.items.map((x) => (x.id === p.itemId ? { ...x, content: [((x.content || [])[0] || '') + p.delta] } : x));
       } break;
-      case 'turn/diff/updated': if (T) T.diff = p.diff || ''; break;
+      case 'turn/diff/updated': if (T && T.turns.at(-1)?.id === p.turnId) {
+        T.diff = p.diff || '';
+        T.diffCount = null;
+        if (this.diffWatch?.id === T.id) this.diffWatch = { id: T.id };
+      } break;
       // A revert was staged, cleared or committed. The conversation from the reverted message on leaves at once; the
       // reloaded history (which ends before a staged revert) confirms it, and brings the turns back when it is cleared.
       case 'thread/revert/updated': if (T) {
         T.revert = p.revert || null;
+        T.diff = ''; T.diffCount = null;
         const at = T.revert ? T.turns.findIndex((u) => (u.items || []).some((i) => i.type === 'userMessage' && i.id === T.revert.messageId)) : -1;
         if (at >= 0) {
           const k = T.turns[at].items.findIndex((i) => i.id === T.revert.messageId);
           T.turns = [...T.turns.slice(0, at), ...(k > 0 ? [{ ...T.turns[at], items: T.turns[at].items.slice(0, k) }] : [])];
         }
-        if (T.historyLoaded || this.historyReads.has(T.id)) this.loadHistory(T.id).catch(() => {});
+        if (this.diffWatch?.id === T.id) this.diffWatch = { id: T.id };
+        if (T.historyLoaded || this.historyReads.has(T.id)) this.loadHistory(T.id).catch(() => this.refreshDiff(T.id, true));
       } break;
       case 'error': {
         const msg = p.error?.message || p.message || (typeof p.error === 'string' ? p.error : '');
