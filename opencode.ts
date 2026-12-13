@@ -196,7 +196,19 @@ function formAnswer(f: any, result: any) {
     else out[fl.key] = given.length === 1 ? pick(given[0]) : given.join('\n');
   }
   const comment = String(result?.comment || '').trim();
-  const free = comment && fields.find((fl: any) => fl.type === 'string' && out[fl.key] == null);
+  if (!comment) return out;
+  // The question tool forwards only q0…qN to the model. Its fields allow custom text;
+  // put the form-wide note after the last answer, not in a separate (unknown) field.
+  if (f.metadata?.kind === 'question') {
+    const last = fields.findLast((fl: any) => fl.custom && out[fl.key] != null);
+    if (last) {
+      const answer = out[last.key];
+      const note = `전체 답변에 대한 추가 코멘트: ${comment}`;
+      out[last.key] = Array.isArray(answer) ? [...answer, note] : `${answer}\n\n${note}`;
+    }
+    return out;
+  }
+  const free = fields.find((fl: any) => fl.type === 'string' && out[fl.key] == null);
   if (free) out[free.key] = comment;
   return out;
 }
