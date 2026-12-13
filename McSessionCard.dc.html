@@ -9,127 +9,527 @@
 <x-dc>
 <helmet>
 <link rel="stylesheet" href="app/styles.css">
+<style>
+.mc-sc-card{box-sizing:border-box;border:1px solid var(--sc-bd,var(--line));border-radius:9px;transition:border-color .18s ease,background-color .18s ease,opacity .25s ease}
+.mc-sc-context{display:flex;align-items:center;gap:9px;min-width:0;flex-wrap:wrap;row-gap:2px}
+.mc-sc-branch{flex:0 1 auto;min-width:0;max-width:100%;display:inline-flex;align-items:center;gap:4px;height:18px;color:var(--mc-muted);font:11.5px/1 var(--mono);white-space:nowrap}
+.mc-sc-section{display:flex;flex-direction:column;gap:6px;padding:9px 0 2px;margin-top:2px;min-width:0;border-top:1px solid var(--line);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.mc-sc-section .btn-secondary{background:transparent;border-color:var(--line2)}
+.mc-sc-section .btn-secondary:hover{background:var(--hover);border-color:var(--line3)}
+.mc-sc-section .mc-sc-reply{color:var(--acc-fg);padding:0 6px;margin-left:-6px;font-size:13px;font-weight:500;min-height:32px}
+.mc-sc-agents{display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px 0 2px;margin-top:2px;border-top:1px solid var(--line-soft)}
+.mc-sc-proj{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;font:500 12px/1.4 var(--font-ui);color:var(--fg2)}
+.mc-sc-arch{box-sizing:border-box;border:1px solid var(--line-soft);border-radius:10px;transition:border-color .16s ease,background-color .16s ease}
+@media (hover:hover){
+  .mc-sc-card:hover{border-color:var(--sc-bd-hover,var(--line3))}
+  .mc-sc-arch:hover{border-color:var(--line2);background:var(--hover)!important}
+  .mc-sc-chev:hover{background:var(--hover);color:var(--fg)!important}
+}
+.mc-sc-title2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overscroll-behavior:auto;word-break:keep-all;overflow-wrap:anywhere}
+.mc-sc-clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overscroll-behavior:auto;word-break:keep-all;overflow-wrap:anywhere}
+.mc-sc-clip{max-height:84px;overflow:hidden;overscroll-behavior:auto;-webkit-mask-image:linear-gradient(180deg,currentColor 68%,transparent);mask-image:linear-gradient(180deg,currentColor 68%,transparent)}
+.mc-sc-chev:focus-visible,.mc-sc-chk:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+</style>
 </helmet>
-<sc-if value="{{ s.roomy }}" hint-placeholder-val="{{ true }}">
-<div data-sid="{{ s.id }}" data-press="card" onClick="{{ s.onOpen }}" style="border:1px solid {{ s.cardBd }};border-radius:var(--r);outline:{{ s.ring }};outline-offset:2px;padding:11px 12px;display:flex;flex-direction:column;gap:8px;color:var(--fg);font-family:var(--font-body);background:{{ s.cardBg }};cursor:pointer;transition:border-color .2s,opacity .3s;opacity:{{ s.opacity }}" style-hover="border-color:var(--line3)">
-<div style="display:flex;flex-direction:column;gap:3px">
-<div style="display:flex;align-items:flex-start;gap:6px">
-<sc-if value="{{ s.selectable }}"><button onClick="{{ s.onSelect }}" style="all:unset;cursor:pointer;width:18px;height:18px;margin-top:2px;flex:none;box-sizing:border-box;border-radius:5px;border:1.5px solid {{ s.selBd }};background:{{ s.selBg }};display:grid;place-items:center;color:var(--on-acc);font-size:12px;font-weight:700">{{ s.selMark }}</button></sc-if>
-<sc-if value="{{ s.unseen }}"><span role="img" aria-label="확인하지 않은 결과" title="작업이 끝난 뒤 아직 열어 보지 않았습니다" style="width:8px;height:8px;margin-top:6px;border-radius:50%;flex:none;background:var(--acc)"></span></sc-if>
-<span style="font:600 15px/1.3 var(--font-heading);flex:1;min-width:0">{{ s.name }}</span>
-<span style="font-size:11.5px;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap;color:color-mix(in oklab, {{ s.statusColor }} 72%, var(--fg));background:color-mix(in oklab, {{ s.statusColor }} 15%, transparent);transition:color .3s,background .3s">{{ s.statusLabel }}</span>
+
+<sc-if value="{{ isRoomy }}" hint-placeholder-val="{{ true }}">
+<div class="mc-sc-card" data-sid="{{ sid }}" data-press="card" onClick="{{ s.onOpen }}" style="--sc-bd:{{ cardBd }};--sc-bd-hover:{{ cardBdHover }};outline:{{ cardRing }};outline-offset:2px;box-shadow:{{ cardAccent }}var(--mc-shadow);padding:12px 14px 10px;display:flex;flex-direction:column;gap:9px;color:var(--fg);font-family:var(--font-body);background:{{ cardBg }};cursor:pointer;opacity:{{ cardOpacity }}">
+
+<div style="display:flex;flex-direction:column;gap:5px;min-width:0">
+<div style="display:flex;align-items:flex-start;gap:7px;min-width:0">
+<sc-if value="{{ s.selectable }}"><button type="button" class="mc-sc-chk" aria-label="세션 선택" onClick="{{ s.onSelect }}" style="all:unset;cursor:pointer;width:18px;height:18px;margin-top:1px;flex:none;box-sizing:border-box;border-radius:5px;border:1.5px solid {{ s.selBd }};background:{{ s.selBg }};display:grid;place-items:center;color:var(--on-acc);font-size:11.5px;font-weight:700">{{ s.selMark }}</button></sc-if>
+<span role="img" aria-label="{{ statusTip }}" title="{{ statusTip }}" style="flex:none;width:16px;height:16px;order:1;margin-top:2px;display:grid;place-items:center">
+<sc-if value="{{ stSpin }}"><span style="width:13px;height:13px;box-sizing:border-box;border-radius:50%;border:1.75px solid color-mix(in oklab, var(--acc) 22%, transparent);border-top-color:var(--acc);animation:mcSpin .85s linear infinite"></span></sc-if>
+<sc-if value="{{ stQuestion }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--warn);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="9.5"></circle><path d="M9.4 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.4 2.1-2.4 3.5"></path><circle cx="12" cy="17.1" r=".8" fill="currentColor" stroke="none"></circle></svg></sc-if>
+<sc-if value="{{ stApproval }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--warn);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z"></path><path d="M12 8.4v4.1"></path><circle cx="12" cy="15.9" r=".8" fill="currentColor" stroke="none"></circle></svg></sc-if>
+<sc-if value="{{ stInputDot }}"><span style="width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 3px var(--warn-tint)"></span></sc-if>
+<sc-if value="{{ stError }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--err);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7.5v5"></path><circle cx="12" cy="16.2" r=".8" fill="currentColor" stroke="none"></circle></svg></sc-if>
+<sc-if value="{{ stIdle }}"><span style="width:7.5px;height:7.5px;border-radius:50%;background:var(--idle);opacity:.85"></span></sc-if>
+</span>
+<span class="mc-sc-title2" style="font:600 14px/1.4 var(--font-heading);letter-spacing:-0.012em;flex:1;min-width:0;color:var(--fg)">{{ sName }}</span>
+<sc-if value="{{ hasCustomStatus }}"><span style="flex:none;margin-top:2px;font:11px/1.3 var(--mono);color:var(--fg3);background:var(--tint);padding:1px 6px;border-radius:6px;white-space:nowrap">{{ sStatusLabel }}</span></sc-if>
+<sc-if value="{{ s.unseen }}"><span role="img" aria-label="확인하지 않은 결과" title="작업이 끝난 뒤 아직 열어 보지 않았습니다" style="width:7px;height:7px;margin-top:6px;border-radius:50%;flex:none;background:var(--acc);box-shadow:0 0 0 3px var(--acc-tint)"></span></sc-if>
 </div>
-<div style="display:flex;flex-wrap:wrap;align-items:center;column-gap:5px;row-gap:3px;min-width:0"><span style="flex:0 1 auto;min-width:0;font:12px var(--mono);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.cwd }}</span><span style="flex:0 1 auto;min-width:0;max-width:100%;display:inline-flex;align-items:center;gap:5px"><sc-if value="{{ s.hasGit }}"><span title="{{ s.gitTitle }}" style="flex:0 1 auto;min-width:0;max-width:100%;display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:19px;padding:0 7px 0 5px;border-radius:999px;border:1px solid {{ s.gitBd }};background:{{ s.gitBg }};color:{{ s.gitFg }};font:11.5px var(--mono);white-space:nowrap"><sc-if value="{{ s.gitWt }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ s.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M18 19a5 5 0 0 1-5-5v8"></path><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"></path><circle cx="13" cy="12" r="2"></circle><circle cx="20" cy="19" r="2"></circle></svg></sc-if><sc-if value="{{ s.gitBr }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ s.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M6 3v12"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg></sc-if><span style="overflow:hidden;text-overflow:ellipsis">{{ s.gitLabel }}</span></span></sc-if><sc-if value="{{ s.hasGitAB }}"><span style="flex:none;font:11.5px var(--mono);color:var(--fg2);white-space:nowrap">{{ s.gitAB }}</span></sc-if><sc-if value="{{ s.hasGitCh }}"><span style="flex:none;font-size:12px;color:var(--fg3);white-space:nowrap">{{ s.gitCh }}</span></sc-if></span></div>
+
+<sc-if value="{{ showRoomyContext }}">
+<div class="mc-sc-context">
+<sc-if value="{{ showRoomyProj }}">
+<span title="{{ sCwd }}" class="mc-sc-proj">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);opacity:.85;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><path d="M4 19h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7.8a2 2 0 0 1-1.6-.8L9.7 5a2 2 0 0 0-1.6-.8H4a2 2 0 0 0-2 2V17a2 2 0 0 0 2 2Z"></path></svg>
+<span style="display:inline-flex;align-items:baseline;min-width:0;flex:0 1 auto"><sc-if value="{{ hasProjDir }}"><span style="flex:0 10 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg3);opacity:.78">{{ projDir }}</span></sc-if><span style="flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg2)">{{ projLeaf }}</span></span>
+</span>
+</sc-if>
+<sc-if value="{{ s.hasGit }}">
+<span style="flex:0 1 auto;min-width:0;max-width:100%;display:inline-flex;align-items:center;gap:5px">
+<span class="mc-sc-branch" title="{{ sGitTitle }}">
+<sc-if value="{{ s.gitWt }}"><svg aria-hidden="true" width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ s.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M18 19a5 5 0 0 1-5-5v8"></path><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"></path><circle cx="13" cy="12" r="2"></circle><circle cx="20" cy="19" r="2"></circle></svg></sc-if>
+<sc-if value="{{ s.gitBr }}"><svg aria-hidden="true" width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ s.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M6 3v12"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg></sc-if>
+<span style="overflow:hidden;text-overflow:ellipsis">{{ sGitLabel }}</span>
+</span>
+<sc-if value="{{ s.hasGitAB }}"><span style="flex:none;font:11px var(--mono);color:var(--fg2);white-space:nowrap">{{ sGitAB }}</span></sc-if>
+<sc-if value="{{ s.hasGitCh }}"><span style="flex:none;font-size:11px;color:var(--fg3);white-space:nowrap">{{ sGitCh }}</span></sc-if>
+</span>
+</sc-if>
 </div>
-<div style="display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px;align-items:baseline;font-size:12.5px">
-<span style="font-size:12px;color:var(--fg3)">지금</span>
-<div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span style="color:var(--fg2)">{{ s.actLabel }}</span><span style="font:12px var(--mono);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.actCode }}</span></div>
+</sc-if>
 </div>
+
+<sc-if value="{{ s.hasError }}">
+<div class="mc-sc-section">
+<div style="font-size:13px;line-height:1.45;color:var(--err-fg);overflow-wrap:anywhere;word-break:keep-all">{{ sError }}</div>
+<sc-if value="{{ hasErrCode }}"><div title="{{ errCode }}" style="font:11.5px/1.35 var(--mono);color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span style="color:var(--fg3)">$ </span>{{ errCode }}</div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ showActivity }}">
+<div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+<sc-if value="{{ hasActLabel }}"><div style="font-size:13px;line-height:1.42;color:{{ actColor }};font-weight:{{ actWeight }};word-break:keep-all;overflow-wrap:anywhere">{{ actLabel }}</div></sc-if>
+<sc-if value="{{ hasActCode }}"><div title="{{ actCode }}" style="padding:4px 7px;border-radius:6px;background:var(--tint);border:1px solid var(--line-soft);font:11.5px/1.38 var(--mono);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ actCode }}</div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasReply }}">
+<div class="mc-sc-clamp2" style="font-size:13px;line-height:1.48;color:{{ replyColor }}">{{ replyPreview }}</div>
+</sc-if>
+
 <sc-if value="{{ s.isApproval }}">
-<div style="border:1px solid var(--warn-line);border-radius:var(--r-md);background:var(--warn-tint);padding:9px;display:flex;flex-direction:column;gap:7px">
-<div style="font-size:12px;color:var(--warn);font-weight:500">{{ s.reqKind }}</div>
-<div style="font:12px/1.45 var(--mono);color:var(--fg);word-break:break-all">{{ s.reqCode }}</div>
-<div style="display:flex;gap:4px;flex-wrap:wrap">
-<button class="btn btn-primary" onClick="{{ s.onAccept }}" style="font-size:12.5px;padding:4px 9px;white-space:nowrap">승인</button>
-<button class="btn btn-secondary" onClick="{{ s.onAcceptSession }}" style="font-size:12.5px;padding:4px 7px;color:var(--fg);white-space:nowrap">세션 동안 허용</button>
-<button class="btn btn-ghost" onClick="{{ s.onDecline }}" style="font-size:12.5px;padding:4px 6px;color:var(--err-fg);white-space:nowrap">거절</button>
+<div class="mc-sc-section">
+<div style="display:flex;align-items:center;gap:6px;min-width:0">
+<span style="font-size:12px;font-weight:600;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sReqKind }}<sc-if value="{{ isLongApproval }}"><span style="font-weight:400;color:var(--fg3)"> · 미리보기</span></sc-if></span>
+<sc-if value="{{ hasMoreReqs }}"><span style="flex:none;font:11px var(--mono);color:var(--warn);background:color-mix(in oklab, var(--warn) 14%, transparent);padding:0 5px;border-radius:999px">{{ moreReqsLabel }}</span></sc-if>
+<sc-if value="{{ hasCountdown }}"><span style="margin-left:auto;flex:none;font-size:11.5px;color:var(--warn);font-variant-numeric:tabular-nums;white-space:nowrap">{{ sCountdown }}</span></sc-if>
 </div>
+<sc-if value="{{ hasReqSource }}"><div style="font-size:12px;color:var(--fg2);white-space:pre-wrap">{{ sReqSource }}</div></sc-if>
+<sc-if value="{{ isLongApproval }}">
+<div class="mc-sc-clip" style="display:flex;flex-direction:column;gap:4px">
+<sc-if value="{{ hasReqCode }}"><div style="padding:6px 8px;border-radius:6px;background:color-mix(in oklab, var(--bg) 52%, transparent);border:1px solid var(--line-soft);font:11.5px/1.45 var(--mono);color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere">{{ sReqCode }}</div></sc-if>
+<sc-if value="{{ hasReqReason }}"><div style="font-size:12.5px;color:var(--fg2);white-space:pre-wrap">{{ sReqReason }}</div></sc-if>
+</div>
+<button type="button" class="btn btn-secondary" onClick="{{ s.onAnswer }}" style="min-height:36px;font-size:13px;border-radius:7px;color:var(--fg);padding:0 10px">상세 확인 →</button>
+</sc-if>
+<sc-if value="{{ isShortApproval }}">
+<sc-if value="{{ hasReqCode }}"><div style="padding:6px 8px;border-radius:6px;background:color-mix(in oklab, var(--bg) 52%, transparent);border:1px solid var(--line-soft);font:11.5px/1.45 var(--mono);color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere">{{ sReqCode }}</div></sc-if>
+<sc-if value="{{ hasReqReason }}"><div style="font-size:12.5px;line-height:1.45;color:var(--fg);white-space:pre-wrap;word-break:keep-all">{{ sReqReason }}</div></sc-if>
+<sc-if value="{{ hasReqScope }}"><div style="font-size:11.5px;line-height:1.4;color:var(--fg3);white-space:pre-wrap;word-break:keep-all">{{ sReqScope }}</div></sc-if>
+<div style="display:flex;gap:5px;flex-wrap:wrap;padding-top:1px">
+<button type="button" class="btn btn-primary" onClick="{{ s.onAccept }}" style="flex:1.15 1 48px;min-height:36px;font-size:13px;border-radius:7px;white-space:nowrap;padding:0 7px">승인</button>
+<button type="button" class="btn btn-secondary" onClick="{{ s.onAcceptSession }}" style="flex:1 1 60px;min-height:36px;font-size:12.5px;border-radius:7px;color:var(--fg);white-space:nowrap;padding:0 6px">세션 허용</button>
+<button type="button" class="btn btn-secondary" onClick="{{ s.onDecline }}" style="flex:.75 1 40px;min-height:36px;font-size:12.5px;border-radius:7px;color:var(--err-fg);white-space:nowrap;padding:0 6px">거절</button>
 </div>
 </sc-if>
+</div>
+</sc-if>
+
 <sc-if value="{{ s.isQuestion }}">
-<div style="border:1px solid var(--warn-line);border-radius:var(--r-md);background:var(--warn-tint);padding:9px;display:flex;flex-direction:column;gap:7px">
-<div style="display:flex;align-items:center;font-size:12px;color:var(--warn);font-weight:500">{{ s.reqKind }}<span style="margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums">{{ s.countdown }}</span></div>
-<div style="font-size:12.5px;color:var(--fg);line-height:1.45">{{ s.reqText }}</div>
-<div style="display:flex"><button class="btn btn-secondary" onClick="{{ s.onAnswer }}" style="font-size:12.5px;padding:4px 7px;color:var(--fg)">답하기</button></div>
+<div class="mc-sc-section">
+<div style="display:flex;align-items:center;gap:6px;min-width:0">
+<span style="font-size:12px;font-weight:600;color:var(--warn);white-space:nowrap">{{ sReqKind }}</span>
+<sc-if value="{{ hasMoreReqs }}"><span style="flex:none;font:11px var(--mono);color:var(--warn);background:color-mix(in oklab, var(--warn) 14%, transparent);padding:0 5px;border-radius:999px">{{ moreReqsLabel }}</span></sc-if>
+<sc-if value="{{ hasCountdown }}"><span style="margin-left:auto;font-size:11.5px;color:var(--warn);font-variant-numeric:tabular-nums;white-space:nowrap">{{ sCountdown }}</span></sc-if>
+</div>
+<sc-if value="{{ hasReqText }}"><div style="font-size:13px;color:var(--fg);line-height:1.48;word-break:keep-all;overflow-wrap:anywhere">{{ sReqText }}</div></sc-if>
+<div style="display:flex"><button type="button" class="btn btn-ghost mc-sc-reply" onClick="{{ s.onAnswer }}">답하기 →</button></div>
 </div>
 </sc-if>
-<sc-if value="{{ s.hasError }}"><div style="border-radius:var(--r-md);background:var(--err-tint);padding:6px 9px;font-size:12.5px;line-height:1.45;color:var(--err-fg)">{{ s.error }}</div></sc-if>
+
 <sc-if value="{{ s.hasTodo }}">
-<div style="display:flex;flex-direction:column;gap:4px">
-<div style="display:flex;align-items:baseline;gap:6px"><span style="font-size:12px;color:var(--fg3)">TODO</span><span style="font:12px var(--mono)">{{ s.todoText }}</span></div>
-<div style="display:flex;gap:7px">
-<sc-for list="{{ s.phases }}" as="p">
-<div style="flex:{{ p.flex }};display:flex;flex-direction:column;gap:3px;min-width:0">
-<div style="display:flex;gap:3px;font-size:12px;white-space:nowrap;color:{{ p.nameColor }}"><span style="overflow:hidden;text-overflow:ellipsis">{{ p.name }}</span><span style="font-family:var(--mono);font-size:12px;color:var(--fg3)">{{ p.count }}</span></div>
-<div style="display:flex;gap:2px"><sc-for list="{{ p.cells }}" as="c"><div style="flex:1;height:6px;box-sizing:border-box;border-radius:2px;background:{{ c.bg }};border:1px solid {{ c.bd }};transition:background .35s"></div></sc-for></div>
+<div title="{{ todoTip }}" style="display:flex;flex-direction:column;gap:6px;min-width:0">
+<div style="display:flex;align-items:baseline;gap:6px;min-width:0">
+<span style="flex:none;font-size:12px;color:var(--acc-fg);font-weight:600">{{ todoLead }}</span>
+<span title="{{ sCurrentTask }}" style="flex:1;min-width:0;font-size:13px;line-height:1.36;font-weight:500;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ sCurrentTask }}</span>
+<span style="flex:none;font:11.5px var(--mono);color:var(--fg3);font-variant-numeric:tabular-nums;white-space:nowrap">{{ sTodoText }}</span>
+</div>
+<sc-if value="{{ singlePhase }}">
+<div style="display:flex;gap:{{ singleCellGap }}">
+<sc-for list="{{ singleCells }}" as="c"><div style="flex:1;height:4px;box-sizing:border-box;border-radius:1px;background:{{ c.bg }};border:{{ c.border }};transition:background .35s"></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ multiPhase }}">
+<div style="display:flex;gap:6px">
+<sc-for list="{{ richPhases }}" as="p">
+<div title="{{ p.tip }}" style="flex:{{ p.flex }};display:flex;flex-direction:column;gap:3px;min-width:0">
+<div style="display:flex;gap:3px;font-size:11px;white-space:nowrap;color:{{ p.nameColor }}"><span style="overflow:hidden;text-overflow:ellipsis">{{ p.name }}</span><span style="font-family:var(--mono);font-size:11px;color:var(--fg3)">{{ p.count }}</span></div>
+<div style="display:flex;gap:2px"><sc-for list="{{ p.cells }}" as="c"><div style="flex:1;height:4px;box-sizing:border-box;border-radius:1px;background:{{ c.bg }};border:{{ c.border }};transition:background .35s"></div></sc-for></div>
 </div>
 </sc-for>
 </div>
-<div style="font-size:12.5px;color:var(--fg);display:flex;gap:4px;min-width:0"><span style="color:var(--acc-fg)">→</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ s.currentTask }}</span></div>
+</sc-if>
 </div>
 </sc-if>
+
 <sc-if value="{{ s.hasAgents }}">
-<div style="display:flex;flex-direction:column">
-<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:3px"><span style="font-size:12px;color:var(--fg3)">서브에이전트</span><span style="font-size:12px;color:var(--fg2)">{{ s.agentSummary }}</span></div>
-<sc-for list="{{ s.agents }}" as="a">
-<div style="display:grid;grid-template-columns:8px 64px minmax(0,1fr);gap:6px;align-items:center;padding:4px 0;border-top:1px solid var(--line-soft);font-size:12px">
-<span style="width:8px;height:8px;box-sizing:border-box;border-radius:50%;background:{{ a.fill }};border:1.5px solid {{ a.color }}"></span>
-<span style="font:12px var(--mono);color:var(--fg2);overflow:hidden;text-overflow:ellipsis">{{ a.type }}</span>
-<div style="display:flex;flex-direction:column;min-width:0"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ a.name }}</span><span style="font-size:12px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ a.act }}</span></div>
+<div class="mc-sc-agents">
+<div style="display:flex;align-items:center;gap:6px;min-width:0">
+<span style="font-size:11.5px;font-weight:500;color:var(--fg3)">서브에이전트</span>
+<span style="margin-left:auto;font-size:11.5px;color:var(--fg2);font-variant-numeric:tabular-nums;white-space:nowrap">{{ sAgentSummary }}</span>
+</div>
+<sc-for list="{{ richAgents }}" as="a">
+<div title="{{ a.tip }}" style="display:flex;flex-direction:column;gap:1px;min-width:0">
+<div style="display:flex;align-items:center;gap:6px;min-width:0">
+<span style="width:6.5px;height:6.5px;flex:none;box-sizing:border-box;border-radius:50%;background:{{ a.fill }};border:1.5px solid {{ a.color }}"></span>
+<span style="flex:1;min-width:0;font-size:12.5px;line-height:1.35;font-weight:500;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ a.name }}</span>
+<span style="flex:none;font:11px var(--mono);color:var(--fg3);white-space:nowrap">{{ a.type }}</span>
+</div>
+<sc-if value="{{ a.hasAct }}"><div style="padding-left:12.5px;font-size:11.5px;line-height:1.35;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ a.act }}</div></sc-if>
 </div>
 </sc-for>
 </div>
 </sc-if>
-<div style="display:flex;flex-wrap:wrap;column-gap:9px;row-gap:2px;font-size:12px;color:var(--fg3);border-top:1px solid var(--line-soft);padding-top:6px"><span style="white-space:nowrap">경과 {{ s.elapsed }}</span><span style="white-space:nowrap">{{ s.updatedAgo }} 업데이트</span><span style="margin-left:auto;white-space:nowrap;font-family:var(--mono);font-size:12px">{{ s.model }}</span></div>
+
+<div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mc-muted);padding-top:2px;min-width:0">
+<span title="{{ timeTip }}" style="flex:none;white-space:nowrap;font-variant-numeric:tabular-nums">{{ roomyTime }}</span>
+<sc-if value="{{ hasModel }}"><span title="{{ sModel }}" style="margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px var(--mono);color:var(--fg3)">{{ sModel }}</span></sc-if>
+</div>
+
 </div>
 </sc-if>
-<sc-if value="{{ s.dense }}">
-<div data-sid="{{ s.id }}" data-press="card" style="border:1px solid {{ s.cardBd }};border-radius:var(--r);outline:{{ s.ring }};outline-offset:2px;padding:8px 10px;display:flex;flex-direction:column;gap:5px;background:{{ s.cardBg }};color:var(--fg);font-family:var(--font-body);opacity:{{ s.opacity }};transition:opacity .3s">
-<div style="display:flex;align-items:center;gap:5px;min-width:0;min-height:26px">
-<sc-if value="{{ s.selectable }}"><button onClick="{{ s.onSelect }}" style="all:unset;cursor:pointer;width:26px;height:26px;flex:none;display:grid;place-items:center"><span style="width:18px;height:18px;box-sizing:border-box;border-radius:5px;border:1.5px solid {{ s.selBd }};background:{{ s.selBg }};display:grid;place-items:center;color:var(--on-acc);font-size:12px;font-weight:700">{{ s.selMark }}</span></button></sc-if>
-<sc-if value="{{ s.spin }}"><span role="img" aria-label="작업 중" style="width:11px;height:11px;box-sizing:border-box;flex:none;border-radius:50%;border:1.75px solid color-mix(in oklab, var(--acc) 25%, transparent);border-top-color:var(--acc);animation:mcSpin .8s linear infinite"></span></sc-if><sc-if value="{{ s.showDot }}"><span style="width:7px;height:7px;border-radius:50%;flex:none;background:{{ s.statusColor }};transition:background .3s"></span></sc-if>
-<span onClick="{{ s.onOpen }}" style="font:600 14.5px/1.3 var(--font-heading);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer">{{ s.name }}</span>
-<sc-if value="{{ s.unseen }}"><span role="img" aria-label="확인하지 않은 결과" title="작업이 끝난 뒤 아직 열어 보지 않았습니다" style="width:7px;height:7px;border-radius:50%;flex:none;background:var(--acc)"></span></sc-if>
-<sc-if value="{{ s.showProject }}"><span style="flex:0 1 auto;max-width:34%;font:12px var(--mono);color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.projectName }}</span></sc-if>
-<sc-if value="{{ s.showMini }}"><span style="font-size:12px;color:{{ s.miniColor }};white-space:nowrap">{{ s.miniText }}</span></sc-if>
-<span title="{{ s.headTitle }}" style="font-size:12px;color:var(--fg3);white-space:nowrap;font-variant-numeric:tabular-nums">{{ s.headTime }}</span>
-<button onClick="{{ s.onToggle }}" style="all:unset;cursor:pointer;width:32px;height:32px;margin:-4px -6px -4px 0;display:grid;place-items:center;color:var(--fg3);flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ s.chevRot }})"><path d="m6 9 6 6 6-6"></path></svg></button>
+
+<sc-if value="{{ isDense }}">
+<div class="mc-sc-card" data-sid="{{ sid }}" data-press="card" style="--sc-bd:{{ cardBd }};--sc-bd-hover:{{ cardBdHover }};outline:{{ cardRing }};outline-offset:2px;box-shadow:{{ cardAccent }}var(--mc-shadow);padding:{{ densePad }};display:flex;flex-direction:column;gap:6px;background:{{ cardBg }};color:var(--fg);font-family:var(--font-body);opacity:{{ cardOpacity }}">
+
+<div style="display:flex;align-items:center;gap:7px;min-width:0;min-height:28px">
+<sc-if value="{{ s.selectable }}"><button type="button" class="mc-sc-chk" aria-label="세션 선택" onClick="{{ s.onSelect }}" style="all:unset;cursor:pointer;width:28px;height:28px;margin-left:-4px;flex:none;display:grid;place-items:center"><span style="width:18px;height:18px;box-sizing:border-box;border-radius:5px;border:1.5px solid {{ s.selBd }};background:{{ s.selBg }};display:grid;place-items:center;color:var(--on-acc);font-size:11.5px;font-weight:700">{{ s.selMark }}</span></button></sc-if>
+<div onClick="{{ s.onOpen }}" style="flex:1;min-width:0;display:flex;align-items:center;gap:7px;cursor:pointer">
+<span role="img" aria-label="{{ statusTip }}" title="{{ statusTip }}" style="flex:none;width:16px;height:16px;display:grid;place-items:center">
+<sc-if value="{{ stSpin }}"><span style="width:13px;height:13px;box-sizing:border-box;border-radius:50%;border:1.75px solid color-mix(in oklab, var(--acc) 22%, transparent);border-top-color:var(--acc);animation:mcSpin .85s linear infinite"></span></sc-if>
+<sc-if value="{{ stQuestion }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--warn);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="9.5"></circle><path d="M9.4 9.2a2.6 2.6 0 0 1 5 .9c0 1.7-2.4 2.1-2.4 3.5"></path><circle cx="12" cy="17.1" r=".8" fill="currentColor" stroke="none"></circle></svg></sc-if>
+<sc-if value="{{ stApproval }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--warn);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z"></path><path d="M12 8.4v4.1"></path><circle cx="12" cy="15.9" r=".8" fill="currentColor" stroke="none"></circle></svg></sc-if>
+<sc-if value="{{ stInputDot }}"><span style="width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 3px var(--warn-tint)"></span></sc-if>
+<sc-if value="{{ stError }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--err);stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 7.5v5"></path><circle cx="12" cy="16.2" r=".8" fill="currentColor" stroke="none"></circle></svg></sc-if>
+<sc-if value="{{ stIdle }}"><span style="width:7.5px;height:7.5px;border-radius:50%;background:var(--idle);opacity:.85"></span></sc-if>
+</span>
+<span style="font:600 14px/1.3 var(--font-heading);letter-spacing:-0.012em;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)">{{ sName }}</span>
+<sc-if value="{{ s.unseen }}"><span role="img" aria-label="확인하지 않은 결과" title="작업이 끝난 뒤 아직 열어 보지 않았습니다" style="width:7px;height:7px;border-radius:50%;flex:none;background:var(--acc);box-shadow:0 0 0 3px var(--acc-tint)"></span></sc-if>
+<sc-if value="{{ showCollapsedProj }}"><span title="{{ sCwd }}" style="flex:0 1 auto;max-width:28%;font:11.5px var(--mono);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sProjectName }}</span></sc-if>
+<sc-if value="{{ s.showMini }}"><span style="flex:none;font-size:11.5px;font-weight:{{ miniWeight }};color:{{ miniFg }};background:{{ miniBg }};padding:{{ miniPad }};border-radius:999px;white-space:nowrap;font-family:{{ miniFont }}">{{ miniLabel }}</span></sc-if>
+<span title="{{ sHeadTitle }}" style="flex:none;font-size:11.5px;color:var(--fg3);white-space:nowrap;font-variant-numeric:tabular-nums">{{ sHeadTime }}</span>
 </div>
+<button type="button" class="mc-sc-chev" aria-expanded="{{ toggleExpanded }}" aria-label="{{ toggleLabel }}" title="{{ toggleLabel }}" onClick="{{ s.onToggle }}" style="all:unset;cursor:pointer;width:32px;height:32px;margin:-4px -6px -4px 0;border-radius:7px;display:grid;place-items:center;color:var(--fg3);flex:none"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ chevRot }})"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+
 <sc-if value="{{ s.showBody }}" hint-placeholder-val="{{ true }}">
-<div onClick="{{ s.onOpen }}" style="animation:mcDrop var(--dur) var(--ease-out);display:flex;align-items:baseline;gap:4px;font-size:12.5px;color:var(--fg2);min-width:0;cursor:pointer">
-<sc-if value="{{ s.noGit }}"><span style="font:12px var(--mono);color:var(--fg3);white-space:nowrap">{{ s.projectName }}</span></sc-if><sc-if value="{{ s.hasGit }}"><span title="{{ s.gitTitle }}" style="flex:0 .2 auto;min-width:0;max-width:55%;display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:18px;padding:0 7px 0 5px;border-radius:999px;border:1px solid {{ s.gitBd }};background:{{ s.gitBg }};color:{{ s.gitFg }};font:11.5px var(--mono);white-space:nowrap"><sc-if value="{{ s.gitWt }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ s.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M18 19a5 5 0 0 1-5-5v8"></path><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"></path><circle cx="13" cy="12" r="2"></circle><circle cx="20" cy="19" r="2"></circle></svg></sc-if><sc-if value="{{ s.gitBr }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ s.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M6 3v12"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg></sc-if><span style="overflow:hidden;text-overflow:ellipsis">{{ s.gitLabel }}</span></span></sc-if>
-<span style="white-space:nowrap">{{ s.actLabel }}</span>
-<span style="font:12px var(--mono);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ s.actCode }}</span>
-<span style="margin-left:auto;font-size:12px;color:var(--fg3);white-space:nowrap">{{ s.updatedAgo }}</span>
+
+<sc-if value="{{ showDenseContext }}">
+<div onClick="{{ s.onOpen }}" style="animation:mcDrop var(--dur) var(--ease-out);display:flex;align-items:center;gap:6px;min-width:0;cursor:pointer">
+<sc-if value="{{ showDenseProj }}">
+<span title="{{ sCwd }}" class="mc-sc-proj" style="flex:none;max-width:42%;white-space:nowrap">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);opacity:.85;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><path d="M4 19h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-7.8a2 2 0 0 1-1.6-.8L9.7 5a2 2 0 0 0-1.6-.8H4a2 2 0 0 0-2 2V17a2 2 0 0 0 2 2Z"></path></svg>
+<span style="overflow:hidden;text-overflow:ellipsis">{{ sProjectName }}</span>
+</span>
+</sc-if>
+<sc-if value="{{ s.hasGit }}">
+<span style="flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;gap:4px">
+<span class="mc-sc-branch" title="{{ sGitTitle }}">
+<sc-if value="{{ s.gitWt }}"><svg aria-hidden="true" width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ s.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M18 19a5 5 0 0 1-5-5v8"></path><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"></path><circle cx="13" cy="12" r="2"></circle><circle cx="20" cy="19" r="2"></circle></svg></sc-if>
+<sc-if value="{{ s.gitBr }}"><svg aria-hidden="true" width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ s.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M6 3v12"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg></sc-if>
+<span style="overflow:hidden;text-overflow:ellipsis">{{ sGitLabel }}</span>
+</span>
+<sc-if value="{{ s.hasGitAB }}"><span style="flex:none;font:11px var(--mono);color:var(--fg2);white-space:nowrap">{{ sGitAB }}</span></sc-if>
+<sc-if value="{{ s.hasGitCh }}"><span style="flex:none;font-size:11px;color:var(--fg3);white-space:nowrap">{{ sGitCh }}</span></sc-if>
+</span>
+</sc-if>
+<sc-if value="{{ showDenseAgo }}"><span title="마지막 활동" style="margin-left:auto;flex:none;font-size:11.5px;color:var(--fg3);white-space:nowrap;font-variant-numeric:tabular-nums">{{ sUpdatedAgo }}</span></sc-if>
 </div>
+</sc-if>
+
+<sc-if value="{{ s.hasError }}">
+<div class="mc-sc-section" onClick="{{ s.onOpen }}" style="cursor:pointer">
+<div style="font-size:13px;line-height:1.45;color:var(--err-fg);overflow-wrap:anywhere;word-break:keep-all">{{ sError }}</div>
+<sc-if value="{{ hasErrCode }}"><div title="{{ errCode }}" style="font:11.5px/1.35 var(--mono);color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span style="color:var(--fg3)">$ </span>{{ errCode }}</div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ showActivity }}">
+<div onClick="{{ s.onOpen }}" style="display:flex;flex-direction:column;gap:4px;min-width:0;cursor:pointer">
+<sc-if value="{{ hasActLabel }}"><div style="font-size:13px;line-height:1.42;color:{{ actColor }};font-weight:{{ actWeight }};word-break:keep-all;overflow-wrap:anywhere">{{ actLabel }}</div></sc-if>
+<sc-if value="{{ hasActCode }}"><div title="{{ actCode }}" style="padding:4px 7px;border-radius:6px;background:var(--tint);border:1px solid var(--line-soft);font:11.5px/1.38 var(--mono);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ actCode }}</div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasReply }}">
+<div onClick="{{ s.onOpen }}" class="mc-sc-clamp2" style="font-size:13px;line-height:1.48;color:{{ replyColor }};cursor:pointer">{{ replyPreview }}</div>
+</sc-if>
+
 <sc-if value="{{ s.isApproval }}">
-<div style="display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--warn-line);border-radius:var(--r-md);background:var(--warn-tint)">
-<div style="display:flex;align-items:baseline;gap:4px;min-width:0"><span style="font-size:12px;font-weight:500;color:var(--warn);white-space:nowrap">{{ s.reqKind }}</span><span style="font:12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ s.reqCode }}</span></div>
-<div style="display:flex;gap:4px;flex-wrap:wrap">
-<button class="btn btn-primary" onClick="{{ s.onAccept }}" style="flex:1.3 1 64px;min-height:44px;font-size:14px;white-space:nowrap;padding:0 6px">승인</button>
-<button class="btn btn-secondary" onClick="{{ s.onAcceptSession }}" style="flex:1 1 72px;min-height:44px;font-size:12.5px;color:var(--fg);white-space:nowrap;padding:0 4px">세션 허용</button>
-<button class="btn btn-secondary" onClick="{{ s.onDecline }}" style="flex:.8 1 48px;min-height:44px;font-size:12.5px;color:var(--err-fg);white-space:nowrap;padding:0 4px">거절</button>
+<div class="mc-sc-section">
+<div style="display:flex;align-items:center;gap:6px;min-width:0">
+<span style="font-size:12px;font-weight:600;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sReqKind }}<sc-if value="{{ isLongApproval }}"><span style="font-weight:400;color:var(--fg3)"> · 미리보기</span></sc-if></span>
+<sc-if value="{{ hasMoreReqs }}"><span style="flex:none;font:11px var(--mono);color:var(--warn);background:color-mix(in oklab, var(--warn) 14%, transparent);padding:0 5px;border-radius:999px">{{ moreReqsLabel }}</span></sc-if>
+<sc-if value="{{ hasCountdown }}"><span style="margin-left:auto;flex:none;font-size:11.5px;color:var(--warn);font-variant-numeric:tabular-nums;white-space:nowrap">{{ sCountdown }}</span></sc-if>
 </div>
+<sc-if value="{{ hasReqSource }}"><div style="font-size:12px;color:var(--fg2);white-space:pre-wrap">{{ sReqSource }}</div></sc-if>
+<sc-if value="{{ isLongApproval }}">
+<div class="mc-sc-clip" style="display:flex;flex-direction:column;gap:4px">
+<sc-if value="{{ hasReqCode }}"><div style="padding:6px 8px;border-radius:6px;background:color-mix(in oklab, var(--bg) 52%, transparent);border:1px solid var(--line-soft);font:11.5px/1.45 var(--mono);color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere">{{ sReqCode }}</div></sc-if>
+<sc-if value="{{ hasReqReason }}"><div style="font-size:12.5px;color:var(--fg2);white-space:pre-wrap">{{ sReqReason }}</div></sc-if>
+</div>
+<button type="button" class="btn btn-secondary" onClick="{{ s.onAnswer }}" style="min-height:44px;font-size:13.5px;border-radius:8px;color:var(--fg)">상세 확인 →</button>
+</sc-if>
+<sc-if value="{{ isShortApproval }}">
+<sc-if value="{{ hasReqCode }}"><div style="padding:6px 8px;border-radius:6px;background:color-mix(in oklab, var(--bg) 52%, transparent);border:1px solid var(--line-soft);font:11.5px/1.45 var(--mono);color:var(--fg);white-space:pre-wrap;overflow-wrap:anywhere">{{ sReqCode }}</div></sc-if>
+<sc-if value="{{ hasReqReason }}"><div style="font-size:13px;line-height:1.45;color:var(--fg);white-space:pre-wrap;word-break:keep-all">{{ sReqReason }}</div></sc-if>
+<sc-if value="{{ hasReqScope }}"><div style="font-size:11.5px;line-height:1.4;color:var(--fg3);white-space:pre-wrap;word-break:keep-all">{{ sReqScope }}</div></sc-if>
+<div style="display:flex;gap:5px;flex-wrap:wrap;padding-top:2px">
+<button type="button" class="btn btn-primary" onClick="{{ s.onAccept }}" style="flex:1.25 1 64px;min-height:44px;font-size:14px;border-radius:8px;white-space:nowrap;padding:0 8px">승인</button>
+<button type="button" class="btn btn-secondary" onClick="{{ s.onAcceptSession }}" style="flex:1 1 76px;min-height:44px;font-size:13px;border-radius:8px;color:var(--fg);white-space:nowrap;padding:0 6px">세션 허용</button>
+<button type="button" class="btn btn-secondary" onClick="{{ s.onDecline }}" style="flex:.8 1 48px;min-height:44px;font-size:13px;border-radius:8px;color:var(--err-fg);white-space:nowrap;padding:0 6px">거절</button>
 </div>
 </sc-if>
+</div>
+</sc-if>
+
 <sc-if value="{{ s.isQuestion }}">
-<div style="display:flex;align-items:center;gap:6px;padding:0 0 0 9px;border:1px solid var(--warn-line);border-radius:var(--r-md);background:var(--warn-tint)">
-<span style="font-size:12px;font-weight:500;color:var(--warn);white-space:nowrap">{{ s.reqKind }}</span>
-<span style="font-size:12px;font-variant-numeric:tabular-nums;color:var(--warn);white-space:nowrap">{{ s.countdown }}</span>
-<button class="btn btn-ghost" onClick="{{ s.onAnswer }}" style="margin-left:auto;min-height:44px;font-size:13px;padding:0 9px;color:var(--fg);white-space:nowrap">답하기 →</button>
+<div class="mc-sc-section">
+<div style="display:flex;align-items:center;gap:6px;min-width:0">
+<span style="font-size:12px;font-weight:600;color:var(--warn);white-space:nowrap">{{ sReqKind }}</span>
+<sc-if value="{{ hasMoreReqs }}"><span style="flex:none;font:11px var(--mono);color:var(--warn);background:color-mix(in oklab, var(--warn) 14%, transparent);padding:0 5px;border-radius:999px">{{ moreReqsLabel }}</span></sc-if>
+<sc-if value="{{ hasCountdown }}"><span style="font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--warn);white-space:nowrap">{{ sCountdown }}</span></sc-if>
+<button type="button" class="btn btn-ghost" onClick="{{ s.onAnswer }}" style="margin-left:auto;min-height:36px;margin-top:-6px;margin-bottom:-6px;margin-right:-4px;font-size:13px;padding:0 8px;color:var(--fg);white-space:nowrap">답하기 →</button>
+</div>
+<sc-if value="{{ hasReqText }}"><div onClick="{{ s.onAnswer }}" class="mc-sc-clamp2" style="font-size:13px;line-height:1.45;color:var(--fg);cursor:pointer">{{ sReqText }}</div></sc-if>
 </div>
 </sc-if>
-<sc-if value="{{ s.hasError }}"><div style="font-size:12.5px;line-height:1.4;color:var(--err-fg)">{{ s.error }}</div></sc-if>
+
 <sc-if value="{{ s.hasTodo }}">
-<div style="display:flex;flex-direction:column;gap:3px">
-<div style="display:flex;align-items:center;gap:6px">
-<div style="flex:1;display:flex;gap:2px;height:4px"><sc-for list="{{ s.phases }}" as="p"><div style="flex:{{ p.flex }};border-radius:2px;overflow:hidden;background:var(--line);position:relative"><div style="position:absolute;inset:0 auto 0 0;width:100%;transform-origin:0 50%;scale:{{ p.pct }} 1;background:{{ p.fill }};transition:scale .4s var(--ease-out)"></div></div></sc-for></div>
-<span style="font:12px var(--mono);white-space:nowrap">{{ s.todoText }}</span>
+<div onClick="{{ s.onOpen }}" title="{{ todoTip }}" style="display:flex;flex-direction:column;gap:5px;min-width:0;cursor:pointer">
+<div style="display:flex;align-items:baseline;gap:5px;min-width:0">
+<span style="flex:none;font-size:12px;color:var(--acc-fg);font-weight:600">{{ todoLead }}</span>
+<sc-if value="{{ multiPhase }}"><span style="flex:none;font-size:12px;color:var(--fg3);white-space:nowrap">{{ sPhaseName }} ·</span></sc-if>
+<span style="flex:1;min-width:0;font-size:13px;line-height:1.36;font-weight:500;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sCurrentTask }}</span>
+<span style="flex:none;font:11.5px var(--mono);color:var(--fg3);font-variant-numeric:tabular-nums;white-space:nowrap">{{ sTodoText }}</span>
 </div>
-<div style="display:flex;gap:4px;font-size:12.5px;min-width:0"><span style="color:var(--fg2);white-space:nowrap">{{ s.phaseName }}</span><span style="color:var(--acc-fg)">→</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.currentTask }}</span></div>
+<div style="display:flex;gap:3px;height:4px">
+<sc-for list="{{ richPhases }}" as="p"><div title="{{ p.tip }}" style="flex:{{ p.flex }};border-radius:999px;overflow:hidden;background:var(--line);position:relative"><div style="position:absolute;inset:0 auto 0 0;width:100%;transform-origin:0 50%;scale:{{ p.pct }} 1;background:{{ p.fill }};transition:scale .4s var(--ease-out)"></div></div></sc-for>
+</div>
 </div>
 </sc-if>
+
 <sc-if value="{{ s.hasAgents }}">
-<div style="display:flex;align-items:center;gap:3px;flex-wrap:wrap">
-<sc-for list="{{ s.agents }}" as="a"><span style="display:flex;align-items:center;gap:4px;font:12px var(--mono);color:var(--fg2);border-radius:999px;background:var(--tint);padding:1px 8px 1px 6px"><span style="width:7px;height:7px;box-sizing:border-box;flex:none;border-radius:50%;background:{{ a.fill }};border:1.5px solid {{ a.color }}"></span>{{ a.type }}</span></sc-for>
-<span style="font-size:12px;color:var(--fg3);margin-left:2px">{{ s.agentSummary }}</span>
+<div class="mc-sc-agents" onClick="{{ s.onOpen }}" style="cursor:pointer;gap:4px">
+<sc-for list="{{ richAgents }}" as="a">
+<div title="{{ a.tip }}" style="display:flex;align-items:center;gap:6px;min-width:0">
+<span style="width:6.5px;height:6.5px;box-sizing:border-box;flex:none;border-radius:50%;background:{{ a.fill }};border:1.5px solid {{ a.color }}"></span>
+<span style="flex:none;font:11px var(--mono);color:var(--fg3);white-space:nowrap">{{ a.type }}</span>
+<span style="flex:0 1 auto;min-width:0;font-size:12px;font-weight:500;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ a.name }}</span>
+<sc-if value="{{ a.hasAct }}"><span style="flex:0 10 auto;min-width:0;font-size:11.5px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">· {{ a.act }}</span></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ showDenseAgentMeta }}"><div style="font-size:11px;color:var(--fg3);padding-left:12.5px;font-variant-numeric:tabular-nums">{{ sAgentSummary }}</div></sc-if>
 </div>
 </sc-if>
+
 </sc-if>
 </div>
 </sc-if>
-<sc-if value="{{ s.archivedRow }}"><div data-sid="{{ s.id }}" data-press="row" onClick="{{ s.onOpen }}" style="display:flex;align-items:center;gap:6px;padding:0 10px;min-height:44px;border-radius:var(--r-md);background:var(--tint);font-size:12.5px;color:var(--fg2);font-family:var(--font-body);cursor:pointer"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.name }}</span><span style="margin-left:auto;font-size:12px;color:var(--fg3);white-space:nowrap">{{ s.updatedAgo }}</span></div></sc-if>
+
+<sc-if value="{{ isArchived }}">
+<div class="mc-sc-arch" data-sid="{{ sid }}" data-press="row" title="{{ archTip }}" onClick="{{ s.onOpen }}" style="display:flex;align-items:center;gap:7px;padding:0 11px;min-height:44px;outline:{{ cardRing }};outline-offset:2px;background:var(--tint);font-size:13px;color:var(--fg2);font-family:var(--font-body);cursor:pointer;min-width:0">
+<span style="width:6px;height:6px;border-radius:50%;flex:none;background:var(--arch)"></span>
+<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500">{{ sName }}</span>
+<span style="flex:none;font-size:11.5px;color:var(--fg3);white-space:nowrap;font-variant-numeric:tabular-nums">{{ sUpdatedAgo }}</span>
+</div>
+</sc-if>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:320,&quot;height&quot;:420},&quot;s&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;SessionView&quot;}}"></script>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:320,&quot;height&quot;:420},&quot;s&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;SessionView&quot;}}">
+function splitBreadcrumb(cwd, projectName) {
+  const path = String(cwd || '').trim().replace(/\/+$/, '');
+  const proj = String(projectName || '').trim();
+  if (!path) return { dir: '', leaf: proj, isSubpath: false };
+  if (proj) {
+    if (path === proj) return { dir: '', leaf: proj, isSubpath: false };
+    const end = `/${proj}`;
+    if (path.endsWith(end)) {
+      const parent = path.slice(0, -proj.length);
+      return { dir: parent, leaf: proj, isSubpath: false };
+    }
+    const marker = `/${proj}/`;
+    const at = path.lastIndexOf(marker);
+    if (at >= 0) {
+      const sub = path.slice(at + marker.length);
+      if (sub && !sub.startsWith('.')) return { dir: `${proj}/`, leaf: sub, isSubpath: true };
+      return { dir: '', leaf: proj, isSubpath: false };
+    }
+    return { dir: '', leaf: proj, isSubpath: false };
+  }
+  const slash = path.lastIndexOf('/');
+  return slash >= 0 ? { dir: path.slice(0, slash + 1), leaf: path.slice(slash + 1), isSubpath: false } : { dir: '', leaf: path, isSubpath: false };
+}
+
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.props.s || {};
+    const col = s.col || 'idle';
+    const isRoomy = !!s.roomy;
+    const isDense = !!s.dense;
+    const isArchived = !!s.archivedRow;
+    const unseen = !!s.unseen;
+
+    const stSpin = !!s.spin;
+    const stQuestion = !stSpin && !!s.isQuestion;
+    const stApproval = !stSpin && !!s.isApproval;
+    const stInputDot = !stSpin && !stQuestion && !stApproval && col === 'input';
+    const stError = !stSpin && !stQuestion && !stApproval && !stInputDot && col === 'error';
+    const stIdle = !stSpin && !stQuestion && !stApproval && !stInputDot && !stError;
+
+    const sStatusLabel = String(s.statusLabel || '');
+    const statusTip = stQuestion
+      ? String(s.reqKind || '질문')
+      : stApproval
+        ? String(s.reqKind || '승인 필요')
+        : sStatusLabel || (stSpin ? '작업 중' : stError ? '오류' : stInputDot ? '입력 필요' : '대기');
+    const hasCustomStatus = col === 'idle' && !!sStatusLabel && sStatusLabel !== '대기';
+
+    const cardBg = s.cardBg || 'var(--card)';
+    const cardBd = unseen ? s.cardBd : 'var(--line)';
+    const cardBdHover = unseen ? 'var(--acc)' : 'var(--line3)';
+    const cardAccent = unseen ? 'inset 3px 0 0 var(--acc), ' : '';
+
+    const sCwd = String(s.cwd || '');
+    const sProjectName = String(s.projectName || '');
+    const showProjFlag = s.showProject !== false;
+    const bc = splitBreadcrumb(sCwd, sProjectName);
+    const projDir = !showProjFlag && bc.isSubpath ? '' : bc.dir;
+    const projLeaf = bc.leaf;
+    const hasProjDir = !!projDir;
+    const showRoomyProj = showProjFlag
+      ? !!(projLeaf || projDir)
+      : (bc.isSubpath || !s.hasGit) && !!(projLeaf || projDir);
+    const showRoomyContext = showRoomyProj || !!s.hasGit;
+
+    const showDenseProj = showProjFlag && !!sProjectName;
+    const showDenseAgo = (col === 'working' || col === 'input') && !!s.updatedAgo;
+    const showDenseContext = showDenseProj || !!s.hasGit || showDenseAgo;
+    const showCollapsedProj = !s.showBody && showDenseProj;
+
+    const hasReq = !!(s.isApproval || s.isQuestion);
+    const hasErr = !!s.hasError;
+    const replyPreview = String(s.replyPreview || '').trim();
+    const hasReply = !!replyPreview;
+    const actLabel = String(s.actLabel || '').trim();
+    const actCode = String(s.actCode || '').trim();
+    const isIdleDefaultAct = col === 'idle' && actLabel === '대기 중' && !actCode;
+    const showActivity = !hasReq && !hasErr && !(isIdleDefaultAct && hasReply) && !!(actLabel || actCode);
+    const errCode = hasErr ? actCode : '';
+    const hasErrCode = !!errCode;
+    const actColor = col === 'working' ? 'var(--fg)' : isIdleDefaultAct ? 'var(--fg3)' : 'var(--fg2)';
+    const actWeight = col === 'working' ? '500' : '400';
+    const replyColor = col === 'idle' ? 'color-mix(in oklab, var(--fg) 88%, var(--fg2))' : 'var(--fg2)';
+
+    const isLongApproval = !!s.isApproval && !!s.longApproval;
+    const isShortApproval = !!s.isApproval && s.longApproval === false;
+    const reqCount = Number(s.reqCount || 0);
+    const hasMoreReqs = reqCount > 1;
+    const moreReqsLabel = hasMoreReqs ? `+${reqCount - 1}` : '';
+
+    const rawPhases = Array.isArray(s.phases) ? s.phases : [];
+    const totalCells = rawPhases.reduce((n, p) => n + (p.cells || []).length, 0);
+    const compactCells = totalCells > 16;
+    const normCell = (c) => {
+      const rawBg = c?.bg || 'transparent';
+      const rawBd = c?.bd || 'var(--line2)';
+      if (compactCells) {
+        const bg = rawBg === 'transparent'
+          ? (rawBd === 'var(--line2)' ? 'var(--line2)' : 'var(--line-soft)')
+          : rawBg === 'var(--acc-tint)' ? 'var(--acc-fg)' : rawBg;
+        return { bg, border: 'none' };
+      }
+      const bg = rawBg === 'transparent' && rawBd === 'var(--line2)' ? 'var(--tint)' : rawBg;
+      return { bg, border: `1px solid ${rawBd}` };
+    };
+    const richPhases = rawPhases.map((p) => ({
+      ...p,
+      tip: `${p.name || ''} ${p.count || ''}`.trim(),
+      cells: (p.cells || []).map(normCell),
+    }));
+    const singlePhase = richPhases.length === 1;
+    const multiPhase = richPhases.length > 1;
+    const singleCells = singlePhase ? richPhases[0].cells : [];
+    const singleCellGap = compactCells ? '1.5px' : '2.5px';
+    const sCurrentTask = String(s.currentTask || '');
+    const sTodoText = String(s.todoText || '');
+    const sPhaseName = String(s.phaseName || '');
+    const todoLead = sCurrentTask === '모두 완료' ? '✓' : '→';
+    const todoTip = richPhases.length
+      ? [richPhases.map((p) => p.tip).join(' · '), sCurrentTask && `현재: ${sCurrentTask}`].filter(Boolean).join('\n')
+      : [sPhaseName, sTodoText, sCurrentTask].filter(Boolean).join(' · ');
+
+    const richAgents = (Array.isArray(s.agents) ? s.agents : []).map((a) => {
+      const act = String(a.act || '').trim();
+      const name = String(a.name || '');
+      const type = String(a.type || '');
+      return {
+        ...a,
+        name,
+        type,
+        act,
+        hasAct: !!act,
+        tip: [`${name}${type ? ` (${type})` : ''}`, act].filter(Boolean).join('\n'),
+      };
+    });
+    const showDenseAgentMeta = richAgents.length > 1 && !!s.agentSummary;
+
+    const sElapsed = String(s.elapsed || '');
+    const sUpdatedAgo = String(s.updatedAgo || '');
+    const sModel = String(s.model || '');
+    const roomyTime = (col === 'working' || col === 'input')
+      ? [sElapsed, sUpdatedAgo].filter(Boolean).join(' · ')
+      : (sUpdatedAgo || sElapsed);
+    const timeTip = [sElapsed && `경과 ${sElapsed}`, sUpdatedAgo && `${sUpdatedAgo} 업데이트`].filter(Boolean).join(' · ');
+
+    const rawMini = String(s.miniText || '');
+    const miniIsWarn = !!s.hasReq;
+    const miniIsErr = !miniIsWarn && !!s.hasError;
+    const miniLabel = !miniIsWarn && !miniIsErr && s.hasTodo && singlePhase && sTodoText ? sTodoText : rawMini;
+    const miniFg = s.miniColor || 'var(--fg3)';
+    const miniBg = miniIsWarn ? 'var(--warn-tint)' : miniIsErr ? 'var(--err-tint)' : 'transparent';
+    const miniPad = miniIsWarn || miniIsErr ? '1px 7px' : '0';
+    const miniWeight = miniIsWarn || miniIsErr ? '600' : '500';
+    const miniFont = !miniIsWarn && !miniIsErr && s.hasTodo && singlePhase ? 'var(--mono)' : 'var(--font-body)';
+
+    const sName = String(s.name || '');
+    const archTip = [sName, sCwd].filter(Boolean).join(' · ');
+
+    return {
+      isRoomy, isDense, isArchived,
+      sid: String(s.id || ''),
+      sName, sCwd, sProjectName, sStatusLabel, statusTip, hasCustomStatus,
+      stSpin, stQuestion, stApproval, stInputDot, stError, stIdle,
+      cardBg, cardBd, cardBdHover, cardAccent,
+      cardRing: s.ring || 'none',
+      cardOpacity: s.opacity || '1',
+      projDir, projLeaf, hasProjDir, showRoomyProj, showRoomyContext,
+      showDenseProj, showDenseAgo, showDenseContext, showCollapsedProj,
+      densePad: s.showBody ? '8px 10px 9px' : '8px 10px',
+      chevRot: s.chevRot || '0deg',
+      toggleExpanded: s.showBody ? 'true' : 'false',
+      toggleLabel: s.showBody ? '카드 접기' : '카드 펼치기',
+      sGitLabel: String(s.gitLabel || ''),
+      sGitTitle: String(s.gitTitle || ''),
+      sGitAB: String(s.gitAB || ''),
+      sGitCh: String(s.gitCh || ''),
+      sError: String(s.error || ''),
+      errCode, hasErrCode,
+      showActivity, actLabel, actCode, hasActLabel: !!actLabel, hasActCode: !!actCode, actColor, actWeight,
+      replyPreview, hasReply, replyColor,
+      isLongApproval, isShortApproval, hasMoreReqs, moreReqsLabel,
+      sReqKind: String(s.reqKind || ''),
+      sReqSource: String(s.reqSource || ''), hasReqSource: !!s.reqSource,
+      sReqCode: String(s.reqCode || ''), hasReqCode: !!s.reqCode,
+      sReqReason: String(s.reqReason || ''), hasReqReason: !!s.reqReason,
+      sReqScope: String(s.reqScope || ''), hasReqScope: !!s.reqScope,
+      sReqText: String(s.reqText || ''), hasReqText: !!s.reqText,
+      sCountdown: String(s.countdown || ''), hasCountdown: !!s.countdown,
+      singlePhase, multiPhase, singleCells, singleCellGap, richPhases, todoLead, todoTip,
+      sCurrentTask, sTodoText, sPhaseName,
+      richAgents, showDenseAgentMeta, sAgentSummary: String(s.agentSummary || ''),
+      roomyTime, timeTip, sModel, hasModel: !!sModel,
+      sHeadTime: String(s.headTime || ''), sHeadTitle: String(s.headTitle || ''),
+      sUpdatedAgo,
+      miniLabel, miniFg, miniBg, miniPad, miniWeight, miniFont,
+      archTip,
+    };
+  }
+}
+</script>
 </body>
 </html>

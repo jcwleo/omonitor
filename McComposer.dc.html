@@ -10,52 +10,155 @@
 <helmet>
 <link rel="stylesheet" href="app/styles.css">
 <style>
+.mc-compose-dock{container-type:inline-size;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:end;padding:0 5px;border-radius:11px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line2),var(--mc-shadow);transition:box-shadow var(--dur-fast) ease}
+.mc-compose-dock:focus-within{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--acc) 60%,var(--line2)),var(--mc-shadow)}
+.mc-compose-dock .btn{min-height:44px;min-width:44px;padding:0 5px;border:none;border-radius:10px;white-space:nowrap;outline-offset:-2px}
+.mc-compose-dock .mc-compose-model{grid-area:model;max-width:min(216px,39cqi);gap:5px;padding:0 6px;color:var(--fg);font:600 12.5px var(--font-ui);position:relative}
+.mc-compose-model::before{content:"";position:absolute;inset:6px 0;border-radius:7px;pointer-events:none}
+.mc-compose-model:hover::before,.mc-compose-stop:hover{background:var(--hover)}
+.mc-compose-model[aria-expanded="true"]::before{background:var(--acc-tint)}
+.mc-compose-model .mc-model-down{width:12px;height:12px;color:var(--fg2);stroke-width:2.25}
+.mc-compose-model[aria-expanded="true"] .mc-model-down{rotate:180deg}
+.mc-compose-model .mc-model-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mc-compose-model .mc-model-level{flex:none;color:var(--mc-muted);font:500 11.5px var(--font-ui);max-width:40%;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:420px){.mc-compose-model .mc-model-symbol{display:none}.mc-compose-dock .mc-compose-model{gap:4px;padding:0 4px;max-width:42cqi}}
+/* Keep the transparent border: fit() adds two pixels to the measured scrollHeight. */
+.mc-compose-ta{font:inherit;background:transparent;border:1px solid transparent;outline:none;caret-color:var(--acc)}
 /* One line of hint: a wrapped placeholder would spill past the one-line box on narrow screens. */
-.mc-compose-ta::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-compose-ta::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg3)}
+.mc-compose-dock .mc-compose-send{grid-area:send;padding:0;color:var(--on-acc);font-size:14px;font-weight:600}
+.mc-compose-send>span{display:grid;place-items:center;min-height:32px;min-width:44px;padding:0 11px;border-radius:7px;background:var(--acc)}
+.mc-compose-send:enabled:hover>span{background:color-mix(in srgb,var(--acc) 90%,var(--fg))}
+.mc-compose-dock .mc-compose-send:disabled{opacity:1;color:var(--acc-fg)}
+.mc-compose-send:disabled>span{background:var(--sel);color:var(--mc-muted)}
+.mc-compose-usage{grid-area:ctx;display:flex;align-items:center;gap:6px;padding:0 6px 3px;align-self:center;min-width:0}
+/* A narrow desktop pane needs the full width for the expanded draft's shortcut hints. */
+@container (max-width:560px){.mc-compose-usage{grid-column:1/-1;grid-row:auto}}
+/* Slash command & skill palette: shares the model picker's floating surface and session row geometry. */
+.mc-slash-pal{position:absolute;z-index:18;bottom:100%;left:10px;width:min(560px,100% - 20px);max-height:min(340px,var(--app-h,100dvh) - 100% - 12px - env(safe-area-inset-top));display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--bg2);border-radius:13px;border:1px solid var(--line2);box-shadow:var(--shadow-lg);animation:mcPop var(--dur) var(--ease-out);transform-origin:left bottom}
+.mc-slash-head{flex:none;display:flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border-bottom:1px solid var(--line-soft);color:var(--fg)}
+.mc-slash-pal .mc-slash-head .mc-symbol{width:15px;height:15px;color:var(--acc-fg);stroke-width:1.85}
+.mc-slash-head strong{flex:none;font:600 13px/1.3 var(--font-ui);color:var(--fg)}
+.mc-slash-query{font:500 12px/1.3 var(--mono);color:var(--acc-fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mc-slash-count{margin-left:auto;flex:none;font:500 12px/1.3 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--mc-muted)}
+.mc-slash-list{flex:1;min-height:48px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:4px 6px 6px;position:relative}
+.mc-slash-section+.mc-slash-section{margin-top:5px;padding-top:4px;border-top:1px solid var(--line-soft)}
+.mc-slash-group{display:flex;align-items:center;gap:6px;position:sticky;top:0;z-index:1;min-height:28px;padding:2px 9px;background:var(--bg2);font:500 12px/1.3 var(--font-ui);color:var(--mc-muted)}
+.mc-slash-group small{font:11.5px var(--font-ui);font-variant-numeric:tabular-nums;color:var(--fg3)}
+.mc-slash-item{all:unset;cursor:pointer;display:flex;align-items:center;gap:9px;width:100%;min-width:0;min-height:44px;padding:6px 9px;box-sizing:border-box;border-radius:7px;transition:background-color var(--dur-fast) ease;scroll-margin-top:34px}
+.mc-slash-item:hover{background:var(--hover)}
+.mc-slash-item[data-active="true"]{background:var(--mc-active)}
+.mc-slash-item:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc-slash-pal .mc-slash-ico.mc-symbol{width:15px;height:15px;flex:none;color:var(--mc-muted)}
+.mc-slash-pal .mc-slash-item[data-active="true"] .mc-slash-ico.mc-symbol{color:var(--acc-fg)}
+.mc-slash-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.mc-slash-name{font:500 13px/1.35 var(--mono);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-slash-item[data-active="true"] .mc-slash-name{color:var(--acc-fg);font-weight:600}
+.mc-slash-desc{font:400 12px/1.35 var(--font-ui);color:var(--mc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-slash-tag{flex:none;font:500 11.5px/1.3 var(--font-ui);color:var(--acc-fg);background:var(--acc-tint);border-radius:6px;padding:2px 6px;white-space:nowrap}
+.mc-slash-enter{flex:none;font:500 11.5px var(--mono);color:var(--acc-fg);opacity:0;padding-left:2px}
+.mc-slash-item[data-active="true"] .mc-slash-enter{opacity:.85}
+.mc-slash-empty{padding:16px 10px;font:400 12.5px/1.5 var(--font-ui);color:var(--mc-muted)}
+.mc-slash-foot{flex:none;display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:34px;padding:4px 12px;background:var(--bg2);border-top:1px solid var(--line-soft);font:400 12px/1.3 var(--font-ui);color:var(--mc-muted)}
+.mc-slash-foot span{display:inline-flex;align-items:center;gap:4px}
+.mc-slash-foot kbd{font:500 11.5px var(--mono);color:var(--fg2)}
+.mc .mc-slash-pal,.mc .mc-slash-query,.mc .mc-slash-name,.mc .mc-slash-desc{overscroll-behavior:auto}
+@media (max-width:699px){.mc-slash-pal{width:calc(100% - 20px);max-height:min(300px,var(--app-h,100dvh) - 100% - 12px - env(safe-area-inset-top))}}
 </style>
 </helmet>
 <div style="position:relative;display:flex;flex-direction:column;font-family:var(--font-body);color:var(--fg);background:var(--bg)">
 <sc-if value="{{ palShow }}">
-<div ref="{{ palRef }}" style="animation:mcFade var(--dur-fast) ease-out;max-height:300px;overflow:auto;border-top:1px solid var(--line-soft);background:var(--bg2);position:relative">
-<sc-for list="{{ groups }}" as="g"><div style="font-size:12px;font-weight:500;color:var(--fg3);padding:6px 10px 2px">{{ g.label }}</div><sc-for list="{{ g.items }}" as="it"><button data-idx="{{ it.idx }}" onMouseDown="{{ it.onTap }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;min-height:44px;padding:3px 10px;box-sizing:border-box;width:calc(100% - 8px);margin:0 4px;border-radius:var(--r-md);background:{{ it.bg }}"><span style="display:flex;flex-direction:column;min-width:0;flex:1"><span style="font:13px var(--mono);color:var(--fg)">{{ it.label }}</span><span style="font-size:12px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.desc }}</span></span><sc-if value="{{ it.user }}"><span style="font-size:11.5px;color:var(--acc-fg);background:var(--acc-tint);border-radius:999px;padding:1px 7px;white-space:nowrap">사용자</span></sc-if></button></sc-for></sc-for>
-<sc-if value="{{ palEmpty }}"><div style="padding:10px;font-size:12.5px;color:var(--fg3)">일치하는 명령이나 스킬이 없습니다</div></sc-if>
-<div style="position:sticky;bottom:0;display:flex;gap:9px;flex-wrap:wrap;padding:4px 10px;font-size:12px;color:var(--fg3);background:var(--bg2);border-top:1px solid var(--line-soft)"><span><span style="font-family:var(--mono);color:var(--fg2)">↑↓</span> 이동</span><span><span style="font-family:var(--mono);color:var(--fg2)">Tab</span>·<span style="font-family:var(--mono);color:var(--fg2)">Enter</span> 자동완성</span><span><span style="font-family:var(--mono);color:var(--fg2)">Esc</span> 닫기</span></div>
+<div class="mc-slash-pal" role="region" aria-label="명령어 및 스킬 팔레트">
+<div class="mc-slash-head">
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5 M13 17h6"></path></svg>
+<strong>명령 · 스킬</strong>
+<sc-if value="{{ hasPalQuery }}"><span class="mc-slash-query">{{ palQuery }}</span></sc-if>
+<span class="mc-slash-count">{{ palCount }}</span>
+</div>
+<div class="mc-slash-list" ref="{{ palRef }}" role="listbox" aria-label="명령어 및 스킬 목록">
+<sc-for list="{{ groups }}" as="g">
+<div class="mc-slash-section">
+<div class="mc-slash-group"><span>{{ g.label }}</span><small>{{ g.count }}</small></div>
+<sc-for list="{{ g.items }}" as="it">
+<button type="button" class="mc-slash-item" role="option" aria-selected="{{ it.active }}" data-active="{{ it.active }}" data-idx="{{ it.idx }}" data-press="row" onMouseDown="{{ it.onTap }}">
+<sc-if value="{{ it.isCmd }}"><svg class="mc-symbol mc-slash-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5 M13 17h6"></path></svg></sc-if>
+<sc-if value="{{ it.isSkill }}"><svg class="mc-symbol mc-slash-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z M4 19a2.5 2.5 0 0 1 2.5-2.5H20"></path></svg></sc-if>
+<sc-if value="{{ it.isKey }}"><svg class="mc-symbol mc-slash-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9h16 M4 15h16 M10 3 8 21 M16 3l-2 18"></path></svg></sc-if>
+<span class="mc-slash-main"><span class="mc-slash-name">{{ it.label }}</span><sc-if value="{{ it.hasDesc }}"><span class="mc-slash-desc">{{ it.desc }}</span></sc-if></span>
+<sc-if value="{{ it.user }}"><span class="mc-slash-tag">사용자</span></sc-if>
+<span class="mc-slash-enter" aria-hidden="true">↵</span>
+</button>
+</sc-for>
+</div>
+</sc-for>
+<sc-if value="{{ palEmpty }}"><div class="mc-slash-empty">일치하는 명령이나 스킬이 없습니다</div></sc-if>
+</div>
+<div class="mc-slash-foot"><span><kbd>↑↓</kbd> 이동</span><span><kbd>Tab</kbd>·<kbd>Enter</kbd> 자동완성</span><span><kbd>Esc</kbd> 닫기</span></div>
 </div>
 </sc-if>
 <sc-if value="{{ modelOpen }}">
-<div onClick="{{ closeModel }}" style="position:fixed;inset:0;z-index:19"></div>
-<div style="animation:mcPop var(--dur) var(--ease-out);transform-origin:0 100%;position:absolute;left:8px;bottom:calc(100% - 4px);z-index:20;width:300px;max-width:calc(100% - 16px);max-height:min(460px,70vh);background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow-lg);display:flex;flex-direction:column">
-<div style="flex:none;padding:7px 9px 8px;border-bottom:1px solid var(--line-soft)">
-<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:5px;min-width:0"><span style="font-size:12px;font-weight:500;color:var(--fg3)">EFFORT</span><span style="font-size:12px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ effortFor }}</span></div>
-<sc-if value="{{ hasEfforts }}"><div style="display:flex;gap:3px;flex-wrap:wrap"><sc-for list="{{ effortItems }}" as="e"><button data-press="btn" onClick="{{ e.onTap }}" style="all:unset;cursor:pointer;min-height:32px;padding:0 11px;box-sizing:border-box;border-radius:999px;font:12.5px var(--mono);border:1px solid {{ e.bd }};background:{{ e.bg }};color:{{ e.fg }}">{{ e.label }}</button></sc-for></div></sc-if>
-<sc-if value="{{ noEfforts }}"><div style="font-size:12.5px;color:var(--fg3);min-height:20px;display:flex;align-items:center">{{ noEffortText }}</div></sc-if>
+<div class="mc-model-dismiss" onClick="{{ closeModel }}"></div>
+<div class="mc-model-picker" role="dialog" aria-label="모델 선택" onKeyDown="{{ modelKey }}">
+<div class="mc-model-header">
+<div class="mc-model-heading">
+<svg class="mc-symbol mc-model-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"></path></svg>
+<strong title="{{ modelTitle }}">{{ effortFor }}</strong>
+<sc-if value="{{ hasEfforts }}"><small>추론 강도</small></sc-if>
+<button type="button" class="mc-model-icon-button" onClick="{{ closeModel }}" aria-label="모델 선택 닫기"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12 M6 18 18 6"></path></svg></button>
 </div>
-<div ref="{{ modelListRef }}" style="position:relative;overflow-y:auto;min-height:0;padding:2px 0 4px">
-<sc-for list="{{ modelGroups }}" as="g"><div style="font-size:12px;font-weight:500;color:var(--fg3);padding:8px 9px 3px">{{ g.label }}</div><sc-for list="{{ g.items }}" as="m"><div style="width:calc(100% - 8px);margin:0 4px;display:flex;align-items:center;border-radius:var(--r-sm);background:{{ m.bg }}"><button data-cur="{{ m.cur }}" onClick="{{ m.onTap }}" title="{{ m.id }}" style="all:unset;cursor:pointer;box-sizing:border-box;flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 6px 0 9px;border-radius:var(--r-sm);font-size:13.5px;color:var(--fg)" style-hover="background:var(--hover)"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.label }}</span><span style="flex:none;font:12px var(--mono);color:var(--acc-fg)">{{ m.mark }}</span></button><button onClick="{{ m.onStar }}" title="{{ m.starTitle }}" aria-label="{{ m.starTitle }}" style="all:unset;cursor:pointer;flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:var(--r-sm);font-size:15px;color:{{ m.starColor }}" style-hover="background:var(--hover)">{{ m.star }}</button></div></sc-for></sc-for>
-<sc-if value="{{ noModels }}"><div style="padding:10px 9px;font-size:12.5px;color:var(--fg3)">모델 목록을 불러오지 못했습니다</div></sc-if>
+<sc-if value="{{ hasEfforts }}"><div class="mc-effort" role="group" aria-label="추론 강도">
+<sc-for list="{{ effortItems }}" as="e"><button type="button" onClick="{{ e.onTap }}" aria-pressed="{{ e.active }}">{{ e.label }}</button></sc-for>
+</div></sc-if>
+<sc-if value="{{ noEfforts }}"><div class="mc-model-note">{{ noEffortText }}</div></sc-if>
 </div>
-<sc-if value="{{ hasModelFoot }}"><div style="flex:none;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 4px 0 9px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--fg3)"><span style="flex:1;min-width:0">{{ modelFootText }}</span><sc-if value="{{ hasModelToggle }}"><button onClick="{{ toggleAllModels }}" style="all:unset;cursor:pointer;flex:none;min-height:30px;padding:0 6px;display:flex;align-items:center;border-radius:var(--r-sm);color:var(--acc-fg)" style-hover="background:var(--hover)">{{ modelToggleLabel }}</button></sc-if></div></sc-if>
+<div class="mc-model-list" ref="{{ modelListRef }}">
+<sc-for list="{{ modelGroups }}" as="g">
+<div class="mc-provider"><span>{{ g.label }}</span><small>{{ g.count }}</small></div>
+<sc-for list="{{ g.items }}" as="m">
+<div class="mc-model-row" data-current="{{ m.cur }}">
+<button type="button" class="mc-model-choice" data-cur="{{ m.cur }}" aria-pressed="{{ m.cur }}" onClick="{{ m.onTap }}" title="{{ m.id }}">
+<span>{{ m.label }}</span>
+<sc-if value="{{ m.selected }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"></path></svg></sc-if>
+</button>
+<button type="button" class="mc-model-icon-button" onClick="{{ m.onStar }}" title="{{ m.starTitle }}" aria-label="{{ m.starLabel }}" aria-pressed="{{ m.favorite }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2.8 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9Z"></path></svg></button>
+</div>
+</sc-for>
+</sc-for>
+<sc-if value="{{ noModels }}"><div class="mc-model-note">모델 목록을 불러오지 못했습니다</div></sc-if>
+</div>
+<sc-if value="{{ hasModelFoot }}"><div class="mc-model-footer">
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2.8 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9Z"></path></svg>
+<span>{{ modelFootText }}</span>
+<sc-if value="{{ hasModelToggle }}"><button class="mc-model-toggle" type="button" onClick="{{ toggleAllModels }}">{{ modelToggleLabel }}</button></sc-if>
+</div></sc-if>
 </div>
 </sc-if>
-<div onDragOver="{{ onDragOver }}" onDragLeave="{{ onDragLeave }}" onDrop="{{ onDrop }}" style="border-top:1px solid var(--line-soft);padding:8px 10px {{ padBottom }};display:flex;flex-direction:column;gap:4px;background:{{ dropBg }};box-shadow:{{ dropRing }}">
-<div style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--fg2);min-width:0"><span style="width:6px;height:6px;border-radius:50%;flex:none;background:{{ modeDot }};animation:{{ modeAnim }}"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:{{ modeColor }}">{{ modeHint }}</span><sc-if value="{{ canAttach }}"><button onClick="{{ pickImage }}" title="이미지 첨부 — 붙여넣기(⌘V)나 끌어다 놓기도 됩니다" style="all:unset;cursor:pointer;margin-left:auto;flex:none;display:flex;align-items:center;gap:4px;min-height:30px;padding:0 6px;font-size:12.5px;color:var(--fg2)" style-hover="color:var(--fg)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="4" width="18" height="16" rx="1"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 16-5-5-9 9"></path></svg>이미지</button><input ref="{{ fileRef }}" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange="{{ onPick }}" style="display:none"></sc-if>
+<div onDragOver="{{ onDragOver }}" onDragLeave="{{ onDragLeave }}" onDrop="{{ onDrop }}" style="padding:0 10px {{ padBottom }};display:flex;flex-direction:column;background:{{ dropBg }};box-shadow:{{ dropRing }}">
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--fg2);min-width:0;min-height:32px;padding-left:3px"><span style="width:6px;height:6px;border-radius:50%;flex:none;background:{{ modeDot }};animation:{{ modeAnim }}"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;color:{{ modeColor }}">{{ modeHint }}</span><sc-if value="{{ canAttach }}"><button onClick="{{ pickImage }}" title="이미지 첨부 — 붙여넣기(⌘V)나 끌어다 놓기도 됩니다" style="all:unset;cursor:pointer;margin-left:auto;flex:none;display:flex;align-items:center;gap:4px;min-height:44px;padding:0 6px;font-size:12.5px;color:var(--fg2)" style-hover="color:var(--acc-fg)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 16-5-5-9 9"></path></svg>이미지</button><input ref="{{ fileRef }}" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange="{{ onPick }}" style="display:none"></sc-if>
 </div>
 <sc-if value="{{ hasImages }}"><div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 6px 2px 0"><sc-for list="{{ imageChips }}" as="im"><div title="{{ im.title }}" style="position:relative;width:56px;height:56px;flex:none;border:1px solid {{ im.bd }};border-radius:var(--r-md);background:var(--tint)"><img src="{{ im.preview }}" alt="붙여넣은 이미지" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;opacity:{{ im.opacity }}"><sc-if value="{{ im.hasNote }}"><span style="position:absolute;left:0;right:0;bottom:0;padding:1px 0;font-size:11px;text-align:center;background:rgba(10,11,12,.72);color:{{ im.noteColor }}">{{ im.note }}</span></sc-if><button onClick="{{ im.onRemove }}" title="첨부 빼기" style="all:unset;cursor:pointer;position:absolute;top:-8px;right:-8px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);font-size:14px;line-height:1;color:var(--fg)">×</button></div></sc-for></div></sc-if>
-<div style="display:grid;grid-template-areas:{{ areas }};grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px;align-items:end">
-<button class="btn btn-secondary" onClick="{{ toggleModel }}" title="{{ modelTitle }}" style="grid-area:model;min-height:44px;min-width:44px;max-width:min(220px,38vw);padding:0 8px;display:flex;align-items:center;gap:5px;white-space:nowrap"><span style="font:12.5px var(--mono);color:var(--fg);overflow:hidden;text-overflow:ellipsis;min-width:0">{{ modelShort }}</span><sc-if value="{{ hasEffortLabel }}"><span style="flex:none;font:12px var(--mono);color:var(--fg3)">{{ effortLabel }}</span></sc-if><span style="flex:none;font-size:11px;color:var(--fg3)">▾</span></button>
-<textarea ref="{{ taRef }}" rows="1" autocomplete="off" class="input mc-compose-ta" value="{{ text }}" onChange="{{ onChange }}" onKeyDown="{{ onKey }}" onCompositionEnd="{{ onCompEnd }}" onPaste="{{ onPaste }}" placeholder="{{ placeholder }}" style="grid-area:input;display:block;min-height:44px;height:44px;max-height:150px;resize:none;overflow-y:auto;padding:11px 12px;font-size:14.5px;line-height:20px;color:var(--fg);min-width:0;width:100%;box-sizing:border-box"></textarea>
-<button class="btn btn-primary" disabled="{{ sendDisabled }}" onClick="{{ send }}" style="grid-area:send;min-height:44px;padding:0 9px;font-size:14px;white-space:nowrap">{{ sendLabel }}</button>
-<sc-if value="{{ c.running }}"><button class="btn btn-secondary" onClick="{{ c.onInterrupt }}" title="중단 (Esc 두 번)" style="grid-area:stop;min-height:44px;min-width:44px;padding:0 7px;font-size:13px;white-space:nowrap;color:var(--err-fg);border-color:var(--err-line)">중단<sc-if value="{{ stopKeys }}"><span style="font:12px var(--mono);opacity:.75;margin-left:5px">Esc×2</span></sc-if></button></sc-if>
-<sc-if value="{{ hasUsage }}"><div style="grid-area:ctx;display:flex;align-items:center;gap:6px;padding:0 2px;align-self:center;min-width:0"><div style="flex:1;height:3px;border-radius:999px;overflow:hidden;background:var(--line);position:relative;min-width:24px"><div style="position:absolute;inset:0 auto 0 0;width:100%;transform-origin:0 50%;scale:{{ usagePct }} 1;background:{{ usageColor }};transition:scale .4s var(--ease-out)"></div></div><span style="font:12px var(--font-ui);font-variant-numeric:tabular-nums;color:var(--fg3);white-space:nowrap">{{ usageLabel }}</span></div></sc-if>
+<sc-if value="{{ sendError }}"><div role="alert" style="display:flex;align-items:center;gap:8px;color:var(--warn);font-size:13px;line-height:1.45"><span style="overflow-wrap:anywhere;max-height:15vh;overflow:auto">{{ sendError }}</span><sc-if value="{{ uncertain }}"><button type="button" class="btn btn-secondary" disabled="{{ c.offline }}" onClick="{{ c.onChecked }}" style="flex:none;margin-left:auto;min-height:44px;padding:0 8px">기록 확인함</button></sc-if></div></sc-if>
+<div class="mc-compose-dock" style="grid-template-areas:{{ areas }}">
+<button class="btn mc-compose-model" type="button" ref="{{ modelButtonRef }}" onClick="{{ toggleModel }}" onKeyDown="{{ modelKey }}" title="{{ modelTitle }}" aria-label="{{ modelButtonLabel }}" aria-haspopup="dialog" aria-expanded="{{ modelOpen }}">
+<svg class="mc-symbol mc-model-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"></path></svg>
+<span class="mc-model-name">{{ modelShort }}</span>
+<sc-if value="{{ hasEffortLabel }}"><span class="mc-model-level">{{ effortLabel }}</span></sc-if>
+<svg class="mc-symbol mc-model-down" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<textarea ref="{{ taRef }}" rows="1" autocomplete="off" aria-label="메시지" readOnly="{{ sending }}" class="mc-compose-ta" value="{{ text }}" onChange="{{ onChange }}" onKeyDown="{{ onKey }}" onCompositionEnd="{{ onCompEnd }}" onPaste="{{ onPaste }}" placeholder="{{ placeholder }}" style="grid-area:input;display:block;min-height:44px;height:44px;max-height:150px;resize:none;overflow-y:auto;padding:11px 6px;font-size:{{ inputSize }};line-height:20px;color:var(--fg);min-width:0;width:100%;box-sizing:border-box"></textarea>
+<button class="btn mc-compose-send" disabled="{{ sendDisabled }}" onClick="{{ send }}"><span>{{ sendLabel }}</span></button>
+<sc-if value="{{ c.running }}"><button class="btn mc-compose-stop" onClick="{{ c.onInterrupt }}" title="중단 (Esc 두 번)" style="grid-area:stop;font-size:13px;color:var(--err-fg)">중단<sc-if value="{{ stopKeys }}"><span style="font:12px var(--mono);opacity:.75">Esc×2</span></sc-if></button></sc-if>
+<sc-if value="{{ hasUsage }}"><div class="mc-compose-usage"><div style="flex:1;height:2px;border-radius:999px;overflow:hidden;background:var(--line);position:relative;min-width:0;opacity:.75"><div style="position:absolute;inset:0 auto 0 0;width:100%;transform-origin:0 50%;scale:{{ usagePct }} 1;background:{{ usageColor }};transition:scale .4s var(--ease-out)"></div></div><span style="font:12px/14px var(--font-ui);font-variant-numeric:tabular-nums;color:var(--fg3);overflow-wrap:anywhere">{{ usageLabel }}</span></div></sc-if>
 </div>
 </div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:400,&quot;height&quot;:200},&quot;c&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;ComposerProps&quot;}}">
 const GROUP = { command: '명령', skill: '스킬', keyword: '키워드' };
-const PROVIDER = { anthropic: 'CLAUDE', openai: 'OPENAI' };
+const PROVIDER = { 'anthropic-subscription': 'Claude 구독', anthropic: 'Anthropic', 'chatgpt-subscription': 'ChatGPT 구독', openai: 'OpenAI' };
 // Touch devices default to newline; virtual keyboards can emit the same codes as physical keyboards.
 const TOUCH_KEYBOARD = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const INLINE = '"model input send stop" "ctx ctx ctx ctx"';
 const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/;
 const fmtK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 class Component extends DCLogic {
@@ -87,7 +190,7 @@ class Component extends DCLogic {
   // Pasted images upload right away; send waits until every one has a saved path.
   attach(files) {
     const up = this.props.c?.onUpload;
-    if (!up) return;
+    if (!up || this.props.c.delivery?.sending) return;
     const tid = this.props.c?.threadId;
     for (const file of files) {
       const id = Math.random().toString(36).slice(2);
@@ -101,6 +204,7 @@ class Component extends DCLogic {
     else this.props.c?.patchDraftImage?.(tid, id, patch);
   }
   removeImage(id) {
+    if (this.props.c?.delivery?.sending) return;
     const m = this.state.images.find((x) => x.id === id);
     if (m) URL.revokeObjectURL(m.preview);
     this.setState((s) => ({ images: s.images.filter((x) => x.id !== id) }));
@@ -108,10 +212,12 @@ class Component extends DCLogic {
   taRef = React.createRef();
   palRef = React.createRef();
   modelListRef = React.createRef();
+  modelButtonRef = React.createRef();
+  closeModel = () => this.setState({ modelOpen: false }, () => this.modelButtonRef.current?.focus({ preventScroll: true }));
   centerCurrent() {
     requestAnimationFrame(() => {
       const box = this.modelListRef.current; const el = box?.querySelector('[data-cur="true"]');
-      if (el) box.scrollTop = Math.max(0, el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2);
+      if (el) box.scrollTop = el.offsetTop + el.offsetHeight <= box.clientHeight ? 0 : Math.max(0, el.offsetTop - (box.clientHeight - el.offsetHeight) / 2);
     });
   }
   fit() {
@@ -120,6 +226,14 @@ class Component extends DCLogic {
     const ph = el.placeholder;
     el.placeholder = '';
     el.style.height = '44px';
+    // Measure at the inline width even when expanded, so shortening the draft restores the compact row.
+    if (this.props.c?.phone) {
+      const grid = el.parentElement, areas = grid.style.gridTemplateAreas;
+      grid.style.gridTemplateAreas = INLINE;
+      const wide = !!el.value && (el.value.includes('\n') || el.scrollHeight > 46);
+      grid.style.gridTemplateAreas = areas;
+      if (wide !== this.state.wide) this.setState({ wide }, () => this.fit());
+    }
     el.style.height = `${Math.min(el.scrollHeight + 2, 150)}px`;
     el.placeholder = ph;
   }
@@ -139,37 +253,45 @@ class Component extends DCLogic {
       const box = this.palRef.current; const el = box?.querySelector(`[data-idx="${n}"]`);
       if (!el) return;
       const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-      const bottom = top + el.offsetHeight, vis = box.clientHeight - 32;
-      if (top < box.scrollTop + 24) box.scrollTop = Math.max(0, top - 24);
+      const bottom = top + el.offsetHeight, vis = box.clientHeight - 8;
+      if (top < box.scrollTop + 34) box.scrollTop = Math.max(0, top - 34);
       else if (bottom > box.scrollTop + vis) box.scrollTop = bottom - vis;
     });
   }
   send(text = this.state.text) {
     const { images } = this.state;
     const t = text.trim();
-    if (images.some((m) => m.status === 'uploading') || this.palOpen(text)) return;
-    const paths = images.filter((m) => m.status === 'ready').map((m) => m.path);
-    if (!t && !paths.length) return;
-    if (this.props.c?.onSend?.(t, paths) === false) return;
-    images.forEach((m) => URL.revokeObjectURL(m.preview));
-    this.setState({ text: '', images: [], wide: false, idx: 0 }, () => this.fit());
+    if (images.some((m) => m.status !== 'ready') || this.palOpen(text) || (!t && !images.length)) return;
+    this.props.c?.onSend?.(t, images);
   }
   renderVals() {
     const c = this.props.c || {};
-    const { text, wide } = this.state;
+    const { text } = this.state;
+    const wide = this.state.wide;
+    const { sending = false, error: sendError, uncertain } = c.delivery || {};
     const show = this.palOpen(text);
     const raw = show ? this.items(text) : [];
     const flat = raw.flatMap((g) => g.items);
     const active = Math.min(this.state.idx, Math.max(0, flat.length - 1));
     let i = 0;
-    const groups = raw.map((g) => ({ label: g.label, items: g.items.map((it) => {
+    const groups = raw.map((g) => ({ label: g.label, count: String(g.items.length), items: g.items.map((it) => {
       const idx = i++, on = idx === active;
-      return { idx, label: it.label || `/${it.name}`, desc: it.desc || '', user: it.source === 'user', bg: on ? 'var(--pick)' : 'transparent', onTap: (e) => { e.preventDefault(); this.pick(it); } };
+      const desc = it.desc || '';
+      return {
+        idx, active: on ? 'true' : 'false', label: it.label || `/${it.name}`, desc, hasDesc: !!desc,
+        user: it.source === 'user', isCmd: it.kind === 'command', isSkill: it.kind === 'skill', isKey: it.kind === 'keyword',
+        onTap: (e) => { e.preventDefault(); this.pick(it); },
+      };
     }) }));
+    const hasPalQuery = show && text.length > 1;
+    const palQuery = hasPalQuery ? text : '';
+    const palCount = `${flat.length}개`;
     const models = c.models || [];
     // model/list ids are "provider/model"; tolerate a bare model id as well.
     const cur = models.find((m) => m.id === c.model) || models.find((m) => (m.model || m.id) === c.model);
     const efforts = (cur?.supportedReasoningEfforts || []).map((e) => (typeof e === 'string' ? e : e?.reasoningEffort)).filter(Boolean);
+    const effortLabel = !cur || efforts.includes(c.effort) ? c.effort : '';
+    const modelTitle = [cur?.displayName || c.model, effortLabel].filter(Boolean).join(' · ');
     // Once any model is starred the menu lists the starred ones (and the current model) until "모든 모델 보기".
     const favs = (c.favModels || []).filter((id) => models.some((m) => m.id === id));
     const allModels = !favs.length || this.state.allModels;
@@ -182,12 +304,13 @@ class Component extends DCLogic {
     }
     const rank = (p) => (p in PROVIDER ? Object.keys(PROVIDER).indexOf(p) : 99);
     const modelGroups = [...groups2].sort((a, b) => rank(a[0]) - rank(b[0])).map(([p, ms]) => ({
-      label: PROVIDER[p] || p || '모델',
+      label: PROVIDER[p] || p || '모델', count: String(ms.length),
       items: ms.map((m) => {
         const on = m === cur, fav = favs.includes(m.id);
         return {
-          id: m.id, label: m.displayName || m.id, cur: on ? 'true' : 'false', mark: on ? '✓' : '', bg: on ? 'var(--pick)' : 'transparent', onTap: () => { c.onSettings?.({ model: m.id }); },
-          star: fav ? '★' : '☆', starColor: fav ? 'var(--warn)' : 'var(--fg3)', starTitle: fav ? '즐겨찾기 해제' : '즐겨찾기',
+          id: m.id, label: m.displayName || m.id, cur: on ? 'true' : 'false', selected: on,
+          onTap: () => c.onSettings?.({ model: m.id }),
+          favorite: fav ? 'true' : 'false', starTitle: fav ? '즐겨찾기 해제' : '즐겨찾기', starLabel: `${m.displayName || m.id} 즐겨찾기`,
           // Starring from the full list keeps it open, so several models can be starred in one go.
           onStar: () => { if (allModels) this.setState({ allModels: true }); c.onFavModel?.(m.id); },
         };
@@ -196,13 +319,12 @@ class Component extends DCLogic {
     const u = c.usage;
     const pct = u && u.window ? Math.min(1, u.used / u.window) : 0;
     const imgs = this.state.images;
-    const uploading = imgs.some((m) => m.status === 'uploading');
-    const readyN = imgs.filter((m) => m.status === 'ready').length;
+    const failedUpload = imgs.some((m) => m.status === 'error');
     // A /btw side question neither steers a running turn nor starts one, so the hint and the button say so.
     const aside = /^\/btw\s/.test(text);
     return {
-      c, text, palShow: show, palEmpty: show && flat.length === 0, groups, palRef: this.palRef, taRef: this.taRef,
-      placeholder: c.placeholder || (c.onUpload ? '메시지 · / 명령·스킬 · 이미지 붙여넣기' : '메시지 · / 명령·스킬'),
+      c, text, palShow: show, palEmpty: show && flat.length === 0, hasPalQuery, palQuery, palCount, groups, palRef: this.palRef, taRef: this.taRef,
+      placeholder: c.placeholder || (c.phone ? '메시지' : c.onUpload ? '메시지 · / 명령·스킬 · 이미지 붙여넣기' : '메시지 · / 명령·스킬'),
       hasImages: imgs.length > 0,
       imageChips: imgs.map((m) => ({
         key: m.id, preview: m.preview, title: m.status === 'error' ? `올리지 못했습니다: ${m.error}` : m.path || '올리는 중…',
@@ -233,35 +355,51 @@ class Component extends DCLogic {
         this.attach(c.imageFiles?.(e.dataTransfer) || []);
       },
       dropBg: this.state.drag ? 'var(--acc-tint)' : 'var(--bg)', dropRing: this.state.drag ? 'inset 0 0 0 1px var(--acc)' : 'none',
-      modeHint: c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.running ? `${c.activity || '작업 중'} — 보내면 끼어들기로 방향을 바꿉니다` : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
+      modeHint: c.offline ? '연결이 복구되면 보낼 수 있습니다' : failedUpload ? '업로드에 실패한 이미지를 빼고 다시 첨부하세요' : c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.running ? `${c.activity || '작업 중'} — 보내면 끼어들기로 방향을 바꿉니다` : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
       modeColor: c.running && c.escArmed ? 'var(--err-fg)' : 'inherit', stopKeys: !TOUCH_KEYBOARD,
       modeDot: c.running || c.activity ? 'var(--acc)' : 'var(--idle)',
       modeAnim: c.running ? 'mcPulse 1.4s infinite' : 'none',
-      sendLabel: aside ? '묻기' : c.running ? '끼어들기' : '보내기',
-      sendDisabled: (!text.trim() && !readyN) || show || uploading,
-      areas: wide ? '"input input input input" "model ctx send stop"' : '"model input send stop" "ctx ctx ctx ctx"',
+      sending, sendError, uncertain,
+      sendLabel: sending ? '전송 중…' : sendError && !uncertain ? '다시 보내기' : aside ? '묻기' : c.running ? '끼어들기' : '보내기',
+      sendDisabled: !!(c.offline || sending || uncertain || (!text.trim() && !imgs.length) || show || imgs.some((m) => m.status !== 'ready')),
+      inputSize: c.phone ? '16px' : '14.5px',
+      areas: !wide ? INLINE : c.phone ? '"input input input input" "model . send stop" "ctx ctx ctx ctx"' : '"input input input input" "model ctx send stop"',
       padBottom: c.padBottom || '7px',
       hasUsage: !!(u && u.window),
       usagePct: `${(pct * 100).toFixed(1)}%`, usageColor: pct > 0.85 ? 'var(--warn)' : 'var(--acc)',
-      usageLabel: u && u.window ? `${wide ? '' : '컨텍스트 '}${fmtK(u.used)} / ${fmtK(u.window)}${wide && !TOUCH_KEYBOARD && c.enterSends ? ' · ↵ 보내기 · ⇧↵ 줄바꿈' : ''}` : '',
+      usageLabel: u && u.window ? `${wide && !c.phone ? '' : '컨텍스트 '}${fmtK(u.used)} / ${fmtK(u.window)}${wide && !c.phone && !TOUCH_KEYBOARD && c.enterSends ? ' · ↵ 보내기 · ⇧↵ 줄바꿈' : ''}` : '',
       modelShort: cur ? (cur.displayName || cur.id).replace(/^Claude /, '') : c.model ? c.model.replace(/^.*\//, '') : '모델',
-      modelTitle: [cur?.displayName || c.model, c.effort].filter(Boolean).join(' · '),
-      effortLabel: c.effort || '', hasEffortLabel: !!c.effort,
+      modelTitle, modelButtonLabel: modelTitle ? `모델 선택 · ${modelTitle}` : '모델 선택',
+      effortLabel, hasEffortLabel: !!effortLabel,
       modelOpen: this.state.modelOpen,
-      modelListRef: this.modelListRef,
-      toggleModel: () => this.setState((s) => ({ modelOpen: !s.modelOpen, allModels: false }), () => this.state.modelOpen && this.centerCurrent()),
+      modelListRef: this.modelListRef, modelButtonRef: this.modelButtonRef,
+      modelKey: (e) => {
+        if (e.key === 'Escape' && this.state.modelOpen) {
+          e.stopPropagation(); e.preventDefault(); this.closeModel();
+        } else if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+      },
+      toggleModel: (e) => {
+        const keyboard = e.detail === 0;
+        this.setState((s) => ({ modelOpen: !s.modelOpen, allModels: false }), () => {
+          if (!this.state.modelOpen) return;
+          this.centerCurrent();
+          const list = this.modelListRef.current;
+          if (keyboard) (list?.querySelector('[data-cur="true"]') || list?.querySelector('button'))?.focus({ preventScroll: true });
+        });
+      },
       hasModelFoot: models.length > 0, hasModelToggle: favs.length > 0,
-      modelFootText: !favs.length ? '☆로 즐겨찾기하면 그 모델만 보여 줍니다' : allModels ? `모든 모델 ${models.length}개` : `즐겨찾기 ${favs.length}개`,
+      modelFootText: !favs.length ? '별을 눌러 즐겨찾기에 추가하세요' : allModels ? `모든 모델 ${models.length}개` : `즐겨찾기 ${favs.length}개`,
       modelToggleLabel: allModels ? '즐겨찾기만 보기' : `모든 모델 보기 (${models.length})`,
       toggleAllModels: () => this.setState((s) => ({ allModels: !s.allModels }), () => this.centerCurrent()),
-      closeModel: () => this.setState({ modelOpen: false }),
+      closeModel: this.closeModel,
       modelGroups, noModels: models.length === 0,
-      effortFor: cur ? cur.displayName || cur.id : '',
+      effortFor: cur?.displayName || cur?.id || c.model || '모델 선택',
       hasEfforts: efforts.length > 0, noEfforts: efforts.length === 0,
-      noEffortText: cur ? '이 모델은 effort 설정이 없습니다' : '현재 모델을 알 수 없습니다 — 모델을 고르면 effort가 표시됩니다',
-      effortItems: efforts.map((e) => ({ label: e, bd: e === c.effort ? 'var(--acc)' : 'var(--line2)', bg: e === c.effort ? 'var(--acc-tint)' : 'transparent', fg: e === c.effort ? 'var(--fg)' : 'var(--fg2)', onTap: () => { c.onSettings?.({ effort: e }); this.setState({ modelOpen: false }); } })),
+      noEffortText: cur ? '이 모델은 추론 강도를 설정할 수 없습니다' : '모델을 선택하면 지원하는 추론 강도가 표시됩니다',
+      effortItems: efforts.map((e) => ({ label: e, active: e === c.effort ? 'true' : 'false', onTap: () => { c.onSettings?.({ effort: e }); this.closeModel(); } })),
       onChange: (e) => {
         const v = e.target.value;
+        if (c.phone) return this.setState({ text: v, idx: 0 }, () => this.fit());
         this.fit();
         const el = this.taRef.current;
         const w = v.includes('\n') || (this.state.wide ? v.length > 0 : (el && el.scrollHeight > 46));
@@ -271,7 +409,7 @@ class Component extends DCLogic {
       // Touch defaults to a line break; iPad users can opt into sending without guessing the keyboard source.
       // A Hangul (IME) syllable still being composed commits after its keydown, so sending then would leave that last
       // character in the box; such an Enter sends once composition ends. Chrome follows up with a plain Enter keydown
-      // (whichever send runs first empties the box, the other finds nothing), and Safari ends composition before its
+      // (the parent guards duplicate sends per session), and Safari ends composition before its
       // keydown, which then still carries keyCode 229.
       onKey: (e) => {
         const sendKey = e.key === 'Enter' && !e.shiftKey && !e.altKey && (e.metaKey || e.ctrlKey || c.enterSends);
@@ -297,7 +435,7 @@ class Component extends DCLogic {
           else if (c.running) c.onEscape?.(); // a second press within a moment stops the turn (parent's escStop)
           return;
         }
-        if (sendKey) { e.preventDefault(); this.send(); }
+        if (sendKey) { e.preventDefault(); if (!e.repeat) this.send(); }
       },
       // The committed syllable reaches the textarea around compositionend, so the send reads the box right after it.
       // A plain Enter only sends for Hangul: in Japanese or Chinese input, Enter confirms the conversion.

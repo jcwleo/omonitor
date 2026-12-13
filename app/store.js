@@ -546,8 +546,12 @@ export class Store {
     setTimeout(() => { mark({ leaving: true }); this.emit(); }, 4800);
     setTimeout(() => { mark({ gone: true }); if (this.s.toasts.every((x) => x.gone)) this.s.toasts = []; this.emit(); }, 5000);
   }
-  async guard(p, label) {
-    try { return await p; } catch (e) { this.toast(`${label}: ${e?.message || e}`); throw e; }
+  async guard(p, label, inlineFor) {
+    try { return await p; } catch (e) {
+      // The open composer keeps a persistent error with the draft. Don't cover its retry controls with a toast.
+      if (!inlineFor || this.shown() !== inlineFor) this.toast(`${label}: ${e?.message || e}`);
+      throw e;
+    }
   }
   T(id) { return this.s.threads.get(id); }
   reqsFor(id) { return [...this.s.requests.values()].filter((r) => r.params?.threadId === id); }
@@ -968,14 +972,14 @@ export class Store {
     if (q !== null) return this.aside(id, q);
     let T = this.T(id);
     const input = [{ type: 'text', text }];
-    if (!T.subscribed) T = await this.resume(id);
+    if (!T.subscribed) T = await this.resume(id, this.shown() === id);
     const cur = currentTurn(T);
-    if (cur && T.status?.type === 'active') return this.guard(this.c.request('turn/steer', { threadId: id, expectedTurnId: cur.id, input }), '끼어들기 실패');
-    return this.guard(this.c.request('turn/start', { threadId: id, input }), '메시지를 보내지 못했습니다');
+    if (cur && T.status?.type === 'active') return this.guard(this.c.request('turn/steer', { threadId: id, expectedTurnId: cur.id, input }), '끼어들기 실패', id);
+    return this.guard(this.c.request('turn/start', { threadId: id, input }), '메시지를 보내지 못했습니다', id);
   }
   async aside(id, question) {
     if (!question) { this.toast('/btw 뒤에 물어볼 내용을 적어 주세요'); return null; }
-    const r = await this.guard(this.c.request('thread/aside/start', { threadId: id, question }), '/btw 질문을 보내지 못했습니다');
+    const r = await this.guard(this.c.request('thread/aside/start', { threadId: id, question }), '/btw 질문을 보내지 못했습니다', id);
     this.putAside(r.aside);
     if (r.aside.status === 'running') this.mine.add(r.aside.id);
     this.emit();

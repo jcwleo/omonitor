@@ -7,32 +7,151 @@
 </head>
 <body>
 <x-dc>
-<div style="display:flex;flex-direction:column;gap:6px;min-width:0;margin-left:{{ nestM }};padding-left:{{ nestP }};border-left:{{ nestB }}">
-<sc-if value="{{ it.isSteps }}"><button onClick="{{ toggleSteps }}" style="all:unset;cursor:pointer;animation:{{ anim }};align-self:flex-start;display:inline-flex;align-items:center;gap:4px;min-height:32px;max-width:100%;font-size:12.5px;color:var(--fg3);font-family:var(--font-body)"><sc-if value="{{ it.live }}"><span style="width:7px;height:7px;margin-right:3px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px var(--acc-tint);flex:none;animation:mcPulse 1.4s infinite"></span></sc-if><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ it.text }}</span><sc-if value="{{ it.hasFails }}"><span style="white-space:nowrap;color:var(--err-fg)">· {{ it.fails }}</span></sc-if><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ stepsRot }})"><path d="m6 9 6 6 6-6"></path></svg></button></sc-if>
-<sc-if value="{{ it.isTurn }}"><div style="animation:{{ anim }};display:flex;align-items:center;gap:6px;padding:7px 0 2px;font-size:12px;font-weight:500;color:var(--fg3);font-family:var(--font-body)"><span>{{ it.text }}</span><span style="color:{{ it.metaColor }}">{{ it.meta }}</span><span style="flex:1;height:1px;background:var(--line-soft)"></span></div></sc-if>
+<helmet>
+<link rel="stylesheet" href="app/styles.css">
+<style>
+.mc-it-detail,.mc-it-tool{display:flex;flex-direction:column;gap:4px;min-width:0;font-family:var(--font-body)}
+.mc-it-row,.mc-it-row-btn{display:flex;align-items:center;gap:7px;min-width:0;box-sizing:border-box;font:400 12.5px/1.4 var(--font-ui);color:var(--mc-muted)}
+.mc-it-row{min-height:28px;padding:2px 8px}
+.mc-it-row-btn{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;width:100%;min-width:0;min-height:32px;padding:4px 8px;box-sizing:border-box;border-radius:7px;font:400 12.5px/1.4 var(--font-ui);color:var(--mc-muted);transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease}
+.mc-it-row-btn:hover,.mc-it-row-btn[aria-expanded="true"]{color:var(--fg)}
+.mc-it-row-btn:hover{background:var(--hover)}
+.mc-it-row-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc-stream-item .mc-it-ico.mc-symbol{width:14.5px;height:14.5px;flex:none;color:var(--mc-muted);stroke-width:1.8}
+.mc-stream-item .mc-it-ico-acc.mc-symbol{color:var(--acc-fg)}
+.mc-stream-item .mc-it-ico-err.mc-symbol{color:var(--err-fg)}
+.mc-stream-item .mc-it-ico.mc-symbol[data-kind="add"]{color:var(--add-fg)}
+.mc-stream-item .mc-it-ico.mc-symbol[data-kind="del"]{color:var(--del-fg)}
+.mc-it-dot{width:6px;height:6px;margin:0 4px;border-radius:50%;flex:none;background:var(--acc);animation:mcPulse 1.4s infinite}
+.mc-it-kind{flex:none;font-weight:500;color:var(--fg2);white-space:nowrap}
+.mc-it-skill-tag{flex:none;font:600 12px/1.3 var(--font-ui);color:var(--acc-fg);white-space:nowrap}
+.mc-it-preview,.mc-it-mono{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-it-mono{font:400 12.5px/1.4 var(--mono);color:var(--fg2)}
+.mc-it-mono-strong{color:var(--fg)}
+.mc-it-state{flex:none;font:500 12px/1.3 var(--font-ui);white-space:nowrap}
+.mc-it-state-acc{color:var(--acc-fg)}
+.mc-it-state-err{color:var(--err-fg)}
+.mc-stream-item .mc-it-chev.mc-symbol{width:14px;height:14px;flex:none;color:var(--mc-muted);transition:transform .2s}
+.mc-stream-item .mc-it-more .mc-it-chev.mc-symbol{color:currentColor}
+.mc-it-reason{animation:mcDrop var(--dur) var(--ease-out);margin:1px 0 4px 14px;padding:3px 0 3px 11px;border-left:1px solid var(--line2);font:400 13px/1.6 var(--font-ui);color:var(--fg2);white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.mc-it-imgs{display:flex;gap:6px;flex-wrap:wrap;padding-left:22px;min-width:0}
+.mc-it-img-link{display:block;line-height:0;max-width:100%;border:1px solid var(--line-soft);border-radius:7px;overflow:hidden;background:var(--tint)}
+.mc-it-img-link img{display:block;max-width:100%;max-height:240px;object-fit:contain}
+.mc-it-card{border:1px solid var(--line-soft);border-radius:9px;overflow:hidden;background:var(--card);font-family:var(--font-body);color:var(--fg)}
+.mc-it-cmd[data-failed="true"]{border-color:var(--err-line);box-shadow:inset 2.5px 0 0 var(--err)}
+.mc-it-cmd-head{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;min-height:38px;padding:0 10px;box-sizing:border-box;width:100%;min-width:0;color:var(--fg);transition:background-color var(--dur-fast) ease}
+.mc-it-cmd-head:disabled{cursor:default;opacity:1;color:var(--fg)}
+.mc-it-cmd-head:enabled:hover{background:var(--hover)}
+.mc-it-cmd-head:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc-it-cmd-text{flex:1;min-width:0;font:500 12.5px/1.4 var(--mono);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-it-meta{flex:none;font:400 12px/1.3 var(--font-ui);font-variant-numeric:tabular-nums;color:var(--mc-muted);white-space:nowrap}
+.mc-it-cmd[data-failed="true"] .mc-it-meta{color:var(--err-fg);font-weight:500}
+.mc-it-subbar{animation:mcDrop var(--dur) var(--ease-out);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 10px;border-top:1px solid var(--line-soft);background:var(--tint);font:400 12px/1.35 var(--font-ui);color:var(--mc-muted)}
+.mc-it-cwd{min-width:0;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-it-count{flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mc-it-out{animation:mcDrop var(--dur) var(--ease-out);overflow:auto;background:var(--tint);border-top:1px solid var(--line-soft);scrollbar-width:thin;overscroll-behavior:contain}
+.mc-it-out-line{height:18px;font:12px/18px var(--mono);white-space:pre;padding:0 10px;color:var(--fg2)}
+.mc-it-file-head{display:flex;align-items:center;gap:7px;min-height:38px;padding:0 10px;min-width:0;background:var(--tint)}
+.mc-it-file-kind{flex:none;font:500 12px/1.3 var(--font-ui);color:var(--mc-muted);white-space:nowrap}
+.mc-it-file-kind[data-kind="add"]{color:var(--add-fg)}
+.mc-it-file-kind[data-kind="del"]{color:var(--del-fg)}
+.mc-it-file-path{flex:1;min-width:0;display:flex;align-items:baseline;overflow:hidden;font:400 12.5px/1.4 var(--mono)}
+.mc-it-file-dir{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mc-muted)}
+.mc-it-file-name{flex:none;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg);font-weight:500}
+.mc-it-stats{flex:none;display:inline-flex;align-items:center;gap:6px;font:500 12px/1.3 var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mc-it-stat-add{color:var(--add-fg)}
+.mc-it-stat-del{color:var(--del-fg)}
+.mc-it-diff-flat{border-top:1px solid var(--line-soft);overflow-x:auto;scrollbar-width:thin}
+.mc-it-diff-inner{min-width:100%;width:max-content}
+.mc-it-diff-virt{border-top:1px solid var(--line-soft);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.mc-it-diff-line{font:12px/19px var(--mono);white-space:pre;padding:0 10px;color:var(--fg2)}
+.mc-it-diff-vline{height:19px}
+.mc-it-diff-line[data-kind="add"]{background:var(--add-bg);color:var(--add-fg);box-shadow:inset 2px 0 0 color-mix(in oklab,var(--add-fg) 45%,transparent)}
+.mc-it-diff-line[data-kind="del"]{background:var(--del-bg);color:var(--del-fg);box-shadow:inset 2px 0 0 color-mix(in oklab,var(--del-fg) 45%,transparent)}
+.mc-it-diff-line[data-kind="hunk"]{background:var(--tint);color:var(--mc-muted)}
+.mc-it-more{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:0 10px;box-sizing:border-box;border-top:1px solid var(--line-soft);font:500 12px/1.3 var(--font-ui);color:var(--acc-fg);transition:background-color var(--dur-fast) ease}
+.mc-it-more:hover{background:var(--hover)}
+.mc-it-more:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc .mc-it-card,.mc .mc-it-preview,.mc .mc-it-mono,.mc .mc-it-cmd-text,.mc .mc-it-cwd,.mc .mc-it-file-path,.mc .mc-it-file-dir,.mc .mc-it-file-name,.mc .mc-it-img-link{overscroll-behavior:auto}
+.mc .mc-it-diff-flat{overscroll-behavior-y:auto}
+@media (pointer:coarse){.mc-it-row-btn,.mc-it-cmd-head,.mc-it-more{min-height:44px}}
+</style>
+</helmet>
+<div class="mc-stream-item" style="display:flex;flex-direction:column;gap:6px;min-width:0;margin-left:{{ nestM }};padding-left:{{ nestP }};border-left:{{ nestB }}">
+<sc-if value="{{ it.isSteps }}"><button type="button" class="mc-event" aria-expanded="{{ it.open }}" onClick="{{ toggleSteps }}" style="animation:{{ anim }}">
+<span class="mc-event-mark" aria-hidden="true">
+<sc-if value="{{ it.live }}"><span class="mc-event-live"></span></sc-if>
+<sc-if value="{{ !it.live }}"><svg class="mc-symbol" viewBox="0 0 24 24"><path d="m5 6 6 6-6 6 M13 18h6"></path></svg></sc-if>
+</span>
+<span class="mc-event-text">{{ it.text }}</span><sc-if value="{{ it.hasFails }}"><span style="white-space:nowrap;color:var(--err-fg)">· {{ it.fails }}</span></sc-if>
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24" style="transition:transform .2s;transform:rotate({{ stepsRot }})"><path d="m6 9 6 6 6-6"></path></svg></button></sc-if>
+<sc-if value="{{ it.isTurn }}"><div class="mc-turn" style="animation:{{ anim }}"><span>{{ it.text }}</span><span style="color:{{ it.metaColor }}">{{ it.meta }}</span></div></sc-if>
 <sc-if value="{{ it.isTime }}"><div title="{{ it.title }}" style="animation:{{ anim }};display:flex;justify-content:flex-end;padding:0 1px 2px;font:12px var(--mono);color:var(--fg3)">{{ it.text }}</div></sc-if>
 <sc-if value="{{ it.isLive }}"><div style="animation:{{ anim }};display:flex;align-items:center;gap:6px;min-height:28px;font-size:12.5px;color:var(--fg2);font-family:var(--font-body);min-width:0"><span style="width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px var(--acc-tint);flex:none;animation:mcPulse 1.4s infinite"></span><span style="white-space:nowrap">{{ it.text }}</span><sc-if value="{{ it.hasCode }}"><span style="font:12px var(--mono);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ it.code }}</span></sc-if><span style="margin-left:auto;font:12px var(--mono);color:var(--fg3);white-space:nowrap">{{ it.meta }}</span></div></sc-if>
-<sc-if value="{{ it.isUser }}"><div data-umsg="{{ it.key }}" role="{{ userRole }}" tabindex="{{ userTab }}" aria-haspopup="{{ userPopup }}" title="{{ userTitle }}" onClick="{{ userTap }}" onKeyDown="{{ userKey }}" style="animation:{{ anim }};border-radius:var(--r);background:var(--msg);padding:9px 12px;display:flex;flex-direction:column;gap:3px;font-family:var(--font-body);color:var(--fg);cursor:{{ userCursor }}"><span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--fg3)">{{ userLabel }}<sc-if value="{{ userActs }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;margin-left:auto;stroke-width:2;stroke-linecap:round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></sc-if></span><sc-if value="{{ it.hasSkills }}"><div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{ it.skills }}" as="s"><span style="display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:5px;background:var(--acc-tint);font-size:12px;line-height:20px"><span style="font-weight:600;color:var(--acc-fg)">스킬</span><span style="font-family:var(--mono);color:var(--fg)">{{ s.name }}</span></span></sc-for></div></sc-if><sc-if value="{{ it.hasText }}"><div style="font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word">{{ it.text }}</div></sc-if><sc-if value="{{ it.hasImages }}"><div style="display:flex;gap:5px;flex-wrap:wrap;padding-top:2px"><sc-for list="{{ it.images }}" as="im"><sc-if value="{{ im.hasUrl }}"><a href="{{ im.url }}" target="_blank" rel="noopener" title="{{ im.path }}" onClick="{{ openImage }}" style="display:block;line-height:0;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden"><img src="{{ im.url }}" alt="첨부 이미지" loading="lazy" style="display:block;max-width:180px;max-height:140px;object-fit:contain"></a></sc-if><sc-if value="{{ im.noUrl }}"><span title="{{ im.path }}" style="font:12px var(--mono);color:var(--fg2);border-radius:999px;background:var(--tint);padding:2px 8px">이미지 · {{ im.name }}</span></sc-if></sc-for></div></sc-if></div></sc-if>
-<sc-if value="{{ it.isAgent }}"><div style="animation:{{ anim }};display:flex;flex-direction:column;gap:3px;padding:2px 1px;font-family:var(--font-body);color:var(--fg)"><sc-if value="{{ it.named }}"><span style="font:12px var(--mono);color:var(--fg3)">{{ agentLabel }}</span></sc-if>{{ md }}</div></sc-if>
-<sc-if value="{{ it.isReason }}"><div style="animation:{{ anim }};display:flex;flex-direction:column;font-family:var(--font-body)"><button onClick="{{ toggle }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:32px;font-size:12.5px;color:var(--fg3);min-width:0"><span style="white-space:nowrap">생각</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1">{{ firstLine }}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ chevRot }})"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{ open }}"><div style="animation:mcDrop var(--dur) var(--ease-out);font-size:12.5px;line-height:1.55;color:var(--fg2);padding:0 0 3px 7px;border-left:1px solid var(--line2);white-space:pre-wrap">{{ it.text }}</div></sc-if></div></sc-if>
-<sc-if value="{{ it.isTodo }}"><div style="animation:{{ anim }};display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--fg2);font-family:var(--font-body)"><span style="width:14px;height:14px;box-sizing:border-box;border-radius:4px;display:grid;place-items:center;border:1px solid var(--acc);color:var(--acc-fg);font-size:12px;flex:none">{{ it.glyph }}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ it.text }}</span></div></sc-if>
-<sc-if value="{{ it.isTool }}"><div style="animation:{{ anim }};display:flex;flex-direction:column;gap:6px;min-width:0"><div style="font-size:12.5px;color:var(--fg2);display:flex;gap:4px;align-items:center;font-family:var(--font-body);min-width:0"><span style="color:var(--fg3)">↳</span><span style="font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ it.text }}</span><sc-if value="{{ it.live }}"><span style="color:var(--acc-fg);font-size:12px">호출 중</span></sc-if><sc-if value="{{ it.failed }}"><span style="color:var(--err-fg);font-size:12px">실패</span></sc-if></div><sc-if value="{{ it.hasImages }}"><div style="display:flex;gap:6px;flex-wrap:wrap;padding-left:14px;min-width:0"><sc-for list="{{ it.images }}" as="im"><a href="{{ im.url }}" target="_blank" rel="noopener" title="크게 보기" onClick="{{ openImage }}" style="display:block;line-height:0;max-width:100%;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--tint)"><img src="{{ im.url }}" alt="도구가 돌려준 이미지" loading="lazy" style="display:block;max-width:100%;max-height:240px;object-fit:contain"></a></sc-for></div></sc-if></div></sc-if>
-<sc-if value="{{ it.isSkill }}"><div style="animation:{{ anim }};font-size:12.5px;display:flex;gap:6px;align-items:center;font-family:var(--font-body);min-width:0"><span style="flex:none;padding:0 6px;border-radius:5px;background:var(--acc-tint);color:var(--acc-fg);font-size:12px;font-weight:600;line-height:19px">스킬</span><span style="font-family:var(--mono);font-size:12px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ it.text }}</span><sc-if value="{{ it.live }}"><span style="color:var(--acc-fg);font-size:12px">읽는 중</span></sc-if><sc-if value="{{ it.failed }}"><span style="color:var(--err-fg);font-size:12px">실패</span></sc-if></div></sc-if>
+<sc-if value="{{ it.isUser }}">
+<div class="mc-prompt" data-umsg="{{ it.key }}" role="{{ userRole }}" tabindex="{{ userTab }}" aria-haspopup="{{ userPopup }}" title="{{ userTitle }}" onClick="{{ userTap }}" onKeyDown="{{ userKey }}" style="animation:{{ anim }};cursor:{{ userCursor }}">
+<span style="display:flex;align-items:center;gap:12px;font-size:12px;font-weight:600;color:var(--acc-fg)">{{ userLabel }}<sc-if value="{{ userActs }}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;margin-left:auto;stroke-width:2;stroke-linecap:round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></sc-if></span>
+<sc-if value="{{ it.hasSkills }}"><div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{ it.skills }}" as="s"><span style="display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:5px;background:var(--acc-tint);font-size:12px;line-height:20px"><span style="font-weight:600;color:var(--acc-fg)">스킬</span><span style="font-family:var(--mono);color:var(--fg)">{{ s.name }}</span></span></sc-for></div></sc-if>
+<sc-if value="{{ it.hasText }}"><div style="font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere">{{ it.text }}</div></sc-if>
+<sc-if value="{{ it.hasImages }}"><div style="display:flex;gap:5px;flex-wrap:wrap;padding-top:2px"><sc-for list="{{ it.images }}" as="im"><sc-if value="{{ im.hasUrl }}"><a href="{{ im.url }}" target="_blank" rel="noopener" title="{{ im.path }}" onClick="{{ openImage }}" style="display:block;line-height:0;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden"><img src="{{ im.url }}" alt="첨부 이미지" loading="lazy" style="display:block;max-width:180px;max-height:140px;object-fit:contain"></a></sc-if><sc-if value="{{ im.noUrl }}"><span title="{{ im.path }}" style="font:12px var(--mono);color:var(--fg2);border-radius:999px;background:var(--tint);padding:2px 8px">이미지 · {{ im.name }}</span></sc-if></sc-for></div></sc-if>
+</div></sc-if>
+<sc-if value="{{ it.isAgent }}"><div style="animation:{{ anim }};display:flex;flex-direction:column;gap:7px;padding:4px 1px;color:var(--fg)">
+<sc-if value="{{ it.named }}"><span class="mc-agent-label"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2"><g transform="rotate(-34 16 16)"><ellipse cx="11" cy="16" rx="5" ry="11"></ellipse><ellipse cx="16" cy="16" rx="5" ry="11"></ellipse><ellipse cx="21" cy="16" rx="5" ry="11"></ellipse></g></svg>{{ agentLabel }}</span></sc-if>
+{{ md }}</div></sc-if>
+<sc-if value="{{ it.isReason }}"><div class="mc-it-detail" style="animation:{{ anim }}">
+<button type="button" class="mc-it-row-btn" aria-expanded="{{ openAttr }}" data-press="row" onClick="{{ toggle }}">
+<svg class="mc-symbol mc-it-ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-8.5 8.5H6l-3 1.5 1.2-3.2A8.5 8.5 0 1 1 21 12Z"></path><path d="M9 12h.01 M12 12h.01 M15 12h.01"></path></svg>
+<span class="mc-it-kind">생각</span>
+<span class="mc-it-preview">{{ firstLine }}</span>
+<svg class="mc-symbol mc-it-chev" aria-hidden="true" viewBox="0 0 24 24" style="transform:rotate({{ chevRot }})"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{ open }}"><div class="mc-it-reason">{{ it.text }}</div></sc-if>
+</div></sc-if>
+<sc-if value="{{ it.isTodo }}"><div class="mc-it-row" style="animation:{{ anim }}">
+<svg class="mc-symbol mc-it-ico mc-it-ico-acc" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"></rect><path d="m8.5 12 2.2 2.2 4.8-4.8"></path></svg>
+<span class="mc-it-preview">{{ it.text }}</span>
+</div></sc-if>
+<sc-if value="{{ it.isTool }}"><div class="mc-it-tool" style="animation:{{ anim }}">
+<div class="mc-it-row">
+<sc-if value="{{ it.live }}"><span class="mc-it-dot" aria-hidden="true"></span></sc-if>
+<sc-if value="{{ toolStatic }}"><svg class="mc-symbol {{ toolIcoClass }}" aria-hidden="true" viewBox="0 0 24 24"><path d="m8 9-3 3 3 3 M16 9l3 3-3 3 M13 6l-2 12"></path></svg></sc-if>
+<span class="mc-it-mono" title="{{ it.text }}">{{ it.text }}</span>
+<sc-if value="{{ it.live }}"><span class="mc-it-state mc-it-state-acc">호출 중</span></sc-if>
+<sc-if value="{{ it.failed }}"><span class="mc-it-state mc-it-state-err">실패</span></sc-if>
+</div>
+<sc-if value="{{ it.hasImages }}"><div class="mc-it-imgs"><sc-for list="{{ it.images }}" as="im"><a class="mc-it-img-link" href="{{ im.url }}" target="_blank" rel="noopener" title="크게 보기" onClick="{{ openImage }}"><img src="{{ im.url }}" alt="도구가 돌려준 이미지" loading="lazy"></a></sc-for></div></sc-if>
+</div></sc-if>
+<sc-if value="{{ it.isSkill }}"><div class="mc-it-row" style="animation:{{ anim }}">
+<sc-if value="{{ it.live }}"><span class="mc-it-dot" aria-hidden="true"></span></sc-if>
+<sc-if value="{{ skillStatic }}"><svg class="mc-symbol mc-it-ico mc-it-ico-acc" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z M4 19a2.5 2.5 0 0 1 2.5-2.5H20"></path></svg></sc-if>
+<span class="mc-it-skill-tag">스킬</span>
+<span class="mc-it-mono mc-it-mono-strong" title="{{ it.text }}">{{ it.text }}</span>
+<sc-if value="{{ it.live }}"><span class="mc-it-state mc-it-state-acc">읽는 중</span></sc-if>
+<sc-if value="{{ it.failed }}"><span class="mc-it-state mc-it-state-err">실패</span></sc-if>
+</div></sc-if>
+<sc-if value="{{ it.isResult }}"><button type="button" class="mc-event" disabled="{{ resultOff }}" onClick="{{ resultTap }}" title="{{ resultTitle }}" style="animation:{{ anim }}">
+<span class="mc-event-mark" aria-hidden="true"><svg class="mc-symbol" viewBox="0 0 24 24" style="color:{{ it.resultFg }}"><circle cx="6" cy="5" r="2.5"></circle><circle cx="18" cy="12" r="2.5"></circle><circle cx="6" cy="19" r="2.5"></circle><path d="M6 8v8 M6 9c0 3 4 3 9 3"></path></svg></span>
+<span class="mc-event-state" style="color:{{ it.resultFg }}">서브에이전트 {{ it.resultLabel }}</span>
+<span class="mc-event-text mc-event-agent">{{ it.agent }}</span>
+<sc-if value="{{ it.hasDesc }}"><span class="mc-event-text mc-event-detail">· {{ it.text }}</span></sc-if>
+<sc-if value="{{ resultActs }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></svg></sc-if>
+</button></sc-if>
 <sc-if value="{{ it.isCompact }}"><div style="animation:{{ anim }};font-size:12.5px;color:var(--fg3);display:flex;gap:6px;align-items:center;font-family:var(--font-body)"><span style="flex:1;height:1px;background:var(--line)"></span>{{ it.text }}<span style="flex:1;height:1px;background:var(--line)"></span></div></sc-if>
 <sc-if value="{{ it.isError }}"><div style="animation:{{ anim }};border-radius:var(--r-md);background:var(--err-tint);padding:7px 10px;font-size:12.5px;line-height:1.45;color:var(--err-fg);font-family:var(--font-body)">{{ it.text }}</div></sc-if>
 <sc-if value="{{ it.isCmd }}">
-<div style="animation:{{ anim }};border:1px solid {{ cmdBorder }};border-radius:var(--r-md);overflow:hidden;background:var(--card);font-family:var(--font-body);color:var(--fg)">
-<button onClick="{{ toggle }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:5px;min-height:40px;padding:0 7px;box-sizing:border-box;width:100%;min-width:0">
-<sc-if value="{{ it.live }}"><span style="width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px var(--acc-tint);flex:none"></span></sc-if>
-<span style="font:12.5px var(--mono);color:var(--fg3)">$</span><span style="font:12.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1">{{ it.cmd }}</span>
-<span style="font-size:12px;color:{{ metaColor }};white-space:nowrap">{{ it.meta }}</span>
-<sc-if value="{{ hasLines }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ chevRot }})"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
+<div class="mc-it-card mc-it-cmd" data-failed="{{ cmdFailed }}" style="animation:{{ anim }}">
+<button type="button" class="mc-it-cmd-head" disabled="{{ noLines }}" aria-expanded="{{ cmdExpanded }}" data-press="row" onClick="{{ toggle }}">
+<sc-if value="{{ it.live }}"><span class="mc-it-dot" aria-hidden="true"></span></sc-if>
+<sc-if value="{{ cmdStatic }}"><svg class="mc-symbol {{ cmdIcoClass }}" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 7 5 5-5 5 M13 17h6"></path></svg></sc-if>
+<span class="mc-it-cmd-text" title="{{ it.cmd }}">{{ it.cmd }}</span>
+<sc-if value="{{ hasMeta }}"><span class="mc-it-meta">{{ it.meta }}</span></sc-if>
+<sc-if value="{{ hasLines }}"><svg class="mc-symbol mc-it-chev" aria-hidden="true" viewBox="0 0 24 24" style="transform:rotate({{ chevRot }})"><path d="m6 9 6 6 6-6"></path></svg></sc-if>
 </button>
 <sc-if value="{{ showOut }}">
-<div style="animation:mcDrop var(--dur) var(--ease-out);display:flex;justify-content:space-between;padding:3px 7px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--fg3)"><span style="font-family:var(--mono)">{{ it.cwd }}</span><span>{{ lineCount }}</span></div>
-<div onScroll="{{ onScroll }}" style="animation:mcDrop var(--dur) var(--ease-out);height:{{ boxH }};overflow:auto;background:var(--tint);border-top:1px solid var(--line-soft)">
+<div class="mc-it-subbar"><span class="mc-it-cwd" title="{{ it.cwd }}">{{ it.cwd }}</span><span class="mc-it-count">{{ lineCount }}</span></div>
+<div class="mc-it-out" onScroll="{{ onScroll }}" style="height:{{ boxH }}">
 <div style="height:{{ totalH }};position:relative"><div style="position:absolute;left:0;right:0;top:{{ offY }}">
-<sc-for list="{{ visLines }}" as="l"><div style="height:18px;font:12px/18px var(--mono);white-space:pre;padding:0 7px;color:var(--fg2)">{{ l.t }}</div></sc-for>
+<sc-for list="{{ visLines }}" as="l"><div class="mc-it-out-line">{{ l.t }}</div></sc-for>
 </div></div>
 </div>
 </sc-if>
@@ -40,11 +159,17 @@
 </sc-if>
 <sc-if value="{{ it.isFile }}">
 <sc-for list="{{ files }}" as="f">
-<div style="animation:{{ anim }};border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--card);font-family:var(--font-body);color:var(--fg)">
-<div style="display:flex;align-items:center;gap:6px;min-height:36px;padding:0 7px;min-width:0"><sc-if value="{{ it.live }}"><span style="width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 3px var(--acc-tint);flex:none"></span></sc-if><span style="font-size:12px;color:var(--fg3)">{{ f.kindLabel }}</span><span style="font:12.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0">{{ f.path }}</span><span style="font:12px var(--mono);color:var(--add-fg)">+{{ f.add }}</span><span style="font:12px var(--mono);color:var(--err-fg)">−{{ f.del }}</span></div>
-<sc-if value="{{ f.flat }}"><div style="border-top:1px solid var(--line-soft);overflow-x:auto"><sc-for list="{{ f.lines }}" as="l"><div style="font:12px/1.6 var(--mono);white-space:pre;padding:0 7px;background:{{ l.bg }};color:{{ l.fg }};min-width:max-content">{{ l.text }}</div></sc-for></div></sc-if>
-<sc-if value="{{ f.virt }}"><div onScroll="{{ f.onScroll }}" style="height:{{ f.boxH }};overflow:auto;border-top:1px solid var(--line-soft)"><div style="height:{{ f.totalH }};position:relative"><div style="position:absolute;left:0;top:{{ f.offY }};min-width:100%;width:max-content"><sc-for list="{{ f.lines }}" as="l"><div style="height:19px;font:12px/19px var(--mono);white-space:pre;padding:0 7px;background:{{ l.bg }};color:{{ l.fg }}">{{ l.text }}</div></sc-for></div></div></div></sc-if>
-<sc-if value="{{ f.more }}"><button onClick="{{ toggle }}" style="all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;padding:4px 7px;font-size:12px;color:var(--acc-fg);border-top:1px solid var(--line-soft)">{{ f.moreLabel }}</button></sc-if>
+<div class="mc-it-card mc-it-file" style="animation:{{ anim }}">
+<div class="mc-it-file-head">
+<sc-if value="{{ it.live }}"><span class="mc-it-dot" aria-hidden="true"></span></sc-if>
+<sc-if value="{{ fileStatic }}"><svg class="mc-symbol mc-it-ico" data-kind="{{ f.kindKey }}" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z M14 3v5h5"></path></svg></sc-if>
+<span class="mc-it-file-kind" data-kind="{{ f.kindKey }}">{{ f.kindLabel }}</span>
+<span class="mc-it-file-path" title="{{ f.path }}"><sc-if value="{{ f.hasDir }}"><span class="mc-it-file-dir">{{ f.dir }}</span></sc-if><span class="mc-it-file-name">{{ f.name }}</span></span>
+<sc-if value="{{ f.hasStats }}"><span class="mc-it-stats"><sc-if value="{{ f.hasAdd }}"><span class="mc-it-stat-add">+{{ f.add }}</span></sc-if><sc-if value="{{ f.hasDel }}"><span class="mc-it-stat-del">−{{ f.del }}</span></sc-if></span></sc-if>
+</div>
+<sc-if value="{{ f.flat }}"><div class="mc-it-diff-flat"><div class="mc-it-diff-inner"><sc-for list="{{ f.lines }}" as="l"><div class="mc-it-diff-line" data-kind="{{ l.kind }}">{{ l.text }}</div></sc-for></div></div></sc-if>
+<sc-if value="{{ f.virt }}"><div class="mc-it-diff-virt" onScroll="{{ f.onScroll }}" style="height:{{ f.boxH }}"><div style="height:{{ f.totalH }};position:relative"><div style="position:absolute;left:0;top:{{ f.offY }};min-width:100%;width:max-content"><sc-for list="{{ f.lines }}" as="l"><div class="mc-it-diff-line mc-it-diff-vline" data-kind="{{ l.kind }}">{{ l.text }}</div></sc-for></div></div></div></sc-if>
+<sc-if value="{{ f.more }}"><button type="button" class="mc-it-more" aria-expanded="{{ openAttr }}" onClick="{{ toggle }}"><svg class="mc-symbol mc-it-chev" aria-hidden="true" viewBox="0 0 24 24" style="transform:rotate({{ chevRot }})"><path d="m6 9 6 6 6-6"></path></svg><span>{{ f.moreLabel }}</span></button></sc-if>
 </div>
 </sc-for>
 </sc-if>
@@ -166,10 +291,15 @@ const diffRowsMemo = new WeakMap();
 function diffRows(f) {
   let rows = diffRowsMemo.get(f);
   if (!rows) {
-    rows = f.lines.filter((l) => l.length).map((l) => ({ text: l, bg: l.startsWith('+') ? 'var(--add-bg)' : l.startsWith('-') ? 'var(--del-bg)' : l.startsWith('@@') ? 'var(--tint)' : 'transparent', fg: l.startsWith('+') ? 'var(--add-fg)' : l.startsWith('-') ? 'var(--del-fg)' : l.startsWith('@@') ? 'var(--fg3)' : 'var(--fg2)' }));
+    rows = f.lines.filter((l) => l.length).map((l) => ({ text: l, kind: l.startsWith('+') ? 'add' : l.startsWith('-') ? 'del' : l.startsWith('@@') ? 'hunk' : 'ctx' }));
     diffRowsMemo.set(f, rows);
   }
   return rows;
+}
+function splitPath(path) {
+  const s = String(path || '');
+  const i = s.lastIndexOf('/');
+  return i >= 0 ? { dir: s.slice(0, i + 1), name: s.slice(i + 1) } : { dir: '', name: s };
 }
 class Component extends DCLogic {
   state = { open: null, top: 0, tops: {} };
@@ -190,17 +320,19 @@ class Component extends DCLogic {
   renderVals() {
     const it = this.props.it || {};
     const onUser = it.isUser ? this.props.onUser : null;
+    const resultActs = !!(it.isResult && it.childId && this.props.onAgent);
     const defaultOpen = it.isCmd ? (it.exitCode != null && it.exitCode !== 0) : false;
     const open = this.state.open ?? defaultOpen;
     const lines = it.lines || [];
     const boxH = Math.min(Math.max(lines.length, 1) * ROW, 288);
     const start = Math.max(0, Math.floor(this.state.top / ROW) - 8);
     const end = Math.min(lines.length, start + Math.ceil(boxH / ROW) + 16);
+    const cmdBad = !!(it.isCmd && it.exitCode != null && it.exitCode !== 0);
     const vals = {
-      it, open, anim: it.anim || 'none', chevRot: open ? '180deg' : '0deg',
-      toggle: () => this.setState({ open: !open }),
+      it, open, openAttr: open ? 'true' : 'false', anim: it.anim || 'none', chevRot: open ? '180deg' : '0deg',
+      toggle: () => this.setState({ open: !open, top: 0, tops: {} }),
       toggleSteps: () => this.props.onSteps?.(it.key), stepsRot: it.open ? '180deg' : '0deg',
-      nestM: it.inSteps ? '6px' : '0', nestP: it.inSteps ? '10px' : '0', nestB: it.inSteps ? '1px solid var(--line2)' : 'none',
+      nestM: it.inSteps ? '9px' : '0', nestP: it.inSteps ? '10px' : '0', nestB: it.inSteps ? '1px solid var(--line2)' : 'none',
       agentLabel: this.props.agentName || 'agent',
       userLabel: this.props.userLabel || '나',
       // onUser (opencode2): a tap or Enter on one of the user's messages opens its actions. A tap that ends a text
@@ -218,14 +350,21 @@ class Component extends DCLogic {
         const r = e.currentTarget.getBoundingClientRect();
         onUser(it, { x: r.left + 16, y: r.bottom, keyboard: true });
       },
+      // onAgent: a subagent's result opens that subagent's conversation, as the TUI's row opens its session.
+      resultActs: resultActs, resultOff: !resultActs, resultCursor: resultActs ? 'pointer' : 'default',
+      resultTitle: it.isResult ? [`${it.agent}${it.text ? ` · ${it.text}` : ''}`, resultActs && '눌러서 이 서브에이전트의 대화 보기'].filter(Boolean).join('\n') : null,
+      resultTap: () => { if (resultActs) this.props.onAgent(it); },
       firstLine: (it.text || '').split('\n')[0],
-      hasLines: lines.length > 0, showOut: open && lines.length > 0,
+      toolStatic: !it.live, toolIcoClass: it.failed ? 'mc-it-ico mc-it-ico-err' : 'mc-it-ico',
+      skillStatic: !it.live, fileStatic: !it.live,
+      hasLines: lines.length > 0, noLines: lines.length === 0, showOut: open && lines.length > 0,
+      hasMeta: !!it.meta, cmdStatic: !it.live, cmdFailed: cmdBad ? 'true' : 'false',
+      cmdIcoClass: cmdBad ? 'mc-it-ico mc-it-ico-err' : 'mc-it-ico',
+      cmdExpanded: lines.length > 0 ? (open ? 'true' : 'false') : null,
       lineCount: `${lines.length}줄${lines.length > 30 ? ' · 가상 스크롤' : ''}`,
       boxH: `${boxH}px`, totalH: `${lines.length * ROW}px`, offY: `${start * ROW}px`,
       visLines: lines.slice(start, end).map((t, k) => ({ t: t || ' ', k: start + k })),
       onScroll: (e) => { const top = e.currentTarget.scrollTop; if (Math.abs(top - this.state.top) >= ROW * 4) this.setState({ top }); },
-      cmdBorder: it.isCmd && it.exitCode != null && it.exitCode !== 0 ? 'var(--err-line)' : 'var(--line)',
-      metaColor: it.isCmd && it.exitCode != null && it.exitCode !== 0 ? 'var(--err-fg)' : 'var(--fg3)',
       // A picture opened as a page of its own left a home-screen app no way back to the conversation, so the dashboard
       // shows it over the page (onImage). A modified click still opens it in a new tab.
       openImage: (e) => {
@@ -240,7 +379,7 @@ class Component extends DCLogic {
       // token, so an answer is parsed again only when its text changes.
       const here = !!this.props.onOpen;
       if (this.mdText !== it.text || this.mdHere !== here) Object.assign(this, { mdText: it.text, mdHere: here, mdHtml: mdToHtml(it.text || '', here) });
-      vals.md = React.createElement('div', { style: { fontSize: 14, lineHeight: 1.55, wordBreak: 'break-word', color: 'var(--md-text)' }, onClick: this.onLink, dangerouslySetInnerHTML: { __html: this.mdHtml + (it.live ? '<span style="display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--acc)"></span>' : '') } });
+      vals.md = React.createElement('div', { className: 'mc-prose', onClick: this.onLink, dangerouslySetInnerHTML: { __html: this.mdHtml + (it.live ? '<span style="display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--acc)"></span>' : '') } });
     }
     if (it.isFile) {
       vals.files = (it.files || []).map((f) => {
@@ -248,10 +387,14 @@ class Component extends DCLogic {
         const virt = open && rows.length > DIFF_FLAT_MAX;
         const top = this.state.tops[f.path] || 0;
         const start = virt ? Math.max(0, Math.floor(top / DIFF_ROW) - 10) : 0;
+        const sp = splitPath(f.path);
+        const kindKey = f.kind === 'add' ? 'add' : f.kind === 'delete' ? 'del' : 'mod';
         return {
-          path: f.path, add: f.add, del: f.del, kindLabel: f.kind === 'add' ? '추가' : f.kind === 'delete' ? '삭제' : '수정',
+          path: f.path, dir: sp.dir, hasDir: !!sp.dir, name: sp.name,
+          add: f.add, del: f.del, hasAdd: f.add > 0, hasDel: f.del > 0, hasStats: f.add > 0 || f.del > 0,
+          kindKey, kindLabel: f.kind === 'add' ? '추가' : f.kind === 'delete' ? '삭제' : '수정',
           more: rows.length > 8, moreLabel: open ? '접기' : `${rows.length - 8}줄 더 보기`,
-          flat: !virt, virt, lines: virt ? rows.slice(start, start + Math.ceil(DIFF_BOX / DIFF_ROW) + 20) : open ? rows : rows.slice(0, 8),
+          flat: !virt && rows.length > 0, virt, lines: virt ? rows.slice(start, start + Math.ceil(DIFF_BOX / DIFF_ROW) + 20) : open ? rows : rows.slice(0, 8),
           boxH: `${DIFF_BOX}px`, totalH: `${rows.length * DIFF_ROW}px`, offY: `${start * DIFF_ROW}px`,
           onScroll: (e) => { const t = e.currentTarget.scrollTop; if (Math.abs(t - top) >= DIFF_ROW * 5) this.setState((x) => ({ tops: { ...x.tops, [f.path]: t } })); },
         };

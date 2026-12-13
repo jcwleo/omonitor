@@ -94,57 +94,62 @@ const CSS = `
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 section{display:flex;flex-direction:column;gap:6px;height:100%;min-width:0;min-height:0}
-header{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
-.pill{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px}
-.branch{font-family:var(--mono);background:var(--acc-tint);color:var(--acc-fg)}
-.branch.detached{background:var(--warn-tint);color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
-.changes{background:color-mix(in oklab,var(--warn) 15%,transparent);color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
-.clean{font-size:12px;color:var(--fg3)}
-.sync{display:flex;align-items:center;gap:5px;min-width:0;font:11.5px var(--mono);color:var(--fg3)}
+header{flex:none;display:flex;align-items:center;gap:4px 7px;min-width:0;flex-wrap:wrap}
+header .m{width:16px;height:16px;color:var(--acc-fg)}
+header .branch{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px var(--mono);color:var(--acc-fg)}
+.branch.detached,.changes{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
+.status{flex:none;margin-left:auto;font-size:12px;font-weight:500}
+.clean{color:var(--mc-muted)}
+.sync{display:flex;align-items:center;gap:6px;min-width:0;order:1;flex-basis:100%;padding-bottom:4px;font:12px var(--mono);color:var(--mc-muted)}
+.sync:empty{display:none}
 .sync span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sync .ahead,.sync .behind{flex:none}
 .sync .ahead{color:var(--acc-fg)}.sync .behind{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
-.refresh{all:unset;cursor:pointer;margin-left:auto;width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:var(--r-sm,6px);color:var(--fg3)}
+.refresh{all:unset;cursor:pointer;width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:7px;color:var(--mc-muted)}
 .refresh:hover{color:var(--fg);background:var(--hover)}
 .refresh:focus-visible,.row:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .refresh[aria-busy=true] svg{opacity:.45}
-.root{flex:none;font:11px var(--mono);color:var(--fg3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.detail{flex:none;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:var(--r,10px);background:var(--tint);animation:drop var(--dur,180ms) var(--ease-out,ease-out)}
-.detail .s{font-size:13.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
-.detail .h{font:11.5px var(--mono);color:var(--fg2);word-break:break-all;user-select:all}
-.detail .a{font-size:12px;color:var(--fg3)}
+.root{flex:none;margin-top:-5px;padding-bottom:10px;border-bottom:1px solid var(--line-soft);font:12px var(--mono);color:var(--mc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.detail,.trees,.list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.detail{flex:none;max-height:35%;display:grid;gap:5px;padding:9px 10px;border-radius:7px;background:var(--card);animation:drop var(--dur,180ms) var(--ease-out,ease-out)}
+.detail .s{font-size:13.5px;font-weight:600;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.detail .h{font:12px var(--mono);color:var(--acc-fg);word-break:break-all;user-select:all}
+.detail .a{font-size:12px;line-height:1.5;color:var(--mc-muted);overflow-wrap:anywhere}
 .detail .refs{flex-wrap:wrap;max-width:none}
-.list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -4px}
-.row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;height:${ROW}px;padding-right:6px;border-radius:var(--r-sm,6px)}
+.list{flex:1;min-height:0;margin:0 -4px}
+.list:empty,.msg:empty{display:none}
+.row{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;height:${ROW}px;padding-right:6px;border-radius:7px}
 .row:hover{background:var(--hover)}
-.row[aria-pressed=true]{background:var(--pick)}
+.row[aria-pressed=true],.tree.here{background:var(--mc-active)}
+.row[aria-pressed=true] .subj,.tree.here .b{color:var(--acc-fg);font-weight:600}
 .row svg{flex:none;fill:none;stroke-width:1.6;stroke-linecap:round}
 .refs{flex:0 1 auto;max-width:55%;min-width:0;display:flex;gap:3px;overflow:hidden}
 .refs:empty{display:none}
-.ref{flex:0 1 auto;min-width:2.5em;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11px var(--mono);padding:1px 6px;border-radius:999px}
+.ref{flex:0 1 auto;min-width:2.5em;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:11.5px/1.4 var(--mono);padding:1px 5px;border-radius:4px}
 .ref.branch{background:var(--acc-tint);color:var(--acc-fg)}
-.ref.current{background:var(--acc);color:var(--on-acc)}
+.ref.current{background:var(--acc);color:var(--on-acc);font-weight:600}
 .ref.remote{background:var(--sel);color:var(--fg2)}
 .ref.tag{background:color-mix(in oklab,var(--warn) 15%,transparent);color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
 .ref.head{background:var(--warn-tint);color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
 .ref.wtb{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--acc) 60%,transparent)}
-.trees{flex:none;display:flex;flex-direction:column;gap:1px;padding:3px;border-radius:var(--r,10px);background:var(--tint)}
-.trees-head{display:flex;align-items:center;gap:5px;padding:2px 6px 3px;font-size:12px;font-weight:600;color:var(--fg3)}
-.trees-head .n{font:500 11px var(--mono);color:var(--fg2);background:var(--sel);border-radius:999px;padding:0 6px}
-.tree{display:flex;align-items:center;gap:6px;min-width:0;min-height:26px;padding:0 6px;border-radius:var(--r-sm,6px);font-size:12px}
-.tree.here{background:var(--pick)}
-.tree svg{flex:none;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.tree svg.m{color:var(--fg3)}.tree svg.w{color:var(--acc-fg)}
+.trees{flex:none;max-height:26%;padding-bottom:6px;border-bottom:1px solid var(--line-soft)}
+.trees-head{display:flex;align-items:center;gap:6px;padding:2px 6px 5px;font-size:12px;font-weight:500;color:var(--mc-muted)}
+.trees-head .n{font-variant-numeric:tabular-nums}
+.tree{display:flex;align-items:center;gap:6px;min-width:0;min-height:30px;padding:0 6px;border-radius:7px;font-size:12px}
+.tree svg,header .m{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tree svg.m{color:var(--mc-muted)}.tree svg.w{color:var(--acc-fg)}
 .tree .b{flex:0 1 auto;min-width:0;font:12px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tree .p{flex:1 1 0;min-width:2em;font:11.5px var(--mono);color:var(--fg3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .p{flex:1 1 auto;min-width:0;font:12px var(--mono);color:var(--mc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tree .p.ui{font-family:var(--font-ui,inherit)}
 .tree .ahead{flex:none;font:11.5px var(--mono);color:var(--acc-fg)}.tree .behind{flex:none;font:11.5px var(--mono);color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
-.tree .c{flex:none;font-size:11.5px;color:var(--fg3);white-space:nowrap}
-.tree .tag{flex:none;font-size:11px;font-weight:500;color:var(--acc-fg);background:var(--acc-tint);border-radius:999px;padding:0 6px;white-space:nowrap}
+.tree .c{flex:none;color:var(--mc-muted);white-space:nowrap}
+.tree .tag{flex:none;font-weight:500;color:var(--acc-fg);white-space:nowrap}
 .subj{flex:1 1 0;min-width:3em;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.when{flex:none;font-size:11.5px;color:var(--fg3)}
-.msg{font-size:13px;line-height:1.5;color:var(--fg3);padding:6px 0}
+.when{flex:none;font-size:12px;color:var(--mc-muted);font-variant-numeric:tabular-nums}
+.msg{font-size:13px;line-height:1.5;color:var(--mc-muted);padding:6px 0}
 .error{flex:none;border-radius:var(--r,10px);background:var(--err-tint);padding:8px 10px;font-size:12.5px;color:var(--err-fg);word-break:break-word}
-.more{font-size:12px;color:var(--fg3);padding:6px 4px}
+.more{font-size:12px;color:var(--mc-muted);padding:6px 4px}
+@media (pointer:coarse){.refresh{width:44px;height:44px}}
 @keyframes drop{from{opacity:0;translate:0 -4px}}
 @media (prefers-reduced-motion:reduce){@keyframes drop{from{opacity:0}}}
 `;
@@ -157,7 +162,7 @@ class McGitGraph extends HTMLElement {
     this.gen = 0;
     this.shadowRoot.innerHTML = `<style>${CSS}</style>
       <section>
-        <header hidden><span class="pill branch"></span><span class="sync"></span><span class="status"></span>
+        <header hidden>${ICON_BRANCH}<span class="branch"></span><span class="sync"></span><span class="status"></span>
           <button type="button" class="refresh" aria-label="새로 고침" title="새로 고침"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button></header>
         <div class="root" hidden></div>
         <div class="trees" role="list" aria-label="워크트리" hidden></div>
@@ -238,7 +243,7 @@ class McGitGraph extends HTMLElement {
       ? `${d.ahead ? `<span class="ahead" title="올리지 않은 커밋 ${d.ahead}개">↑${d.ahead}</span>` : ''}${d.behind ? `<span class="behind" title="받지 않은 커밋 ${d.behind}개">↓${d.behind}</span>` : ''}<span title="추적하는 원격 브랜치">${esc(d.upstream)}</span>`
       : '';
     const status = this.el('.status');
-    status.className = d.changes ? 'status pill changes' : 'status clean';
+    status.className = d.changes ? 'status changes' : 'status clean';
     status.textContent = d.changes ? `변경 ${d.changes}개` : '변경 없음';
     status.title = d.changes ? '커밋하지 않은 변경 파일 수' : '';
     this.el('.root').textContent = d.root;

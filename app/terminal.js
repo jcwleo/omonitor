@@ -24,7 +24,8 @@ class McTerminal extends HTMLElement {
       <link rel="stylesheet" href="${url('vendor/xterm.css')}">
       <link rel="stylesheet" href="${url('app/terminal.css')}">
       <section class="terminal">
-        <header><span class="status" role="status">준비 중</span><span class="cwd"></span>
+        <header><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>
+          <span class="status" role="status">준비 중</span><span class="cwd"></span>
           <button type="button" data-action="start">터미널 시작</button>
           <button type="button" data-action="close" hidden>종료</button></header>
         <div class="screen"></div>

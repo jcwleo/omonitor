@@ -16,6 +16,7 @@ const ICON = {
   close: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 18),
   out: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>', 15),
   more: svg('<path d="m9 6 6 6-6 6"/>', 14),
+  account: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/>', 17),
 };
 
 const CSS = `
@@ -26,38 +27,37 @@ dialog{position:fixed;inset:0 auto auto 0;width:100%;height:var(--app-h,100dvh);
 dialog:not([open]){display:none}
 dialog::backdrop{background:rgba(0,0,0,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fade 120ms ease-out}
 .surface{width:min(480px,100%);max-height:min(720px,100%);display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);overflow:hidden;animation:pop var(--dur) var(--ease-out)}
-header{flex:none;display:flex;align-items:center;padding:9px 7px 6px 13px;border-bottom:1px solid var(--line-soft)}
-h2{margin:0;font:600 18px var(--font-ui);outline:none}
-.body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:10px 13px 14px}
-.acct{display:flex;flex-direction:column;gap:9px;padding:10px 12px 12px;border-radius:var(--r);background:var(--tint)}
-.head{display:flex;align-items:center;gap:8px;min-height:36px}
-.name{font-size:14.5px;font-weight:600}
-.pill{flex:none;font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--sel);color:var(--fg2)}
-.pill.on{background:var(--acc-tint);color:var(--acc-fg)}
-.pill.wait{background:color-mix(in oklab,var(--warn) 15%,transparent);color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
-.pill.bad{background:color-mix(in oklab,var(--err) 15%,transparent);color:color-mix(in oklab,var(--err) 70%,var(--fg))}
-.time{font-size:12px;color:var(--fg2);font-variant-numeric:tabular-nums;white-space:nowrap}
+header{flex:none;display:flex;align-items:center;gap:8px;padding:5px 6px 5px 15px;border-bottom:1px solid var(--line)}
+header>svg{color:var(--mc-muted)}
+h2{margin:0;font:600 14px/1.35 var(--font-ui);outline:none}
+.body{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.acct,[data-load]{padding:12px 15px;border-bottom:1px solid var(--line-soft)}
+.acct{display:flex;flex-direction:column;gap:9px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;min-height:36px}
+.name{font-size:13.5px;font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--mc-muted);white-space:nowrap}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.on{color:var(--acc-fg)}
+.pill.wait{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
+.pill.bad{color:var(--err-fg)}
+.time{font-size:12px;color:var(--mc-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .act{margin-left:auto;display:flex}
 .email{margin:-6px 0 0;font-size:13px;color:var(--fg2);overflow-wrap:anywhere;user-select:text}
 p{margin:0;font-size:13px;line-height:1.5;color:var(--fg2);word-break:keep-all;overflow-wrap:anywhere;text-wrap:pretty}
-.small{font-size:12px;color:var(--fg2)}
+.small{font-size:12px;color:var(--mc-muted);overflow-wrap:anywhere}
 .err{color:var(--err-fg)}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .end{justify-content:flex-end}
 .confirm{display:flex;flex-direction:column;gap:8px}
-.wait{display:flex;align-items:center;gap:7px}
+p.wait{display:flex;align-items:center;gap:7px}
 .dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--warn);animation:pulse 1.2s infinite}
-.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--color-divider);border-radius:var(--r-md);background:color-mix(in srgb,var(--color-text) 4%,transparent);color:var(--fg);font-size:13.5px;font-weight:500;white-space:nowrap}
-.btn:hover{background:color-mix(in srgb,var(--color-text) 7%,transparent)}
-.btn:active{background:color-mix(in srgb,var(--color-text) 14%,transparent);scale:.96}
-.btn.primary{background:var(--color-accent);border-color:var(--color-accent);color:var(--on-acc)}
-.btn.primary:hover{background:var(--color-accent-600)}
-.btn.primary:active{background:color-mix(in srgb,var(--color-accent) 80%,black)}
-.btn.danger{background:var(--err);border-color:var(--err);color:var(--on-acc)}
-.btn.danger:hover{background:color-mix(in srgb,var(--err) 88%,black)}
-.btn.danger:active{background:color-mix(in srgb,var(--err) 76%,black)}
-.btn:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed;scale:none}
-.icon{all:unset;cursor:pointer;margin-left:auto;width:40px;height:40px;display:grid;place-items:center;border-radius:var(--r-md);color:var(--fg2)}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--fg);font-size:13px;font-weight:500;white-space:nowrap}
+.btn.primary{background:var(--mc-active);border-color:transparent;color:var(--acc-fg);font-weight:600}
+.btn.danger{background:var(--err-tint);border-color:var(--err-line);color:var(--err-fg)}
+.btn:hover{border-color:currentColor}
+.btn:active{opacity:.75}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.icon{all:unset;cursor:pointer;margin-left:auto;width:36px;height:36px;display:grid;place-items:center;border-radius:7px;color:var(--mc-muted)}
 .icon:hover{background:var(--hover);color:var(--fg)}
 .icon:active{background:var(--sel)}
 .more{all:unset;cursor:pointer;align-self:flex-start;display:inline-flex;align-items:center;gap:4px;min-height:32px;font-size:12.5px;color:var(--acc-fg)}
@@ -68,13 +68,13 @@ p{margin:0;font-size:13px;line-height:1.5;color:var(--fg2);word-break:keep-all;o
 .btn:focus-visible,.icon:focus-visible,.more:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 form{display:flex;flex-direction:column;gap:6px}
 label{font-size:12px;color:var(--fg2)}
-input{flex:1;min-width:0;min-height:36px;padding:6px 10px;font:13.5px var(--mono);color:var(--fg);caret-color:var(--acc);background:var(--color-surface);border:1px solid var(--color-divider);border-radius:var(--r-md);outline:none;text-overflow:ellipsis}
+input{flex:1;min-width:0;min-height:36px;padding:6px 10px;font:13px var(--mono);color:var(--fg);caret-color:var(--acc);background:var(--card);border:1px solid var(--line);border-radius:7px;outline:none;text-overflow:ellipsis}
 input::placeholder{color:var(--fg2)}
 input:hover{border-color:var(--fg2)}
 input:focus-visible{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
 input[aria-invalid=true]{border-color:var(--err-line)}
 .field{flex-wrap:nowrap}
-.note{margin:4px 2px 0;font-size:12.5px;color:var(--fg2)}
+.note{padding:12px 15px;font-size:12px;line-height:1.65;color:var(--mc-muted)}
 code{font:12px var(--mono);color:var(--fg2);white-space:nowrap}
 @keyframes pop{from{opacity:0;scale:.97}}
 @keyframes sheet{from{translate:0 100%}}
@@ -83,12 +83,15 @@ code{font:12px var(--mono);color:var(--fg2);white-space:nowrap}
 @media (max-width:699px){
   dialog{align-items:flex-end;padding:max(12px,env(safe-area-inset-top)) 0 0}
   .surface{width:100%;max-height:100%;border-width:1px 0 0;border-radius:var(--r-lg) var(--r-lg) 0 0;animation:sheet var(--dur-slow) var(--ease-out)}
-  .body{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  .note{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+}
+@media (max-width:360px){.time{order:1;flex-basis:100%}}
+@media (max-width:699px),(pointer:coarse){
   .btn,.icon{min-height:44px;min-width:44px}
   .more{min-height:44px}
   input{min-height:44px;font-size:16px}
 }
-@media (prefers-reduced-motion:reduce){@keyframes pop{from{opacity:0}}@keyframes sheet{from{opacity:0}}.btn:active{scale:none;opacity:.75}.more svg{transition:none}}
+@media (prefers-reduced-motion:reduce){@keyframes pop{from{opacity:0}}@keyframes sheet{from{opacity:0}}.dot{animation:none}.more svg{transition:none}}
 `;
 
 class McUsageLogin extends HTMLElement {
@@ -96,7 +99,7 @@ class McUsageLogin extends HTMLElement {
     super();
     this.attachShadow({ mode: 'open' }).innerHTML = `<style>${CSS}</style>
       <dialog aria-labelledby="t"><div class="surface">
-        <header><h2 id="t" tabindex="-1" autofocus>구독 계정</h2><button type="button" class="icon" data-act="close" aria-label="닫기" title="닫기 (Esc)">${ICON.close}</button></header>
+        <header>${ICON.account}<h2 id="t" tabindex="-1" autofocus>구독 계정</h2><button type="button" class="icon" data-act="close" aria-label="닫기" title="닫기 (Esc)">${ICON.close}</button></header>
         <div class="body">
           <div class="row" data-load role="alert" hidden><p class="err"></p><button type="button" class="btn" data-act="reload">다시 시도</button></div>
           ${PROVIDERS.map(([p]) => `<section class="acct" data-provider="${p}" aria-labelledby="n-${p}"></section>`).join('')}
