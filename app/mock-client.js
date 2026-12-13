@@ -25,6 +25,29 @@ function cutAt(turns, id) {
   return [[...turns.slice(0, at), ...(k > 0 ? [{ ...u, items: u.items.slice(0, k) }] : [])], [{ ...u, id: k > 0 ? nid('tu') : u.id, items: u.items.slice(k) }, ...turns.slice(at + 1)]];
 }
 const mcp = (server, tool, args, result) => ({ type: 'mcpToolCall', id: nid('it'), server, tool, arguments: args, status: 'completed', result: { content: [{ type: 'text', text: result }] } });
+const PROACTIVE_INTERVALS = new Set([30, 60, 180, 360]);
+const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+function parseProactive(raw, botId, threads) {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('먼저 말 걸기 설정 형식을 확인하세요');
+  if (typeof raw.enabled !== 'boolean') throw new Error('먼저 말 걸기 사용 여부를 확인하세요');
+  const { mode, start, end, intervalMinutes, dailyLimit, instructions, threadId } = raw;
+  if (mode !== undefined && mode !== 'assistant' && mode !== 'conversation') throw new Error('연락 방식을 확인하세요');
+  if (typeof start !== 'string' || !TIME_RE.test(start) || typeof end !== 'string' || !TIME_RE.test(end)) {
+    throw new Error('먼저 말 걸기 시간은 HH:MM 형식으로 입력하세요');
+  }
+  if (!PROACTIVE_INTERVALS.has(intervalMinutes)) throw new Error('확인 간격은 30, 60, 180, 360분 중 하나여야 합니다');
+  if (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 10) throw new Error('하루 최대 횟수는 1~10 사이여야 합니다');
+  if (typeof instructions !== 'string' || instructions.length > 2000) throw new Error('먼저 말 걸 때 지침은 2,000자 이내로 입력하세요');
+  if (typeof threadId !== 'string' || threadId.length > 256) throw new Error('대상 대화 형식을 확인하세요');
+  if (raw.enabled && threadId) {
+    const t = botId ? threads.get(threadId) : null;
+    if (!t || !t.personal || t.botId !== botId || t.archived || t.hidden) {
+      throw new Error('이 봇의 보관되지 않은 대화만 선택할 수 있습니다');
+    }
+  }
+  return { enabled: raw.enabled, ...(mode && { mode }), start, end, intervalMinutes, dailyLimit, instructions, threadId };
+}
 
 const PAY = '/Users/me/work/payments-api';
 const SKILLS = [
@@ -410,6 +433,14 @@ export class MockClient {
     if (scoped && params.threadId && !this.subs.has(params.threadId)) return;
     this._emit('notification', { method, params, emittedAtMs: Date.now() });
   }
+  _proactive(threadId, text) {
+    const t = this._th(threadId), p = this.bots.get(t.botId)?.proactive;
+    if (!p?.enabled || (p.threadId && threadId !== p.threadId) || t.archived || t.status.type !== 'idle') return;
+    t.updatedAt = Date.now();
+    const turn = { id: nid('tu'), status: 'completed', lastAt: t.updatedAt, items: [{ ...agent(text), proactive: true }] };
+    t.turns.push(turn);
+    this._notify('agent/proactive', { threadId, turn }, false);
+  }
   _serverRequest(method, params, onResult) {
     const id = ++this.reqSeq;
     const req = { id, method, params, onResult, emitted: false };
@@ -658,18 +689,23 @@ export class MockClient {
     'agent/get'({ botId }) {
       const bot = this.bots.get(botId);
       if (!bot) throw new Error('봇을 찾지 못했습니다');
-      return { bot: { ...bot } };
+      return { bot: { ...bot, ...(bot.proactive && { proactive: { ...bot.proactive } }) } };
     },
-    'agent/create'({ name, icon, role, model, effort = '' }) {
+    'agent/create'({ name, icon, role, model, effort = '', proactive, memory = '' }) {
       const id = nid('bot');
-      this.bots.set(id, { id, name, icon, role, model, effort, memory: '', revision: '1' });
+      const nextProactive = parseProactive(proactive, null, this.threads);
+      this.bots.set(id, { id, name, icon, role, model, effort, memory, revision: '1', ...(nextProactive && { proactive: nextProactive }) });
       this._notify('agent/changed', { botId: id }, false);
       return { bot: { id, name, icon, model, effort } };
     },
-    'agent/update'({ botId, name, icon, model, effort = '', role, memory, revision }) {
+    'agent/update'({ botId, name, icon, model, effort = '', role, memory, revision, proactive }) {
       const { bot } = this.h['agent/get'].call(this, { botId });
       if (bot.revision !== revision) throw new Error('봇 설정이 변경됐습니다. 다시 열어 확인하세요.');
-      this.bots.set(botId, { id: botId, name, icon, model, effort, role, memory, revision: String(Number(revision) + 1) });
+      const nextProactive = proactive === undefined ? bot.proactive : parseProactive(proactive, botId, this.threads);
+      this.bots.set(botId, {
+        id: botId, name, icon, model, effort, role, memory, revision: String(Number(revision) + 1),
+        ...(nextProactive && { proactive: nextProactive }),
+      });
       this._notify('agent/changed', { botId }, false);
       return { bot: { id: botId, name, icon, model, effort } };
     },

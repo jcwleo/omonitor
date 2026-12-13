@@ -6,14 +6,14 @@ import { mkdir, open, readFile, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 
-type Preview = { kind: 'done' | 'error'; body: string; at: number };
+type Preview = { kind: 'done' | 'error' | 'proactive'; body: string; at: number };
 export type UnreadSnapshot = { revision: number; unread: Record<string, number>; previews?: Record<string, Preview> };
 
 const stored = z.object({
   revision: z.number().int().nonnegative(),
   unread: z.record(z.string().min(1), z.number().int().positive()),
   previews: z.record(z.string().min(1), z.object({
-    kind: z.enum(['done', 'error']), body: z.string().max(160), at: z.number().int().nonnegative(),
+    kind: z.enum(['done', 'error', 'proactive']), body: z.string().max(160), at: z.number().int().nonnegative(),
   })).optional(),
 });
 

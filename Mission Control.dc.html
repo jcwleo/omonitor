@@ -2130,7 +2130,8 @@ class Component extends DCLogic {
     for (const v of results.sort((a, b) => order(b) - order(a))) {
       const preview = shared?.previews?.[v.id];
       const failed = preview ? preview.kind === 'error' : v.col === 'error';
-      add(v, failed ? '오류' : '완료', failed ? ICONS.error : 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M8 12l3 3 5-6',
+      const proactive = preview?.kind === 'proactive';
+      add(v, proactive ? '봇 메시지' : failed ? '오류' : '완료', proactive ? ICONS.agent : failed ? ICONS.error : 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M8 12l3 3 5-6',
         failed ? 'var(--err-fg)' : 'var(--acc-fg)', preview?.body || (failed ? v.error || '오류로 멈췄습니다' : v.replyPreview || '작업을 마쳤습니다'), preview?.at || st.T(v.id).updatedAt);
     }
     return { ...vals, notices: rows, noticeEmpty: count ? '' : st.s.loading ? '알림을 불러오는 중입니다' : st.s.conn.state !== 'open' ? '다시 연결되면 알림을 확인합니다' : '확인할 알림이 없습니다' };

@@ -417,7 +417,8 @@ function turnRows(u, ti, open, now, day) {
     && c.steps.every(([key, was]) => !!open[key] === was)) return c;
   const head = [], tail = [], steps = [];
   const label = { inProgress: '진행 중', completed: '완료', failed: '실패', interrupted: '중단됨' }[u.status] || u.status || '';
-  head.push({ key: `turn-${u.id}`, isTurn: true, text: `턴 ${ti + 1}`, meta: label, metaColor: u.status === 'failed' ? 'var(--err-fg)' : u.status === 'inProgress' ? 'var(--acc-fg)' : 'var(--fg3)' });
+  const proactive = u.items?.[0]?.proactive;
+  head.push({ key: `turn-${u.id}`, isTurn: true, text: `턴 ${ti + 1}`, meta: proactive ? '먼저 보낸 메시지' : label, metaColor: u.status === 'failed' ? 'var(--err-fg)' : proactive || u.status === 'inProgress' ? 'var(--acc-fg)' : 'var(--fg3)' });
   // The run is keyed by its first step, so the row keeps its key (and its open state) while later steps join it.
   let run = [], named = false;
   const flush = () => {
@@ -887,6 +888,12 @@ export class Store {
     const T = p.threadId ? this.T(p.threadId) : null;
     switch (method) {
       case 'agent/changed': this.loadBots(true); break;
+      case 'agent/proactive': if (T?.personal && p.turn) {
+        T.updatedAt = T.liveAt = Math.max(T.updatedAt, p.turn.lastAt);
+        if (!T.turns.some((u) => u.id === p.turn.id)) T.turns.push(p.turn);
+        const read = this.historyReads.get(T.id);
+        if (read) read.settled = true;
+      } break;
       case 'thread/started': { const { turns, ...t } = p.thread || {}; if (t.id) this.merge(t); } break;
       case 'thread/status/changed': if (T) {
         // Starting or finishing a turn is activity; the status a session reports when it is loaded or subscribed is not.

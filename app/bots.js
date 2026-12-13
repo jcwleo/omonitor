@@ -1,6 +1,68 @@
+const intervals = { 30: '30분', 60: '1시간', 180: '3시간', 360: '6시간' };
+
+function bindProactive(form, store, bot) {
+  const saved = bot.proactive || { enabled: false, start: '09:00', end: '23:00', intervalMinutes: 60, dailyLimit: 3, instructions: '', threadId: '' };
+  const { proactiveEnabled: toggle, proactiveMode: mode, proactiveStart: start, proactiveEnd: end, proactiveInterval: interval,
+    proactiveLimit: limit, proactiveInstructions: instructions, proactiveThreadId: target } = form.elements;
+  const body = form.querySelector('[data-proactive-body]');
+  const hours = form.querySelector('[data-proactive-hours]');
+  const summary = form.querySelector('[data-proactive-summary]');
+  const hint = form.querySelector('[data-proactive-hint]');
+  const memory = form.querySelector('[data-memory]');
+  if (!bot.id) hint.after(memory);
+  toggle.checked = saved.enabled;
+  mode.value = saved.mode || 'assistant';
+  start.value = saved.start;
+  end.value = saved.end;
+  interval.value = saved.intervalMinutes;
+  limit.value = saved.dailyLimit;
+  instructions.value = saved.instructions;
+  const sync = () => {
+    body.hidden = body.disabled = !toggle.checked;
+    toggle.setAttribute('aria-expanded', String(toggle.checked));
+    const a = start.value, b = end.value;
+    const range = !a || !b ? '시간 미지정' : a === b ? '24시간' : `${a}–${a > b ? '다음 날 ' : ''}${b}`;
+    const social = mode.value === 'conversation';
+    memory.hidden = !bot.id && !social;
+    summary.textContent = toggle.checked ? `${range} · 하루 최대 ${limit.value}회` : '알림을 받거나 장기 기억을 바탕으로 대화를 이어갑니다.';
+    hint.textContent = social
+      ? '장기 기억에 있는 주제로만 질문하거나 제안합니다. 기억이 비어 있으면 연락하지 않고, 답장이 없으면 더 오래 기다립니다.'
+      : '일정이나 할 일처럼 지금 알려줄 내용이 있을 때만 연락합니다.';
+    form.querySelector('[data-interval-label]').textContent = social ? '기본 간격' : '확인 간격';
+    instructions.placeholder = social ? '예: 기억해 둔 목표에 대해 다음 단계가 떠오르면 짧게 제안해 줘.' : '예: 대화에서 정한 마감이 하루 남았을 때 알려 줘.';
+    hours.textContent = a > b && b ? `Mac 시간 기준 · 다음 날 ${b}까지` : 'Mac 시간 기준 · 시작과 종료가 같으면 24시간';
+  };
+  toggle.onchange = () => {
+    sync();
+    if (toggle.checked) form.querySelector('[data-proactive]').scrollIntoView({ block: 'nearest' });
+  };
+  for (const el of [mode, start, end, limit]) el.oninput = sync;
+  sync();
+
+  let signature;
+  const showChats = () => {
+    const chats = bot.id ? [...store.s.threads.values()].filter((t) => t.personal && t.botId === bot.id && !t.archived)
+      .sort((a, b) => b.updatedAt - a.updatedAt).map((t) => [t.id, t.name || t.preview?.slice(0, 60) || '새 대화']) : [];
+    const next = JSON.stringify(chats);
+    if (signature === next) return;
+    const selected = signature === undefined ? saved.threadId : target.value;
+    signature = next;
+    const options = chats.map(([id, name]) => new Option(name, id));
+    // Never silently redirect a pinned reminder to another conversation.
+    if (selected && !chats.some(([id]) => id === selected)) options.push(new Option('사용할 수 없는 대화 · 다시 선택하세요', selected));
+    target.replaceChildren(new Option('최근 대화 (자동)', ''), ...options);
+    target.value = selected;
+  };
+  const read = () => ({
+    enabled: toggle.checked, mode: mode.value, start: start.value || saved.start, end: end.value || saved.end,
+    intervalMinutes: Number(interval.value), dailyLimit: Number(limit.value), instructions: instructions.value, threadId: target.value,
+  });
+  return { read, sync, showChats };
+}
+
 // Keep the editor outside the dashboard's render loop: incoming messages must not reset a form or its selection.
 export async function editBot(store, botId) {
-  const bot = botId ? await store.botSettings(botId) : { name: '', icon: '🤖', role: '', model: '' };
+  const bot = botId ? await store.botSettings(botId) : { name: '', icon: '🤖', role: '', model: '', effort: '' };
   const el = document.createElement('dialog');
   el.className = 'mc-bot-editor mc-new-session';
   el.setAttribute('aria-labelledby', 'bot-heading');
@@ -19,8 +81,54 @@ export async function editBot(store, botId) {
           <label>새 대화의 기본 모델<select class="input" name="model"><option value="">OpenCode 기본 모델</option></select></label>
           <label>추론 강도<select class="input" name="effort"></select></label>
         </div>
-        <label data-memory>장기 기억<textarea class="input" name="memory" rows="5"></textarea></label>
+        <label data-memory>장기 기억<textarea class="input" name="memory" rows="${botId ? 5 : 3}" placeholder="예: 다음 달 첫 10km 대회를 준비하고 있다."></textarea></label>
         <small>역할과 기억은 이 봇의 모든 대화에서 공유합니다. 대화 기록은 각각 따로 보관합니다.</small>
+        <section class="mc-bot-proactive" data-proactive>
+          <label class="mc-bot-proactive-toggle">
+            <span class="mc-bot-proactive-head">
+              <strong id="bot-proactive-heading">먼저 말 걸기</strong>
+              <small data-proactive-summary></small>
+            </span>
+            <input type="checkbox" role="switch" class="mc-bot-proactive-switch" name="proactiveEnabled" aria-controls="bot-proactive-body" aria-expanded="false">
+          </label>
+          <fieldset id="bot-proactive-body" class="mc-bot-proactive-body" data-proactive-body aria-labelledby="bot-proactive-heading" hidden disabled>
+            <div class="mc-bot-proactive-group">
+              <div class="mc-bot-proactive-row">
+                <label>연락 방식
+                  <select class="input" name="proactiveMode" aria-describedby="bot-proactive-hint">
+                    <option value="assistant">비서 알림</option>
+                    <option value="conversation">자율 대화</option>
+                  </select>
+                </label>
+                <label>대상 대화<select class="input" name="proactiveThreadId"></select></label>
+              </div>
+              <small id="bot-proactive-hint" data-proactive-hint></small>
+            </div>
+            <div class="mc-bot-proactive-group">
+              <div class="mc-bot-proactive-row">
+                <label>시작 시간<input class="input" type="time" name="proactiveStart" required></label>
+                <label>종료 시간<input class="input" type="time" name="proactiveEnd" required></label>
+              </div>
+              <small data-proactive-hours></small>
+            </div>
+            <div class="mc-bot-proactive-row">
+              <label><span data-interval-label></span>
+                <select class="input" name="proactiveInterval">
+                  ${Object.entries(intervals).map(([m, label]) => `<option value="${m}">${label}</option>`).join('')}
+                </select>
+              </label>
+              <label>하루 최대
+                <select class="input" name="proactiveLimit">
+                  ${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}">${i + 1}회</option>`).join('')}
+                </select>
+              </label>
+            </div>
+            <label>언제 말을 걸까요? (선택)
+              <textarea class="input" name="proactiveInstructions" rows="3" maxlength="2000"></textarea>
+            </label>
+            <small>선택한 대화와 기억, 현재 시각을 참고합니다. 웹 검색이나 도구 실행은 하지 않습니다. 확인할 때마다 모델 사용량이 발생하며, 푸시를 켠 기기에는 메시지가 올 때만 알립니다.</small>
+          </fieldset>
+        </section>
       </div>
       <div class="mc-bot-remove" hidden>
         <strong>봇을 삭제할까요?</strong>
@@ -36,6 +144,8 @@ export async function editBot(store, botId) {
   const form = el.querySelector('form');
   const field = (name) => form.elements.namedItem(name);
   const models = field('model'), effort = field('effort');
+  const proactive = bindProactive(form, store, bot);
+  let busy = false, result = null;
   for (const name of ['name', 'icon', 'role', 'memory']) field(name).value = bot[name] || '';
   const showEfforts = (value) => {
     const model = store.s.models.find((m) => m.id === models.value);
@@ -45,7 +155,7 @@ export async function editBot(store, botId) {
     const label = levels.length ? '기본' : !models.value ? '모델 선택 후' : model ? '지원 안 함' : '확인 불가';
     effort.replaceChildren(new Option(label, ''), ...levels.map((level) => new Option(level, level)));
     effort.value = levels.includes(value) ? value : '';
-    effort.disabled = !levels.length;
+    effort.disabled = busy || !levels.length;
   };
   let catalog;
   const showModels = () => {
@@ -62,11 +172,11 @@ export async function editBot(store, botId) {
     models.value = selected;
     showEfforts(level);
   };
+  const syncFromStore = () => { showModels(); proactive.showChats(); };
   models.onchange = () => showEfforts('');
-  showModels();
-  const unsubscribe = store.subscribe(showModels);
+  syncFromStore();
+  const unsubscribe = store.subscribe(syncFromStore);
   field('name').autofocus = !matchMedia('(pointer: coarse)').matches;
-  form.querySelector('[data-memory]').hidden = !botId;
   const remove = form.querySelector('[data-remove]');
   const cancel = form.querySelector('[data-cancel]');
   const submit = form.querySelector('[type=submit]');
@@ -74,7 +184,6 @@ export async function editBot(store, botId) {
   const confirm = form.querySelector('.mc-bot-remove');
   const canDelete = botId && botId !== 'default';
   remove.hidden = !canDelete;
-  let busy = false, result = null;
   const askDelete = (ask) => {
     confirm.hidden = !ask;
     form.querySelector('.mc-bot-fields').hidden = ask;
@@ -102,8 +211,10 @@ export async function editBot(store, botId) {
       } else {
         const name = field('name').value.trim(), icon = field('icon').value.trim(), role = field('role').value;
         if (!name || !icon || !role.trim()) throw new Error('아이콘, 이름과 역할을 입력하세요.');
-        const saved = await store.saveBot({ name, icon, role, model: models.value, effort: effort.value,
-          ...(botId && { botId, memory: field('memory').value, revision: bot.revision }) });
+        const schedule = proactive.read();
+        const saved = await store.saveBot({ name, icon, role, model: models.value, effort: effort.value, proactive: schedule,
+          ...((botId || (schedule.enabled && schedule.mode === 'conversation')) && { memory: field('memory').value }),
+          ...(botId && { botId, revision: bot.revision }) });
         result = botId ? { updated: botId } : { created: saved.id };
       }
       el.close();
@@ -111,8 +222,9 @@ export async function editBot(store, botId) {
       error.textContent = e?.message || '봇 설정을 저장하지 못했습니다';
       error.hidden = false;
       for (const control of form.elements) control.disabled = false;
-      showEfforts(effort.value);
       busy = false;
+      showEfforts(effort.value);
+      proactive.sync();
     }
   };
   const closed = new Promise((resolve) => { el.onclose = () => { unsubscribe(); el.remove(); resolve(result); }; });

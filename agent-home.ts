@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentCreateParams, AgentUpdateParams, Bot } from './src/protocol';
+import { checkState, proactiveSettings, type CheckState } from './proactive';
 
 const base = join(homedir(), '.omonitor');
 const root = join(base, 'agents');
@@ -116,6 +117,28 @@ function active(id: string) {
   return state;
 }
 export function prepareAgentHome(id: string) { return active(id).bot; }
+export function botSchedule(id: string) { return proactiveSettings(active(id).config.proactive); }
+export function topicMemory(memory: string) {
+  return memory.replace(defaults['MEMORY.md'].trim(), '').trim();
+}
+
+// Independent of bot.json: a background check must not invalidate an open settings editor.
+function ledgerPath(id: string) {
+  if (!isBotId(id)) throw new Error('Agent ID가 올바르지 않습니다');
+  const dir = join(base, 'proactive');
+  directory(base, true);
+  directory(dir, true);
+  return { dir, file: `${id}.json` };
+}
+export function lastCheck(id: string): CheckState {
+  const { dir, file } = ledgerPath(id);
+  if (!lstatSync(join(dir, file), { throwIfNoEntry: false })) return { checkedAt: 0, sent: [] };
+  return checkState(read(dir, file, CONFIG_LIMIT));
+}
+export function saveCheck(id: string, state: CheckState) {
+  const { dir, file } = ledgerPath(id);
+  save(dir, { [file]: JSON.stringify(state) });
+}
 
 // Include edits made outside the dashboard (especially memory written by the bot itself).
 function snapshot(id: string) {
@@ -126,18 +149,20 @@ function snapshot(id: string) {
   return { ...state, role, memory, revision };
 }
 export function getBot(id: string) {
-  const { bot, role, memory, revision } = snapshot(id);
-  return { ...bot, role, memory, revision };
+  const { bot, role, memory, revision, config } = snapshot(id);
+  return { ...bot, role, memory, revision, proactive: proactiveSettings(config.proactive) };
 }
 export function createBot(p: AgentCreateParams): Bot {
   const config = fields(p);
+  const proactive = proactiveSettings(p.proactive);
   const role = roleText(p.role);
+  const memory = documentText(p.memory === undefined ? '' : p.memory, MEMORY_LIMIT, 'MEMORY.md');
   const id = crypto.randomUUID(), home = agentHome(id);
   prepareRoot();
   // Publish a complete workspace, never a half-created bot in the picker.
   const staged = join(root, `.${id}.tmp`);
   mkdirSync(staged, { mode: 0o700 });
-  ensureFiles(staged, { ...defaults, 'SOUL.md': role, 'MEMORY.md': '', 'bot.json': configText(config) }, true);
+  ensureFiles(staged, { ...defaults, 'SOUL.md': role, 'MEMORY.md': memory, 'bot.json': configText({ ...config, proactive }) }, true);
   renameSync(staged, home);
   return { id, ...config };
 }
@@ -166,11 +191,13 @@ export function updateBot(p: AgentUpdateParams): Bot {
   const memory = documentText(p.memory, MEMORY_LIMIT, 'MEMORY.md');
   const old = snapshot(p.botId);
   if (old.revision !== p.revision) throw new Error('Agent 설정이나 기억이 변경되었습니다. 다시 열고 수정하세요');
+  const proactive = proactiveSettings(p.proactive === undefined ? old.config.proactive : p.proactive);
   const changes: Record<string, string> = {};
   if (role !== old.role) changes['SOUL.md'] = role;
   if (memory !== old.memory) changes['MEMORY.md'] = memory;
-  if (next.name !== old.bot.name || next.icon !== old.bot.icon || next.model !== old.bot.model || next.effort !== old.bot.effort) {
-    changes['bot.json'] = configText({ ...old.config, ...next });
+  if (next.name !== old.bot.name || next.icon !== old.bot.icon || next.model !== old.bot.model || next.effort !== old.bot.effort
+    || JSON.stringify(proactive) !== JSON.stringify(old.config.proactive)) {
+    changes['bot.json'] = configText({ ...old.config, ...next, proactive });
   }
   save(old.home, changes);
   return { id: p.botId, ...next };

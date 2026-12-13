@@ -6,7 +6,8 @@ import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { agentHome, createBot, getBot, hideBot, isBotId, listBots, prepareAgentHome, updateBot } from './agent-home';
+import { agentHome, botSchedule, createBot, getBot, hideBot, isBotId, lastCheck, listBots, prepareAgentHome, saveCheck, topicMemory, updateBot } from './agent-home';
+import { checkPrompt, conversationTiming, decision, due, fingerprint, inWindow, outgoing, proactiveSettings, proactiveText } from './proactive';
 import type { AgentOpenParams, Bot } from './src/protocol';
 
 export type BridgeClient = { send: (data: string) => void; close: (code: number, reason: string) => void; subs: Set<string>; ready: Promise<void> };
@@ -154,7 +155,17 @@ export function historyTurns(msgs: any[], cwd: string, threadId: string, agentOf
         break;
       case 'compaction': push(m, { type: 'contextCompaction', id: m.id, status: m.status === 'running' ? 'inProgress' : m.status === 'failed' ? 'failed' : 'completed' }); break;
       case 'skill': push(m, { type: 'dynamicToolCall', id: m.id, tool: 'skill', arguments: { summary: m.name || m.skill }, status: 'completed', success: true, contentItems: [] }); break;
-      case 'synthetic': { const it = subagentResult(m.id, m, agentOf); if (!it) continue; push(m, it); break; }
+      case 'synthetic': {
+        const text = proactiveText(m);
+        if (text) {
+          open(m.id, m.time.created).items.push({ type: 'agentMessage', id: m.id, text, proactive: true, status: 'completed' });
+          break;
+        }
+        const it = subagentResult(m.id, m, agentOf);
+        if (!it) continue;
+        push(m, it);
+        break;
+      }
       // Each run ends with an idle message carrying its outcome.
       case 'idle':
         if (!cur) continue;
@@ -303,6 +314,8 @@ export class OpencodeBridge extends EventEmitter {
   #commands: { at: number; names: Promise<Set<string>> } | null = null;
   #catalogTimer: ReturnType<typeof setTimeout> | null = null;
   #asides = new Map<string, Aside>();
+  #checking = new Set<string>();
+  #conversationWait = new WeakMap<Sess, { updated: number; interval: number; until: number }>();
 
   start() { this.ready().catch(() => {}); }
 
@@ -371,7 +384,11 @@ export class OpencodeBridge extends EventEmitter {
     if (s && this.#hidden(s)) throw new OpencodeError('삭제한 Agent입니다');
     const agy = s && agyOf(s);
     if (agy) return agyTurns(agy, id).slice(-HISTORY_TURNS);
+    // resume:false messages move from inbox to history on the next user turn. Read in that order
+    // and deduplicate across the handoff so a concurrent reply cannot make a message disappear.
+    const pending = s && personal(s) && !s.revert ? await this.#pendingNotes(id) : [];
     let msgs = await this.#messages(id);
+    for (const m of pending) if (!msgs.some((x) => x.id === m.id)) msgs.push(m);
     if (s?.revert) { const at = msgs.findIndex((m) => m.id === s.revert!.messageID); msgs = at >= 0 ? msgs.slice(0, at) : []; }
     return historyTurns(msgs, s?.cwd || '', id, this.#agentOf).slice(-HISTORY_TURNS);
   }
@@ -710,21 +727,101 @@ export class OpencodeBridge extends EventEmitter {
     this.#notifyAll('thread/started', { thread: await this.#threadOf(s) });
     return s;
   }
+  #chat(botId: string, threadId?: string) {
+    if (threadId) {
+      const s = this.#byId.get(threadId);
+      return s && !s.archived && botOf(s) === botId ? s : undefined;
+    }
+    return [...this.#byId.values()].filter((s) => botOf(s) === botId && !s.archived)
+      .sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt)[0];
+  }
+  async #pendingNotes(id: string): Promise<any[]> {
+    const r = await this.#api('GET', `/api/session/${enc(id)}/inbox`);
+    return r.data.filter((m: any) => proactiveText(m));
+  }
+  async #conversation(s: Sess, interval: number, checkedAt: number, pending: any[]) {
+    // A run can consume the inbox without a human reply. Count both pending and delivered notes
+    // since the latest actual user message, never treating a read receipt as a reply.
+    const path = `/api/session/${enc(s.id)}/message?order=desc`;
+    const [users, past] = await Promise.all([
+      this.#api('GET', `${path}&limit=1&type=user`),
+      this.#api('GET', `${path}&limit=50&type=synthetic`),
+    ]);
+    const times = new Map<string, number>();
+    for (const m of [...past.data, ...pending]) if (proactiveText(m)) times.set(m.id, m.time.created);
+    return conversationTiming(s.id, interval, checkedAt, s.idleAt, users.data[0]?.time.created ?? 0, [...times.values()]);
+  }
+  async checkBots() {
+    if (!this.#svc || this.#buffer) return;
+    const ids = new Set([...this.#byId.values()].map(botOf));
+    await Promise.all([...ids].map(async (id) => {
+      if (!id || this.#hiddenBots.has(id) || this.#checking.has(id)) return;
+      this.#checking.add(id);
+      try { await this.#checkBot(id); }
+      catch (e) {
+        // Neither the model's response nor the provider's error body belongs in a background log.
+        console.warn('[omonitor] 먼저 말 걸기 확인 실패:', id, e instanceof OpencodeError ? e.status : e instanceof Error ? e.name : '오류');
+      } finally { this.#checking.delete(id); }
+    }));
+  }
+  async #checkBot(id: string) {
+    const p = botSchedule(id);
+    if (!p?.enabled) return;
+    const now = new Date();
+    const previous = lastCheck(id);
+    const state = due(p, previous, now);
+    if (!state) return;
+    const s = this.#chat(id, p.threadId);
+    if (!s) return;
+    const updated = s.updatedAt;
+    const idle = () => this.#chat(id, p.threadId) === s && !this.#hidden(s) && s.updatedAt === updated
+      && !s.turn && !s.revert && !s.compacting && !s.shells.size && !s.inbox.size && !s.results.size && !s.settledRun
+      && ![...this.#botCalls.values()].includes(id) && ![...this.#reqs.values()].some((r) => r.threadId === s.id)
+      && ![...this.#byId.values()].some((x) => working(x) && this.#rootOf(x) === s);
+    if (!idle()) return;
+    const social = p.mode === 'conversation';
+    const wait = this.#conversationWait.get(s);
+    if (social && wait?.updated === updated && wait.interval === p.intervalMinutes && now.getTime() < wait.until) return;
+    const bot = getBot(id);
+    const memory = social ? topicMemory(bot.memory) : undefined;
+    if (memory === '') return;
+    const notes = await this.#pendingNotes(s.id);
+    const conversation = social ? await this.#conversation(s, p.intervalMinutes, previous.checkedAt, notes) : undefined;
+    if (!idle() || getBot(id).revision !== bot.revision) return;
+    if (conversation && now.getTime() < conversation.nextAt) {
+      this.#conversationWait.set(s, { updated, interval: p.intervalMinutes, until: conversation.nextAt });
+      return;
+    }
+    saveCheck(id, state);
+    const pending = notes.map(proactiveText).filter((x): x is string => !!x);
+    const prompt = checkPrompt(p, now, pending.slice(-10), conversation);
+    const r = await this.#api('POST', `/api/session/${enc(s.id)}/generate`, { prompt }, ASIDE_MS);
+    const text = decision((r.data || r).text, memory);
+    const end = new Date();
+    if (!text || !inWindow(p, end) || now.toDateString() !== end.toDateString() || !idle() || getBot(id).revision !== bot.revision) return;
+    const key = fingerprint(text);
+    if (state.sent.includes(key) || pending.some((m) => fingerprint(m) === key)) return;
+    // Reserve before posting: if the response is lost the message may already be in OpenCode.
+    saveCheck(id, { ...state, sent: [...state.sent, key] });
+    const result = await this.#api('POST', `/api/session/${enc(s.id)}/synthetic`, outgoing(text));
+    const note = result.data;
+    if (note?.sessionID !== s.id || proactiveText(note) !== text) throw new Error('봇 메시지 저장 실패');
+    if (this.#byId.get(s.id) !== s || s.archived || this.#hidden(s)) return;
+    s.updatedAt = Math.max(s.updatedAt, note.time.created);
+    const [turn] = historyTurns([note], s.cwd, s.id);
+    this.#notifyAll('agent/proactive', { threadId: s.id, turn });
+    this.emit('proactive', { threadId: s.id, title: bot.name, text });
+  }
   async #openAgent({ botId = 'default', threadId, create = false }: AgentOpenParams) {
     if (typeof create !== 'boolean' || (threadId !== undefined && (create || typeof threadId !== 'string' || !threadId))) {
       throw new OpencodeError('Agent 대화 열기 요청을 확인하세요');
     }
     const bot = prepareAgentHome(botId);
     this.#hiddenBots.delete(botId);
-    if (threadId !== undefined) {
-      const s = this.#byId.get(threadId);
-      if (!s || s.archived || botOf(s) !== botId) throw new OpencodeError('이 Agent의 대화를 찾지 못했습니다');
-      return s;
-    }
     if (!create) {
-      const latest = [...this.#byId.values()].filter((s) => botOf(s) === botId && !s.archived)
-        .sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt)[0];
+      const latest = this.#chat(botId, threadId);
       if (latest) return latest;
+      if (threadId) throw new OpencodeError('이 Agent의 대화를 찾지 못했습니다');
       // Two devices may enter the same bot before its first session.created event arrives.
       const pending = this.#openingAgent.get(botId);
       if (pending) return pending;
@@ -1200,6 +1297,10 @@ export class OpencodeBridge extends EventEmitter {
       }
       case 'agent/get': return { bot: getBot(p.botId) };
       case 'agent/create': case 'agent/update': {
+        const schedule = proactiveSettings(p.proactive);
+        if (schedule?.enabled && schedule.threadId && (method === 'agent/create' || !this.#chat(p.botId, schedule.threadId))) {
+          throw new OpencodeError('이 봇이 먼저 말 걸 대화를 다시 선택하세요');
+        }
         const bot = method === 'agent/create' ? createBot(p) : updateBot(p);
         this.#notifyAll('agent/changed', { botId: bot.id });
         return { bot };

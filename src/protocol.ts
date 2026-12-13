@@ -45,10 +45,15 @@ export interface ThreadResumeResult { thread: Thread; model?: string; reasoningE
 // ── personal Agent bots (opencode2) ──
 /** `model` is provider/id, `effort` is its variant. Empty strings use the defaults for new chats. */
 export interface Bot { id: string; name: string; icon: string; model: string; effort: string }
+export interface Proactive {
+  mode?: 'assistant' | 'conversation';
+  enabled: boolean; start: string; end: string; intervalMinutes: number; dailyLimit: number;
+  instructions: string; threadId: string;
+}
 export interface AgentListResult { data: Bot[] }
 export interface AgentGetParams { botId: string }
-export interface AgentGetResult { bot: Bot & { role: string; memory: string; revision: string } }
-export interface AgentCreateParams extends Omit<Bot, 'id'> { role: string }
+export interface AgentGetResult { bot: Bot & { role: string; memory: string; revision: string; proactive?: Proactive } }
+export interface AgentCreateParams extends Omit<Bot, 'id'> { role: string; memory?: string; proactive?: Proactive }
 export interface AgentUpdateParams extends AgentCreateParams { botId: string; memory: string; revision: string }
 export interface AgentSaveResult { bot: Bot }
 /** Hide a bot without removing its files or chats. Returns {}. */
@@ -67,7 +72,7 @@ export type TextInput = { type: 'text'; text: string };
 export type ItemStatus = 'inProgress' | 'completed' | 'failed' | 'declined' | 'interrupted' | (string & {});
 interface ItemBase { id: string; status?: ItemStatus }
 export interface UserMessageItem extends ItemBase { type: 'userMessage'; content: TextInput[] }
-export interface AgentMessageItem extends ItemBase { type: 'agentMessage'; text: string }
+export interface AgentMessageItem extends ItemBase { type: 'agentMessage'; text: string; proactive?: boolean }
 export interface ReasoningItem extends ItemBase { type: 'reasoning'; summary?: string[]; content?: string[] }
 export interface CommandExecutionItem extends ItemBase { type: 'commandExecution'; command: string; cwd?: string; exitCode?: number | null; aggregatedOutput?: string; durationMs?: number }
 export interface FileChange { path: string; kind: 'add' | 'delete' | 'update' | { type: 'add' | 'delete' | 'update' } | (string & {}); diff?: string }
@@ -114,6 +119,7 @@ export interface AgentTask {
 export interface NotificationMap {
   'push/unread': import('../unread').UnreadSnapshot;
   'agent/changed': { botId: string };
+  'agent/proactive': { threadId: string; turn: Turn };
   'thread/started': { thread: Thread };
   'thread/status/changed': { threadId: string; status: ThreadStatus };
   'thread/name/updated': { threadId: string; threadName: string };

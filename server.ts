@@ -479,6 +479,12 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 process.once('exit', () => { usageAuth.close(); void terminals.shutdown(); });
 
 if (!MOCK && await opencodeInstalled()) {
+  opencode.on('proactive', ({ threadId, title, text }) => {
+    void push.notify({ kind: 'proactive', threadId, title, body: text.slice(0, 160) })
+      .catch(() => console.error('[push] 봇 메시지 알림을 보내지 못했습니다'));
+  });
+  opencode.on('synced', () => void opencode.checkBots());
+  setInterval(() => void opencode.checkBots(), 60_000).unref();
   // After each (re)connect: an unread session deleted or archived while omonitor or its stream was away leaves the count.
   // opencode is asked about each one, and only a definite answer removes it: the notification seen when asking, so one
   // added while the answer was on its way (the session restored and run again) stays.

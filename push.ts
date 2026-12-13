@@ -24,7 +24,7 @@ const readRequest = z.object({ threadId: z.string().min(1).max(256), notificatio
 
 type Subscription = z.infer<typeof subscription> & { addedAt: number };
 type PushFile = { vapid: { publicKey: string; privateKey: string }; subscriptions: Subscription[] };
-export type PushMessage = { kind: 'done' | 'error' | 'question' | 'approval' | 'test'; title: string; body: string; threadId?: string };
+export type PushMessage = { kind: 'done' | 'error' | 'proactive' | 'question' | 'approval' | 'test'; title: string; body: string; threadId?: string };
 export type PushPayload = PushMessage & { revision: number; badgeCount: number; notificationId?: number };
 
 export class PushError extends Error {
@@ -122,7 +122,7 @@ export class PushService {
 
   // A session's finished or failed work is marked unread, then pushed to the devices if there are any.
   async notify(message: PushMessage) {
-    if (!message.threadId || (message.kind !== 'done' && message.kind !== 'error')) return this.send(message);
+    if (!message.threadId || (message.kind !== 'done' && message.kind !== 'error' && message.kind !== 'proactive')) return this.send(message);
     const mark = await this.marks.add(message.threadId, message.kind, message.body);
     return { ...(await this.#deliver({ ...message, ...mark })), notificationId: mark.notificationId };
   }
