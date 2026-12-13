@@ -78,8 +78,8 @@ export const DEFAULT = 'omonitor';
 export const NAMES = [DEFAULT, ...Object.keys(THEMES)];
 // omonitor's own surfaces and swatch colors, mirrored from its .mc rules.
 const OWN = {
-  dark: { bg: '#161618', panel: '#1c1c1f', element: '#222225', dots: ['#94bce3', '#9d7cd8', '#f5a742', '#7fd88f'] },
-  light: { bg: '#fcfcfc', panel: '#f5f5f6', element: '#ffffff', dots: ['#5980a6', '#b45309', '#b45309', '#1a7f37'] },
+  dark: { bg: '#161618', panel: '#1c1c1f', element: '#222225', dots: ['#94bce3', '#af9ada', '#edb87c', '#a2d9aa'] },
+  light: { bg: '#fcfcfc', panel: '#f5f5f6', element: '#ffffff', dots: ['#5980a6', '#6f4f96', '#974e23', '#2b6c3a'] },
 };
 
 // 'dark' or 'light' for a theme that has only that mode, '' for omonitor and two-mode themes.
@@ -120,7 +120,7 @@ const relight = (hex, f) => {
 const LAB_L = (hex) => toLab(hex)[0];
 // The vivid option for themes whose background sits in mid grey and whose text is dim (one-dark, nord, palenight):
 // surfaces move together to omonitor's own background lightness (darker in dark mode, whiter in light), body text
-// and muted text to omonitor's own strengths, and accents, status and markdown colors stay as the theme has them.
+// and muted text to omonitor's own strengths. Check markdown against the resulting background below.
 const VIVID = {
   dark: { bg: (L) => Math.min(L, 0.2), text: (L) => Math.max(L, 0.93), muted: (L) => Math.max(L, 0.68) },
   light: { bg: (L) => Math.max(L, 0.985), text: (L) => Math.min(L, 0.3), muted: (L) => Math.min(L, 0.52) },
@@ -133,12 +133,19 @@ function sharpen(c, scheme) {
   return c;
 }
 
+// The open picker requests every swatch on each render. There are only two modes and two contrast settings per theme.
+const palettes = new Map();
 function colors(name, scheme, vivid) {
+  const key = `${name}:${scheme}:${!!vivid}`;
+  if (palettes.has(key)) return palettes.get(key);
   const raw = THEMES[name][scheme === 'light' ? 1 : 0].split(' ');
   const c = Object.fromEntries(COLS.map((k, i) => [k, raw[i]]));
   // lucent-orng leaves its surfaces transparent so the terminal shows through; omonitor's own surfaces stand in.
   for (const k of ['bg', 'panel', 'element']) if (c[k] === 'transparent') c[k] = OWN[scheme][k];
-  return vivid ? sharpen(c, scheme) : c;
+  if (vivid) sharpen(c, scheme);
+  tuneMarkdown(c, scheme);
+  palettes.set(key, c);
+  return c;
 }
 
 // The picker's preview chip: the background with the accent, heading, bold and code colors on it.
@@ -156,6 +163,46 @@ const luminance = (hex) => {
 };
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const ink = (fill, c) => (contrast(fill, c.bg) >= contrast(fill, c.text) ? c.bg : c.text);
+
+// Cursor uses translucent ink; the code block also has its own 3% overlay.
+function onBackground(hex, bg, alpha = hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1) {
+  if (alpha === 1) return hex;
+  return '#' + [1, 3, 5].map((i) => {
+    const channel = (s) => parseInt(s.slice(i, i + 2), 16);
+    return Math.round(alpha * channel(hex) + (1 - alpha) * channel(bg)).toString(16).padStart(2, '0');
+  }).join('');
+}
+
+function tuneMarkdown(c, scheme) {
+  const step = scheme === 'dark' ? 0.01 : -0.01;
+  function readable(hex, maxChroma = Infinity, bg = c.bg) {
+    const visible = onBackground(hex, bg);
+    const [L, a, b] = toLab(visible);
+    const chroma = Math.hypot(a, b);
+    const scale = chroma > maxChroma ? maxChroma / chroma : 1;
+    let color = scale === 1 ? visible : fromLab(L, a * scale, b * scale);
+    // Keep the hue and move only as far in lightness as the actual, rounded sRGB color needs.
+    for (let l = L; contrast(color, bg) < 4.5 && (step > 0 ? l < 1 : l > 0); ) {
+      l = Math.min(1, Math.max(0, l + step));
+      color = fromLab(l, a * scale, b * scale);
+    }
+    return color === visible ? hex : color;
+  }
+
+  c.mdText = readable(c.mdText);
+  c.mdQuote = readable(c.mdQuote);
+  c.mdCodeBlock = readable(c.mdCodeBlock, Infinity, onBackground(c.text, c.bg, 0.03));
+  const body = toLab(c.mdText);
+  const blendsIn = (hex) => Math.hypot(...toLab(onBackground(hex, c.bg)).map((v, i) => v - body[i])) < 0.07;
+  const accent = (hex) => readable(hex, 0.15);
+  // Tokyo Night Day also uses blue for prose, so its primary can blend in even after contrast correction.
+  const primary = accent(c.primary);
+  const fallback = blendsIn(primary) ? accent(c.mdHeading) : primary;
+  for (const key of ['mdHeading', 'mdStrong', 'mdCode', 'mdList', 'mdEmph', 'mdLink']) {
+    const color = accent(c[key]);
+    c[key] = blendsIn(color) ? fallback : color;
+  }
+}
 
 // CSS for a theme in a mode: the omonitor variables on .mc (the class three times: .mc[data-theme="light"] weighs two,
 // and the page's own sheet may land after this one, which the cached theme paints first) and the page background, plus the color for <meta name="theme-color">. Lines, tints and
@@ -179,7 +226,7 @@ export function themeCss(name, scheme, vivid) {
     line: a(fg, light ? 10 : 9), 'line-soft': a(fg, 6), line2: a(fg, light ? 15 : 13), line3: a(fg, light ? 26 : 22), hover: a(fg, 4.5), tint: a(fg, 3.5),
     acc: p, 'acc-fg': mix(p, 82, fg), 'acc-tint': a(p, 16), 'on-acc': ink(p, c),
     warn: c.warning, 'warn-line': a(c.warning, 32), 'warn-tint': a(c.warning, light ? 14 : 8), 'on-warn': ink(c.warning, c),
-    err: c.error, 'err-fg': mix(c.error, 80, fg), 'err-line': a(c.error, 40), 'err-tint': a(c.error, light ? 8 : 10),
+    err: c.error, 'err-fg': mix(c.error, 80, fg), 'err-line': a(c.error, 40), 'err-tint': a(c.error, light ? 8 : 10), 'on-err': ink(c.error, c),
     idle: c.muted, arch: mix(c.muted, 55, c.bg),
     'add-fg': c.added, 'add-bg': c.addedBg === 'transparent' ? a(c.added, 12) : c.addedBg,
     'del-fg': c.removed, 'del-bg': c.removedBg === 'transparent' ? a(c.removed, 12) : c.removedBg,

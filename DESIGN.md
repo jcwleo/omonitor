@@ -82,8 +82,10 @@ t3code(pingdotgg/t3code)를 참고한 평면 스타일이다. 박스 테두리 �
 - 모드: 시스템/다크/라이트. 시스템은 기기 설정을 따라 바뀐다. 한 모드만 있는 테마(aura, ayu, catppuccin-frappe,
   catppuccin-macchiato, nightowl)는 opencode처럼 그 모드로 고정하고 `다크 전용`으로 표시한다.
 - 대응: 바탕 `--bg`는 background, 세션 목록과 카드는 backgroundPanel, 떠 있는 면은 backgroundElement, 글자는 text와
-  textMuted, 강조는 primary, 경고·오류·diff는 테마의 같은 역할 색이다. 마크다운은 markdown* 색(기울임 포함)을 그대로
-  쓴다. 선, 선택, hover, 옅은 바탕은 글자색의 같은 비율이라 어느 테마든 평면 스타일이 유지된다. 강조·경고 위 글자는
+  textMuted, 강조는 primary, 경고·오류·diff는 테마의 같은 역할 색이다. 마크다운은 테마의 markdown* 색을 바탕으로
+  배경과의 대비가 4.5:1 미만이면 밝기를 조정한다. 채도가 높은 강조색은 부드럽게 낮추고, 본문과 구분이 어려운
+  강조색은 그 테마의 primary로 바꾼다. primary도 본문과 비슷하면 제목 색을 쓴다. 선택기에도 보정한 색을 표시한다.
+  선, 선택, hover, 옅은 바탕은 글자색의 같은 비율이라 어느 테마든 평면 스타일이 유지된다. 강조·경고 위 글자는
   대비가 큰 쪽(바탕 또는 글자색)을 고른다. 바탕이 투명한 lucent-orng는 omonitor 기본 면을 쓴다.
 - 브라우저 상단 색(`theme-color`, Mac 앱 제목 표시줄)과 iOS 상태 막대도 테마 바탕을 따른다. 마지막 선택은 다음 실행에서
   첫 화면부터 적용된다. 터미널 화면은 셸 프로그램의 ANSI 색 때문에 테마와 관계없이 위 터미널 색을 유지한다.
