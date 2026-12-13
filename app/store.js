@@ -509,6 +509,9 @@ export class Store {
     this.msgAt = new Map(); // thread id → last activity time (ms), via the backend
     this.readSent = ''; // "threadId:notificationId" last sent to the backend as read
     this.modelsSeq = 0; // model/list reads, see readModels
+    this.syncSeq = 0;
+    this.historyReads = new Map();
+    this.metaReads = new Map();
     client.on('notification', (n) => this.onNote(n));
     client.on('serverRequest', (r) => this.onReq(r));
     client.on('connection', (e) => this.onConn(e));
@@ -539,7 +542,18 @@ export class Store {
 
   async init() {
     await this.c.connect();
-    await this.bootstrap();
+    // A disconnect after initialize but before thread/list must not leave the page in its fatal startup state.
+    while (this.s.loading) {
+      if (this.s.conn.state === 'reconnecting') await new Promise((resolve) => {
+        const off = this.c.on('connection', (e) => {
+          if (e.state === 'open' || e.state === 'closed') { off(); resolve(); }
+        });
+      });
+      if (this.s.conn.state === 'closed') return;
+      const seq = this.syncSeq;
+      try { await this.bootstrap(seq); }
+      catch (e) { if (seq === this.syncSeq) throw e; }
+    }
   }
   async listAll(archived) {
     const out = [];
@@ -547,10 +561,11 @@ export class Store {
     do { const r = await this.c.request('thread/list', { archived, cursor, limit: 50 }); out.push(...(r.data || [])); cursor = r.nextCursor; } while (cursor);
     return out;
   }
-  async bootstrap() {
+  async bootstrap(seq = this.syncSeq) {
     const talked = this.c.backend?.activity?.().catch((e) => { console.warn('[omonitor] 세션의 마지막 활동 시각을 읽지 못했습니다:', e?.message || e); return {}; });
     const models = this.readModels().catch((e) => console.warn('[omonitor] 모델 목록을 읽지 못했습니다:', e?.message || e));
     const [active, archived, loaded, msgAt] = await Promise.all([this.listAll(false), this.listAll(true), this.c.request('thread/loaded/list').catch(() => ({ data: [] })), talked, models]);
+    if (seq !== this.syncSeq) return;
     this.msgAt = new Map(Object.entries(msgAt || {}));
     for (const t of [...active, ...archived.map((t) => ({ ...t, archived: true }))]) this.merge(t);
     this.s.loading = false;
@@ -632,31 +647,52 @@ export class Store {
     this.s.threads.set(t.id, next);
     return next;
   }
+  // List and resume responses can lag a live rename, archive or status change. Keep fields changed during the read.
+  mergeSnapshot(thread, before) {
+    const current = this.T(thread.id);
+    if (before && current) {
+      for (const key of Object.keys(thread)) if (current[key] !== before[key]) delete thread[key];
+    }
+    this.merge(thread);
+  }
   async resume(id, silent, reloadHistory) {
+    const seq = this.syncSeq, before = this.T(id) && { ...this.T(id) };
     const p = this.c.request('thread/resume', { threadId: id });
     const r = await (silent ? p : this.guard(p, '세션을 불러오지 못했습니다'));
+    if (seq !== this.syncSeq || (before && !this.T(id)) || (!before?.archived && this.T(id)?.archived)) throw new Error('세션 연결이 변경되었습니다');
     // thread/resume never carries history (turns: []); keep what is already here and fetch history separately.
     const { turns, ...thread } = r.thread || {};
-    this.merge({ ...thread, subscribed: true, loaded: true, settings: { model: modelRef(r.model, r.modelProvider), effort: r.reasoningEffort } });
+    this.mergeSnapshot({ ...thread, subscribed: true, restoring: false, loaded: true, settings: { model: modelRef(r.model, r.modelProvider), effort: r.reasoningEffort } }, before);
     if (reloadHistory || !this.T(id).historyLoaded) await this.loadHistory(id).catch(() => {});
+    if (seq !== this.syncSeq || !this.T(id)) throw new Error('세션 연결이 변경되었습니다');
     this.emit();
     return this.T(id);
   }
   // Notifications sent while the socket was down are lost, and resume keeps the turns already on screen, so a reconnect
   // re-reads what a page load reads: the thread list, then subscriptions and history for subscribed and loaded threads.
   async resync() {
+    const seq = ++this.syncSeq;
+    const before = new Map();
     const subs = new Set();
     for (const T of this.s.threads.values()) {
-      if (T.subscribed) { subs.add(T.id); T.subscribed = false; }
-      else if (T.historyLoaded) T.historyLoaded = false; // read again when opened next
+      if (T.subscribed || T.restoring) { subs.add(T.id); T.restoring = true; T.subscribed = false; }
+      T.historyLoaded = false;
+      before.set(T.id, { original: T, snapshot: { ...T } });
     }
     try {
       const [active, archived, loaded, msgAt] = await Promise.all([this.listAll(false), this.listAll(true), this.c.request('thread/loaded/list').catch(() => ({ data: [] })), this.c.backend?.activity?.().catch(() => null)]);
+      if (seq !== this.syncSeq) return;
       if (msgAt) this.msgAt = new Map(Object.entries(msgAt));
-      // List entries carry no history (turns: []); the timeline on screen stays until loadHistory replaces it.
-      for (const { turns, ...t } of [...active, ...archived.map((t) => ({ ...t, archived: true }))]) this.merge(t);
-      for (const id of loaded.data || []) if (this.T(id) && !this.T(id).archived) subs.add(id);
+      // Both lists completed. Reconcile removals missed offline, but leave sessions created during the read alone.
+      for (const { turns, ...t } of [...active, ...archived.map((t) => ({ ...t, archived: true }))]) {
+        const old = before.get(t.id);
+        if (this.T(t.id) === old?.original) this.mergeSnapshot({ ...t, archived: !!t.archived }, old?.snapshot);
+        before.delete(t.id);
+      }
+      for (const [id, old] of before) if (this.T(id) === old.original) this.s.threads.delete(id);
+      for (const id of loaded.data || []) subs.add(id);
     } catch (e) { console.warn('[omonitor] 다시 연결한 뒤 세션 목록을 읽지 못했습니다:', e?.message || e); }
+    if (seq !== this.syncSeq) return;
     this.emit();
     // An opencode2 update restarts its server, which is one way the socket goes down; read the palette and the model list
     // again, since the new version may offer other models.
@@ -664,16 +700,27 @@ export class Store {
     this.loadUnread();
     this.loadAsides();
     this.readModels().catch((e) => console.warn('[omonitor] 다시 연결한 뒤 모델 목록을 읽지 못했습니다:', e?.message || e));
-    await Promise.all([...subs].map((id) => this.resume(id, true, true).catch(() => {})));
+    await Promise.all([...subs].map((id) => {
+      const T = this.T(id);
+      if (!T || T.subscribed) return;
+      if (T.archived) { T.restoring = false; return; }
+      return this.resume(id, true, true).catch(() => {});
+    }));
   }
   // History comes from the backend's saved record of the session (the simulator has none and answers thread/read). A
   // running turn is taken from thread/read so live notifications keep extending the same turn id.
   async loadHistory(id) {
-    const T = this.T(id);
-    if (!T) return;
+    if (!this.T(id)) return;
+    const token = { settled: false };
+    this.historyReads.set(id, token);
+    try { await this.readHistory(id, token); }
+    finally { if (this.historyReads.get(id) === token) this.historyReads.delete(id); }
+  }
+  async readHistory(id, token) {
     const read = async () => (await this.c.request('thread/read', { threadId: id, includeTurns: true })).thread?.turns || [];
     const fromFile = !!this.c.backend?.history;
     let turns = fromFile ? await this.c.backend.history(id) : await read();
+    if (this.historyReads.get(id) !== token) return;
     let live = null;
     if (fromFile) {
       live = (await read()).find((u) => u.status === 'inProgress');
@@ -682,7 +729,9 @@ export class Store {
       if (live) turns = [...turns.slice(0, -1), ...(!last || (userText(last) && userText(last) === userText(live)) ? [] : [withoutLiveTail(last, live)]), live];
     }
     const cur = this.T(id);
-    if (!cur) return;
+    if (!cur || this.historyReads.get(id) !== token) return;
+    // A turn can end between the file snapshot and thread/read. It then belongs to neither response.
+    if (fromFile && token.settled) return this.loadHistory(id);
     // Saved turns start at user messages, live turns at every agent run, so their ids never match. Turns kept from live
     // notifications are already inside the saved history, except the running one.
     cur.turns = mergeTurns(normTurns(turns), fromFile ? cur.turns.filter((u) => u.id.startsWith('file-') || u.id === live?.id) : cur.turns, !fromFile);
@@ -703,22 +752,31 @@ export class Store {
   }
   // Subagent runs and the context the last model call used, read by the backend.
   loadMeta(id) {
-    if (!this.c.backend?.meta) return;
+    const start = this.T(id);
+    if (!start || !this.c.backend?.meta) return;
+    const token = { tasks: start.tasks, usage: start.usage };
+    this.metaReads.set(id, token);
     this.c.backend.meta(id).then((m) => {
       const T = this.T(id);
-      if (!T || !m) return;
-      if (m.agents?.length || !T.tasks?.length) T.tasks = parseTasks(m.agents || []);
-      if (m.usage) T.usage = m.usage;
+      if (!T || !m || this.metaReads.get(id) !== token) return;
+      if (T.tasks === token.tasks && (m.agents?.length || !T.tasks?.length)) T.tasks = parseTasks(m.agents || []);
+      if (T.usage === token.usage && m.usage) T.usage = m.usage;
       this.emit();
-    }).catch((e) => console.warn('[omonitor] 에이전트·컨텍스트 정보를 읽지 못했습니다:', e?.message || e));
+    }).catch((e) => console.warn('[omonitor] 에이전트·컨텍스트 정보를 읽지 못했습니다:', e?.message || e))
+      .finally(() => { if (this.metaReads.get(id) === token) this.metaReads.delete(id); });
   }
   onConn(e) {
     this.s.conn = e;
-    if (e.state === 'open' && e.reconnected) {
+    if (e.state === 'open' && e.reconnected && !this.s.loading) {
       this.resync();
       this.toast('다시 연결했습니다. 구독을 복구합니다.', 'info');
     }
-    if (e.state === 'reconnecting') this.s.requests.clear();
+    if (e.state === 'reconnecting' || e.state === 'closed') {
+      this.syncSeq++;
+      this.historyReads.clear();
+      this.metaReads.clear();
+      this.s.requests.clear();
+    }
     this.emit();
   }
   onReq(r) {
@@ -781,8 +839,8 @@ export class Store {
         else { T.status = p.status; T.pendingStatus = null; }
         if (p.status?.type === 'active' && !T.subscribed && !T.archived) this.resume(T.id, true).catch(() => {});
       } break;
-      case 'thread/archived': if (T) { T.archived = true; T.subscribed = false; } break;
-      case 'thread/closed': if (T) T.subscribed = false; break;
+      case 'thread/archived': if (T) { T.archived = true; T.subscribed = T.restoring = false; } break;
+      case 'thread/closed': if (T) T.subscribed = T.restoring = false; break;
       case 'thread/deleted': this.s.threads.delete(p.threadId); for (const r of this.reqsFor(p.threadId)) this.s.requests.delete(r.id); for (const a of this.asidesFor(p.threadId)) this.s.asides.delete(a.id); break;
       case 'thread/aside/updated': if (p.aside?.id) {
         const a = p.aside;
@@ -798,7 +856,17 @@ export class Store {
       case 'thread/tokenUsage/updated': if (T) T.usage = { used: p.tokenUsage?.total?.totalTokens ?? 0, window: p.tokenUsage?.modelContextWindow ?? 0 }; break;
       // A subagent's completion wakes its parent with a new turn, so turn starts refresh the agents tab too.
       case 'turn/started': if (T) { const u = this.turnFor(T, p.turn.id); u.status = 'inProgress'; u.phaseAt = Date.now(); T.diff = ''; this.loadMeta(T.id); } break;
-      case 'turn/completed': if (T) { const u = this.turnFor(T, p.turn.id); u.status = p.turn.status; u.lastAt ||= Date.now(); if (T.pendingStatus) { T.status = T.pendingStatus; T.pendingStatus = null; } if (p.turn.items?.length) u.items = p.turn.items.map(normItem); if (p.turn.error) { u.error = p.turn.error; T.lastError = p.turn.error.message; } this.loadMeta(T.id); } break;
+      case 'turn/completed': if (T) {
+        const u = this.turnFor(T, p.turn.id);
+        u.status = p.turn.status;
+        u.lastAt ||= Date.now();
+        if (T.pendingStatus) { T.status = T.pendingStatus; T.pendingStatus = null; }
+        if (p.turn.items?.length) u.items = p.turn.items.map(normItem);
+        if (p.turn.error) { u.error = p.turn.error; T.lastError = p.turn.error.message; }
+        const read = this.historyReads.get(T.id);
+        if (read) read.settled = true;
+        this.loadMeta(T.id);
+      } break;
       case 'item/started': case 'item/completed': if (T) {
         const u = this.turnFor(T, p.turnId);
         const item = normItem(p.item);
@@ -833,7 +901,7 @@ export class Store {
           const k = T.turns[at].items.findIndex((i) => i.id === T.revert.messageId);
           T.turns = [...T.turns.slice(0, at), ...(k > 0 ? [{ ...T.turns[at], items: T.turns[at].items.slice(0, k) }] : [])];
         }
-        if (T.historyLoaded) this.loadHistory(T.id).catch(() => {});
+        if (T.historyLoaded || this.historyReads.has(T.id)) this.loadHistory(T.id).catch(() => {});
       } break;
       case 'error': {
         const msg = p.error?.message || p.message || (typeof p.error === 'string' ? p.error : '');

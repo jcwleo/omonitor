@@ -7,6 +7,7 @@ export interface ConnectionEvent { state: ConnectionState; attempt?: number; ret
 
 export interface SessionClient {
   connect(): Promise<void>;
+  wake(): Promise<void>;
   close(): void;
   request<R = unknown>(method: string, params?: unknown): Promise<R>;
   /** Answer a server → client request (approvals). */
@@ -75,6 +76,8 @@ export class RealClient implements SessionClient {
   private closedByUser = false;
   private everOpened = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private probing: WebSocket | null = null;
+  private onFirstOpen?: () => void;
   constructor(private opts: RealClientOptions = {}) {}
 
   backend = {
@@ -166,46 +169,68 @@ export class RealClient implements SessionClient {
 
   connect(): Promise<void> {
     this.closedByUser = false;
-    return new Promise((resolve, reject) => this.open(resolve, reject));
+    return new Promise((resolve) => { this.onFirstOpen = resolve; this.open(); });
   }
-  private open(onFirstOpen?: () => void, onFirstFail?: (e: unknown) => void) {
+  private open() {
     const base = this.opts.url ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
     const url = this.opts.sessionKey ? `${base}?key=${encodeURIComponent(this.opts.sessionKey)}` : base;
     this.emit('connection', { state: this.everOpened ? 'reconnecting' : 'connecting', attempt: this.attempt });
     const ws = new WebSocket(url);
     this.ws = ws;
     ws.onopen = async () => {
-      const reconnected = this.everOpened;
-      this.everOpened = true;
-      this.attempt = 0;
       try {
         await this.request('initialize', { clientInfo: { name: 'omonitor', version: '0.1.0' }, capabilities: { experimentalApi: true } } satisfies InitializeParams);
+        if (this.ws !== ws || this.closedByUser) return;
+        const reconnected = this.everOpened;
+        this.everOpened = true;
+        this.attempt = 0;
         this.emit('connection', { state: 'open', reconnected });
-        onFirstOpen?.();
-      } catch (e) { onFirstFail?.(e); ws.close(); }
+        this.onFirstOpen?.();
+        this.onFirstOpen = undefined;
+      } catch { ws.close(); }
     };
-    ws.onmessage = (ev) => this.onMessage(String(ev.data));
+    ws.onmessage = (ev) => { if (this.ws === ws) this.onMessage(String(ev.data)); };
     ws.onclose = () => {
-      for (const [, p] of this.pending) p.reject({ code: -32000, message: `연결이 끊겨 ${p.method} 요청이 취소되었습니다`, ...(p.method === 'agent/message' && { data: { deliveryUncertain: true } }) });
+      if (this.ws !== ws) return;
+      this.ws = null;
+      for (const [, p] of this.pending) {
+        const sending = ['agent/message', 'turn/start', 'turn/steer', 'thread/aside/start'].includes(p.method);
+        p.reject({ code: -32000, message: sending ? '연결이 끊겨 전달 여부를 확인하지 못했습니다' : `연결이 끊겨 ${p.method} 요청이 취소되었습니다`, ...(sending && { data: { deliveryUncertain: true } }) });
+      }
       this.pending.clear();
       if (this.closedByUser) { this.emit('connection', { state: 'closed' }); return; }
-      if (!this.everOpened && onFirstFail && this.attempt >= 2) { onFirstFail(new Error('backend unreachable')); }
       this.scheduleReconnect();
     };
   }
   private scheduleReconnect() {
     this.attempt++;
     const retryInMs = Math.min(this.opts.maxBackoffMs ?? 15000, 500 * 2 ** this.attempt);
+    this.timer = setTimeout(() => this.reconnectNow(), retryInMs);
     this.emit('connection', { state: 'reconnecting', attempt: this.attempt, retryInMs });
-    this.timer = setTimeout(() => this.refreshKey().then(() => this.open()), retryInMs);
   }
   /** Skip the backoff wait (UI "지금 다시 연결"). */
-  reconnectNow() { if (this.timer) { clearTimeout(this.timer); this.timer = null; this.refreshKey().then(() => this.open()); } }
+  async reconnectNow() {
+    if (this.timer === null || this.closedByUser) return;
+    clearTimeout(this.timer);
+    this.timer = null;
+    await this.refreshKey();
+    if (!this.closedByUser && !this.ws) this.open();
+  }
+  async wake() {
+    if (this.timer !== null) return this.reconnectNow();
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN || this.probing === ws) return;
+    this.probing = ws;
+    const timer = setTimeout(() => { if (this.ws === ws) ws.close(); }, 10000);
+    try { await this.request('thread/loaded/list'); }
+    catch { /* onclose handles transport failures. */ }
+    finally { clearTimeout(timer); if (this.probing === ws) this.probing = null; }
+  }
   /** The backend issues a new session key on every start, so a reconnect after a restart asks for it again. */
   private async refreshKey() {
     if (!this.opts.sessionKey) return;
     try {
-      const r = await fetch('/api/config', { cache: 'no-store' });
+      const r = await fetch('/api/config', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
       const cfg = r.ok ? ((await r.json()) as { key?: string }) : null;
       if (cfg?.key) this.opts.sessionKey = cfg.key;
     } catch {}
@@ -236,5 +261,5 @@ export class RealClient implements SessionClient {
     });
   }
   respond(id: RequestId, result: unknown) { this.ws?.send(JSON.stringify({ id, result })); }
-  close() { this.closedByUser = true; if (this.timer) clearTimeout(this.timer); this.ws?.close(); }
+  close() { this.closedByUser = true; if (this.timer) clearTimeout(this.timer); this.timer = null; this.ws?.close(); }
 }

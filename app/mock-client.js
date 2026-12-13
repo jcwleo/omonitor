@@ -394,6 +394,7 @@ export class MockClient {
     await this.request('initialize', { clientInfo: { name: 'omonitor', version: '0.1.0' }, capabilities: { experimentalApi: true } });
   }
   close() { this._conn('closed'); for (const r of this.runners.values()) r.cancel = true; }
+  async wake() {}
   simulateDisconnect() {
     if (this.connState !== 'open') return;
     this.subs.clear();

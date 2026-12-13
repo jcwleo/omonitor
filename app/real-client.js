@@ -150,6 +150,7 @@ export class RealClient {
     ws.onopen = async () => {
       try {
         const init = await this.request('initialize', { clientInfo: { name: 'omonitor', version: '0.1.0' }, capabilities: { experimentalApi: true } });
+        if (this.ws !== ws || this.closedByUser) return;
         this.serverInfo = init?.serverInfo || null;
         this.userAgent = init?.userAgent || '';
         const reconnected = this.everOpened;
@@ -159,11 +160,15 @@ export class RealClient {
         if (this.onFirstOpen) { this.onFirstOpen(); this.onFirstOpen = null; }
       } catch { try { ws.close(); } catch {} }
     };
-    ws.onmessage = (ev) => this.onMessage(String(ev.data));
+    ws.onmessage = (ev) => { if (this.ws === ws) this.onMessage(String(ev.data)); };
     ws.onclose = (ev) => {
-      for (const p of this.pending.values()) p.reject({ code: -32000, message: `연결이 끊겨 ${p.method} 요청이 취소되었습니다`, ...(p.method === 'agent/message' && { data: { deliveryUncertain: true } }) });
-      this.pending.clear();
       if (this.ws !== ws) return;
+      this.ws = null;
+      for (const p of this.pending.values()) {
+        const sending = ['agent/message', 'turn/start', 'turn/steer', 'thread/aside/start'].includes(p.method);
+        p.reject({ code: -32000, message: sending ? '연결이 끊겨 전달 여부를 확인하지 못했습니다' : `연결이 끊겨 ${p.method} 요청이 취소되었습니다`, ...(sending && { data: { deliveryUncertain: true } }) });
+      }
+      this.pending.clear();
       if (this.closedByUser) { this.emit('connection', { state: 'closed' }); return; }
       this.lastCloseReason = ev.reason || '';
       this.scheduleReconnect();
@@ -172,16 +177,34 @@ export class RealClient {
   scheduleReconnect() {
     this.attempt++;
     const retryInMs = Math.min(this.opts.maxBackoffMs || 15000, 500 * 2 ** this.attempt);
-    this.emit('connection', { state: 'reconnecting', attempt: this.attempt, retryInMs, firstConnect: !this.everOpened, reason: this.lastCloseReason });
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.refreshKey().then(() => this.open()), retryInMs);
+    this.timer = setTimeout(() => this.reconnectNow(), retryInMs);
+    this.emit('connection', { state: 'reconnecting', attempt: this.attempt, retryInMs, firstConnect: !this.everOpened, reason: this.lastCloseReason });
   }
-  reconnectNow() { clearTimeout(this.timer); this.timer = null; if (!this.ws || this.ws.readyState > 1) this.refreshKey().then(() => this.open()); }
+  async reconnectNow() {
+    // A timer, a foreground transition and repeated taps all consume the same retry.
+    if (this.timer === null || this.closedByUser) return;
+    clearTimeout(this.timer);
+    this.timer = null;
+    await this.refreshKey();
+    if (!this.closedByUser && !this.ws) this.open();
+  }
+  // An offline phone can come back with a socket that still says OPEN. Probe without sending user input.
+  async wake() {
+    if (this.timer !== null) return this.reconnectNow();
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN || this.probing === ws) return;
+    this.probing = ws;
+    const timer = setTimeout(() => { if (this.ws === ws) ws.close(); }, 10000);
+    try { await this.request('thread/loaded/list'); }
+    catch { /* A server error also proves reachability; onclose handles transport failures. */ }
+    finally { clearTimeout(timer); if (this.probing === ws) this.probing = null; }
+  }
   // The backend issues a new session key on every start, so a reconnect after a restart asks for it again.
   async refreshKey() {
     if (!this.opts.sessionKey) return;
     try {
-      const r = await fetch(new URL('api/config', location.href).href, { cache: 'no-store' });
+      const r = await fetch(new URL('api/config', location.href).href, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
       const cfg = r.ok ? await r.json() : null;
       if (cfg?.key) this.opts.sessionKey = cfg.key;
     } catch {}
@@ -208,7 +231,7 @@ export class RealClient {
     });
   }
   respond(id, result) { this.ws?.send(JSON.stringify({ id, result })); }
-  close() { this.closedByUser = true; clearTimeout(this.timer); this.ws?.close(); }
+  close() { this.closedByUser = true; clearTimeout(this.timer); this.timer = null; this.ws?.close(); }
   // demo hooks are mock-only
   setSpeed() {}
   simulateDisconnect() {}
