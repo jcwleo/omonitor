@@ -38,7 +38,7 @@ const RELAY_WINDOW_MS = 10 * 60_000;
 
 export class PushService {
   #data: PushFile | null = null;
-  #relayed = new Map<string, number>();
+  #relayed = new Map<string, { at: number; delivered: Set<string>; queue: Promise<void> }>();
   constructor(private readonly file: string, private readonly subject: string, private readonly marks: UnreadStore) {}
 
   async #load(): Promise<PushFile> {
@@ -103,13 +103,14 @@ export class PushService {
     if (!parsed.success) throw new PushError('알림 요청이 올바르지 않습니다');
     const { threadId, requestId, kind, title, body: text } = parsed.data;
     const now = Date.now();
-    for (const [k, at] of this.#relayed) if (now - at > RELAY_WINDOW_MS) this.#relayed.delete(k);
+    for (const [k, { at }] of this.#relayed) if (now - at > RELAY_WINDOW_MS) this.#relayed.delete(k);
     const key = `${threadId}:${requestId}`;
-    if (this.#relayed.has(key)) return { sent: 0, removed: 0, duplicate: true };
-    this.#relayed.set(key, now);
-    // A request that failed before it reached the devices may be sent again by the next relay.
-    try { return await this.send({ kind, title, body: text, threadId }); }
-    catch (error) { this.#relayed.delete(key); throw error; }
+    // Relays often overlap. Wait for the previous attempt so only devices it missed are retried.
+    const relay = this.#relayed.get(key) ?? { at: now, delivered: new Set<string>(), queue: Promise.resolve() };
+    this.#relayed.set(key, relay);
+    const result = relay.queue.then(() => this.send({ kind, title, body: text, threadId }, undefined, relay.delivered));
+    relay.queue = result.then(() => {}, () => {});
+    return result;
   }
 
   unread() { return this.marks.snapshot(); }
@@ -128,14 +129,15 @@ export class PushService {
   }
 
   // Not marked unread (a test, a question or approval); the payload carries the current unread count.
-  async send(message: PushMessage, only?: string) {
+  async send(message: PushMessage, only?: string, delivered?: Set<string>) {
     const s = await this.marks.snapshot();
-    return this.#deliver({ ...message, revision: s.revision, badgeCount: Object.keys(s.unread).length }, only);
+    return this.#deliver({ ...message, revision: s.revision, badgeCount: Object.keys(s.unread).length }, only, delivered);
   }
 
-  async #deliver(message: PushPayload, only?: string) {
+  async #deliver(message: PushPayload, only?: string, delivered?: Set<string>) {
     const d = await this.#load();
-    const targets = d.subscriptions.filter((s) => !only || s.endpoint === only);
+    const targets = d.subscriptions.filter((s) => (!only || s.endpoint === only) && !delivered?.has(s.endpoint));
+    if (!targets.length && delivered?.size) return { sent: 0, removed: 0, duplicate: true };
     if (only && !targets.length) throw new PushError('이 기기는 푸시 알림에 등록되어 있지 않습니다', 404);
     const urgent = message.kind !== 'done';
     const results = await Promise.allSettled(targets.map((s) => webpush.sendNotification(s, JSON.stringify(message), {
@@ -147,7 +149,7 @@ export class PushService {
     const gone = new Set<string>();
     let sent = 0;
     results.forEach((r, i) => {
-      if (r.status === 'fulfilled') { sent++; return; }
+      if (r.status === 'fulfilled') { delivered?.add(targets[i].endpoint); sent++; return; }
       const code = (r.reason as { statusCode?: number } | undefined)?.statusCode;
       if (code === 404 || code === 410) gone.add(targets[i].endpoint);
       else console.error(`[push] ${new URL(targets[i].endpoint).host} ${code ?? ''} ${(r.reason as Error)?.message || r.reason}`);
