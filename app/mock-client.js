@@ -270,6 +270,7 @@ export class MockClient {
     this.ls = { notification: new Set(), serverRequest: new Set(), connection: new Set() };
     this.connState = 'closed';
     this.subs = new Set();
+    this.bots = new Map([['default', { id: 'default', name: 'Agent', icon: '🤖', model: '', effort: '', role: '이 컴퓨터의 개인 비서입니다.', memory: '', revision: '1' }]]);
     this.pending = new Map();
     this.runners = new Map();
     this.reqSeq = 700;
@@ -651,8 +652,50 @@ export class MockClient {
       }, 300);
       return { thread: this._pub(t, true), model: t.settings.model, reasoningEffort: t.settings.effort };
     },
-    'thread/start'({ cwd }) {
-      const t = { id: nid('th'), name: null, preview: '', cwd, archived: false, loaded: true, hidden: false, tasks: null, settings: { model: 'claude-opus-5', effort: 'high' }, turns: [], status: { type: 'idle' }, createdAt: Date.now(), updatedAt: Date.now() };
+    'agent/list'() {
+      return { data: [...this.bots.values()].map(({ id, name, icon, model, effort }) => ({ id, name, icon, model, effort })) };
+    },
+    'agent/get'({ botId }) {
+      const bot = this.bots.get(botId);
+      if (!bot) throw new Error('봇을 찾지 못했습니다');
+      return { bot: { ...bot } };
+    },
+    'agent/create'({ name, icon, role, model, effort = '' }) {
+      const id = nid('bot');
+      this.bots.set(id, { id, name, icon, role, model, effort, memory: '', revision: '1' });
+      this._notify('agent/changed', { botId: id }, false);
+      return { bot: { id, name, icon, model, effort } };
+    },
+    'agent/update'({ botId, name, icon, model, effort = '', role, memory, revision }) {
+      const { bot } = this.h['agent/get'].call(this, { botId });
+      if (bot.revision !== revision) throw new Error('봇 설정이 변경됐습니다. 다시 열어 확인하세요.');
+      this.bots.set(botId, { id: botId, name, icon, model, effort, role, memory, revision: String(Number(revision) + 1) });
+      this._notify('agent/changed', { botId }, false);
+      return { bot: { id: botId, name, icon, model, effort } };
+    },
+    'agent/delete'({ botId }) {
+      if (botId === 'default') throw new Error('기본 봇은 삭제할 수 없습니다');
+      if ([...this.threads.values()].some((t) => t.botId === botId && (t.status.type === 'active' || [...this.pending.values()].some((r) => r.params.threadId === t.id)))) throw new Error('진행 중인 작업이나 요청이 있습니다');
+      this.bots.delete(botId);
+      for (const t of this.threads.values()) if (t.botId === botId) {
+        t.hidden = true;
+        this.subs.delete(t.id);
+        this._notify('thread/deleted', { threadId: t.id }, false);
+      }
+      this._notify('agent/changed', { botId }, false);
+      return {};
+    },
+    'agent/open'({ botId = 'default', threadId, create }) {
+      const { bot } = this.h['agent/get'].call(this, { botId });
+      const chats = [...this.threads.values()].filter((t) => t.botId === botId && !t.archived);
+      const t = threadId ? chats.find((x) => x.id === threadId) : !create && chats.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      if (!t && threadId) throw new Error('이 봇의 대화가 아닙니다');
+      if (!t) return this.h['thread/start'].call(this, { cwd: `/Users/demo/.omonitor/agents/${botId}` }, bot);
+      this.subs.add(t.id);
+      return { thread: this._pub(t), model: t.settings.model, reasoningEffort: t.settings.effort };
+    },
+    'thread/start'({ cwd }, bot) {
+      const t = { id: nid('th'), name: null, personal: !!bot, botId: bot?.id, preview: '', cwd, archived: false, loaded: true, hidden: false, tasks: null, settings: { model: bot?.model || 'claude-opus-5', effort: bot ? bot.effort : 'high' }, turns: [], status: { type: 'idle' }, createdAt: Date.now(), updatedAt: Date.now() };
       this.threads.set(t.id, t); this.subs.add(t.id);
       this._notify('thread/started', { thread: this._pub(t) }, false);
       return { thread: this._pub(t), model: t.settings.model, reasoningEffort: t.settings.effort };

@@ -22,6 +22,8 @@ export interface InitializeResult { userAgent?: string; serverInfo?: { name: str
 export interface ThreadStatus { type: 'idle' | 'active' | 'systemError' | (string & {}); activeFlags?: string[] }
 export interface Thread {
   id: string; name?: string | null; preview?: string; cwd: string; source: string; status: ThreadStatus;
+  /** Personal Agent chats belong to a bot, not a project. */
+  personal: boolean; botId?: string;
   /** Session timestamps in milliseconds. */
   createdAt: number; updatedAt: number; path?: string; archived?: boolean; turns?: Turn[]; revert?: Revert | null; commands?: RunningCommand[];
 }
@@ -40,8 +42,22 @@ export interface ThreadDiffResult { files: (FileChange & { add?: number; del?: n
 export interface ThreadStartParams { cwd: string }
 export interface ThreadStartResult { thread: Thread; model?: string; reasoningEffort?: string }
 export interface ThreadResumeResult { thread: Thread; model?: string; reasoningEffort?: string }
+// ── personal Agent bots (opencode2) ──
+/** `model` is provider/id, `effort` is its variant. Empty strings use the defaults for new chats. */
+export interface Bot { id: string; name: string; icon: string; model: string; effort: string }
+export interface AgentListResult { data: Bot[] }
+export interface AgentGetParams { botId: string }
+export interface AgentGetResult { bot: Bot & { role: string; memory: string; revision: string } }
+export interface AgentCreateParams extends Omit<Bot, 'id'> { role: string }
+export interface AgentUpdateParams extends AgentCreateParams { botId: string; memory: string; revision: string }
+export interface AgentSaveResult { bot: Bot }
+/** Hide a bot without removing its files or chats. Returns {}. */
+export interface AgentDeleteParams { botId: string }
+/** Open a particular chat, create a fresh one, or resume the latest unarchived chat. Omitted botId means 'default'. */
+export interface AgentOpenParams { botId?: string; threadId?: string; create?: boolean }
+export interface AgentOpenResult extends ThreadResumeResult { modelProvider?: string }
 
-export interface Model { id: string; displayName?: string; supportedReasoningEfforts?: string[] }
+export interface Model { id: string; displayName?: string; supportedReasoningEfforts?: (string | { reasoningEffort: string; description?: string })[] }
 
 // ── turns & items ──
 export type TurnStatus = 'inProgress' | 'completed' | 'failed' | 'interrupted' | (string & {});
@@ -97,6 +113,7 @@ export interface AgentTask {
 // ── notifications ──
 export interface NotificationMap {
   'push/unread': import('../unread').UnreadSnapshot;
+  'agent/changed': { botId: string };
   'thread/started': { thread: Thread };
   'thread/status/changed': { threadId: string; status: ThreadStatus };
   'thread/name/updated': { threadId: string; threadName: string };

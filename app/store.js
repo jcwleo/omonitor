@@ -524,6 +524,7 @@ export class Store {
     this.msgAt = new Map(); // thread id → last activity time (ms), via the backend
     this.readSent = ''; // "threadId:notificationId" last sent to the backend as read
     this.modelsSeq = 0; // model/list reads, see readModels
+    this.s.bots = null; // Bot settings stay on the server until the editor opens.
     this.syncSeq = 0;
     this.historyReads = new Map();
     this.metaReads = new Map();
@@ -587,6 +588,7 @@ export class Store {
     if (seq !== this.syncSeq) return;
     this.msgAt = new Map(Object.entries(msgAt || {}));
     for (const t of [...active, ...archived.map((t) => ({ ...t, archived: true }))]) this.merge(t);
+    if (active.some((t) => t.personal)) this.loadBots();
     this.s.loading = false;
     this.emit();
     // The sessions the backend reports as loaded (running, or waiting for an answer) are followed right away; the rest
@@ -629,7 +631,7 @@ export class Store {
     if (!read || this.gitBusy) return;
     this.gitBusy = true;
     try {
-      const list = [...this.s.threads.values()].filter((T) => !T.archived && T.cwd);
+      const list = [...this.s.threads.values()].filter((T) => !T.personal && !T.archived && T.cwd);
       const g = await read(list.map((T) => ({ id: T.id, cwd: T.cwd, path: T.path || '' })));
       const sig = JSON.stringify([g.repos, g.threads]);
       if (sig === this.gitSig) return;
@@ -691,6 +693,7 @@ export class Store {
   // re-reads what a page load reads: the thread list, then subscriptions and history for subscribed and loaded threads.
   async resync() {
     const seq = ++this.syncSeq;
+    if (this.s.bots || this.s.botsError) this.loadBots(true);
     const before = new Map();
     const subs = new Set();
     for (const T of this.s.threads.values()) {
@@ -883,6 +886,7 @@ export class Store {
   onNote({ method, params: p = {} }) {
     const T = p.threadId ? this.T(p.threadId) : null;
     switch (method) {
+      case 'agent/changed': this.loadBots(true); break;
       case 'thread/started': { const { turns, ...t } = p.thread || {}; if (t.id) this.merge(t); } break;
       case 'thread/status/changed': if (T) {
         // Starting or finishing a turn is activity; the status a session reports when it is loaded or subscribed is not.
@@ -1048,6 +1052,44 @@ export class Store {
   async interrupt(id) {
     const cur = currentTurn(this.T(id));
     if (cur) await this.guard(this.c.request('turn/interrupt', { threadId: id, turnId: cur.id }), '중단 실패');
+  }
+  async loadBots(refresh = false) {
+    if (this.botRead && !refresh) return this.botRead;
+    this.s.botsError = '';
+    this.emit();
+    const read = this.c.request('agent/list').then(
+      ({ data }) => { if (this.botRead === read) this.s.bots = data; },
+      (e) => { if (this.botRead === read) this.s.botsError = e?.message || '봇 목록을 불러오지 못했습니다'; },
+    ).finally(() => {
+      if (this.botRead !== read) return this.botRead;
+      this.botRead = null;
+      this.emit();
+    });
+    this.botRead = read;
+    return read;
+  }
+  async botSettings(botId) { return (await this.c.request('agent/get', { botId })).bot; }
+  async saveBot(params) {
+    const { bot } = await this.c.request(params.botId ? 'agent/update' : 'agent/create', params);
+    // The change notification can arrive before the reply, or after a newer edit on another device.
+    await this.loadBots();
+    return bot;
+  }
+  async deleteBot(botId) {
+    await this.c.request('agent/delete', { botId });
+    await this.loadBots();
+  }
+  async openAgent({ botId, threadId, create }) {
+    const seq = this.syncSeq;
+    const before = threadId && { ...this.T(threadId) };
+    const r = await this.c.request('agent/open', { botId, threadId, create });
+    if (seq !== this.syncSeq || !r.thread?.personal || r.thread.botId !== botId || r.thread.archived || (threadId && r.thread.id !== threadId)) throw new Error('봇 대화를 확인하지 못했습니다');
+    this.mergeSnapshot({ ...r.thread, subscribed: true, settings: { model: modelRef(r.model, r.modelProvider), effort: r.reasoningEffort } }, before);
+    const T = this.T(r.thread.id);
+    this.emit();
+    if (!T.historyLoaded) await this.loadHistory(T.id);
+    if (seq !== this.syncSeq || this.T(T.id)?.botId !== botId || this.T(T.id).archived) throw new Error('봇 연결이 변경되었습니다');
+    return T.id;
   }
   async startThread(cwd, text, settings = {}) {
     const patch = Object.fromEntries(Object.entries(settings).filter(([, v]) => v));

@@ -327,6 +327,36 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 
 <sc-if value="{{ vSessionReady }}">
 <div style="flex:1;min-height:0;display:flex">
+<sc-if value="{{ showBots }}">
+<aside class="mc-bots" aria-label="봇과 대화">
+<div class="mc-bots-head"><strong>내 봇</strong><small>{{ botCount }}</small>
+<button type="button" class="btn btn-secondary" onClick="{{ addBot }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>봇 추가</button></div>
+<div class="mc-bot-scroll">
+<sc-if value="{{ botsMessage }}"><div class="mc-agent-placeholder" role="status">{{ botsMessage }}
+<sc-if value="{{ botsRetry }}"><button class="btn btn-secondary" onClick="{{ reloadBots }}">다시 시도</button></sc-if></div></sc-if>
+<sc-for list="{{ botGroups }}" as="b">
+<section class="mc-bot-group">
+<div class="mc-bot-row">
+<button type="button" class="mc-bot-name" title="{{ b.title }}" onClick="{{ b.open }}"><span aria-hidden="true">{{ b.icon }}</span><strong>{{ b.name }}</strong></button>
+<button type="button" class="mc-bot-action" aria-label="{{ b.addTitle }}" title="{{ b.addTitle }}" onClick="{{ b.add }}" disabled="{{ creatingChat }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"></path></svg></button>
+<button type="button" class="mc-bot-action" aria-label="{{ b.editTitle }}" title="{{ b.editTitle }}" onClick="{{ b.edit }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"></path></svg></button>
+</div>
+<sc-if value="{{ b.empty }}"><button type="button" class="mc-bot-first" onClick="{{ b.open }}">첫 대화 시작</button></sc-if>
+<sc-for list="{{ b.chats }}" as="chat">
+<button type="button" class="mc-bot-chat" aria-current="{{ chat.current }}" title="{{ chat.title }}" data-unseen="{{ chat.unseen }}" onClick="{{ chat.open }}">
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24" style="color:{{ chat.color }};animation:{{ chat.rotate }}"><path d="{{ chat.icon }}"></path></svg>
+<span>{{ chat.name }}</span><small style="color:{{ chat.color }}">{{ chat.note }}</small>
+</button>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</aside>
+</sc-if>
+<sc-if value="{{ agentPending }}"><div class="mc-agent-placeholder" role="status">
+<span>{{ agentMessage }}</span>
+<sc-if value="{{ agentRetry }}"><button class="btn btn-secondary" onClick="{{ retryAgent }}">다시 시도</button></sc-if>
+</div></sc-if>
 <sc-if value="{{ showListRail }}"><button onClick="{{ toggleList }}" title="세션 목록 펼치기" style="all:unset;cursor:pointer;width:36px;flex:none;border-right:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;box-sizing:border-box;background:var(--tint);color:var(--fg2)" style-hover="background:var(--hover)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m9 6 6 6-6 6"></path></svg><span style="writing-mode:vertical-rl;font:600 13px var(--font-heading);letter-spacing:.02em">세션 목록</span></button></sc-if>
 <sc-if value="{{ showList }}">
 <div data-pane="left" style="position:relative;width:{{ listW }};flex:none;border-right:1px solid var(--line-soft);background:var(--side);display:flex;flex-direction:column;min-height:0">
@@ -371,18 +401,26 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-if value="{{ hasSel }}">
 <div ref="{{ detailRef }}" style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
 <div style="flex:none;display:flex;align-items:center;gap:6px;padding:{{ detailHeadPad }};border-bottom:1px solid var(--line-soft)">
-<sc-if value="{{ showBack }}"><button data-press="btn" onClick="{{ goBack }}" style="all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;color:var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m15 18-6-6 6-6"></path></svg></button></sc-if>
+<sc-if value="{{ showBack }}"><button data-press="btn" aria-label="뒤로" onClick="{{ goBack }}" style="all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;color:var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m15 18-6-6 6-6"></path></svg></button></sc-if>
+<sc-if value="{{ personal }}"><div class="mc-personal-head" title="{{ sel.cwd }}">
+<span aria-hidden="true">{{ botIcon }}</span>
+<button type="button" class="mc-bot-title" onClick="{{ renameChat }}" aria-label="{{ renameChatTitle }}" title="{{ renameChatTitle }}">
+<strong>{{ botName }}</strong><small>{{ chatName }} <svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ renameIcon }}"></path></svg></small></button>
+<button type="button" class="mc-bot-action" title="새 대화" aria-label="새 대화" onClick="{{ addChat }}" disabled="{{ creatingChat }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"></path></svg></button>
+</div></sc-if>
+<sc-if value="{{ projectChat }}">
 <div style="display:flex;flex-direction:column;min-width:0;flex:1">
 <button onClick="{{ renameSel }}" title="눌러서 이름 변경" style="all:unset;cursor:pointer;display:block;min-width:0;font:600 {{ detailTitleSize }}/1.15 var(--font-heading);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sel.name }}</button>
 <div style="display:flex;align-items:center;gap:5px;min-width:0;font:12px var(--mono);color:var(--fg3);white-space:nowrap"><sc-if value="{{ headCwd }}"><span style="flex:0 1 auto;min-width:3em;overflow:hidden;text-overflow:ellipsis">{{ sel.cwd }}</span></sc-if><sc-if value="{{ sel.hasGit }}"><button data-press="btn" type="button" onClick="{{ openGit }}" title="{{ sel.gitTitle }}&#10;눌러서 Git 탭 열기" style="all:unset;cursor:pointer;flex:0 1 auto;min-width:0;max-width:72%;display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;height:18px;padding:0 7px 0 5px;border-radius:999px;border:1px solid {{ sel.gitBd }};background:{{ sel.gitBg }};color:{{ sel.gitFg }};font:11.5px var(--mono);white-space:nowrap" style-hover="filter:brightness(1.15)"><sc-if value="{{ sel.gitWt }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ sel.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M18 19a5 5 0 0 1-5-5v8"></path><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v5"></path><circle cx="13" cy="12" r="2"></circle><circle cx="20" cy="19" r="2"></circle></svg></sc-if><sc-if value="{{ sel.gitBr }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:{{ sel.gitIcon }};stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round"><path d="M6 3v12"></path><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg></sc-if><span style="overflow:hidden;text-overflow:ellipsis">{{ sel.gitLabel }}</span></button><sc-if value="{{ headSync }}"><sc-if value="{{ sel.hasGitAB }}"><span style="flex:none;font:11.5px var(--mono);color:var(--fg2);white-space:nowrap">{{ sel.gitAB }}</span></sc-if><sc-if value="{{ sel.hasGitCh }}"><span style="flex:none;font-size:12px;color:var(--fg3);white-space:nowrap">{{ sel.gitCh }}</span></sc-if></sc-if></sc-if><span style="flex:none">· {{ sel.elapsed }}</span></div>
 </div>
+</sc-if>
 <sc-if value="{{ headKeys }}"><span title="이전·다음 세션" style="font:12px var(--mono);color:var(--fg3);white-space:nowrap;padding:0 4px">⌥↑ ⌥↓ 세션</span></sc-if>
 <sc-if value="{{ selNotSub }}"><span style="font-size:12px;color:var(--fg3);border-radius:999px;background:var(--tint);padding:3px 9px;white-space:nowrap">구독 안 함</span></sc-if>
 <span style="display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:4px 7px;white-space:nowrap;color:{{ sel.ink }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24" style="animation:{{ sel.rotate }}"><path d="{{ sel.icon }}"></path></svg>{{ sel.statusLabel }}</span>
 <sc-if value="{{ isPhone }}"><button class="mc-bell" type="button" data-press="btn" onClick="{{ openNotices }}" aria-label="{{ noticeTitle }}" aria-haspopup="dialog" aria-expanded="{{ noticeExpanded }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ bellIcon }}"></path></svg><sc-if value="{{ hasNotices }}"><span data-urgent="{{ noticeUrgent }}">{{ noticeBadge }}</span></sc-if></button></sc-if>
-<button data-press="btn" onClick="{{ openMenu }}" title="세션 관리" style="all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;color:var(--fg2)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
+<sc-if value="{{ projectChat }}"><button data-press="btn" onClick="{{ openMenu }}" title="세션 관리" style="all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;color:var(--fg2)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button></sc-if>
 </div>
-<sc-if value="{{ isPhone }}"><div class="mc-panel-tabs"><sc-for list="{{ ptabs }}" as="t"><button type="button" data-press="btn" onClick="{{ t.onTap }}" aria-pressed="{{ t.active }}">{{ t.label }}<span>{{ t.count }}</span></button></sc-for></div></sc-if>
+<sc-if value="{{ phoneProject }}"><div class="mc-panel-tabs"><sc-for list="{{ ptabs }}" as="t"><button type="button" data-press="btn" onClick="{{ t.onTap }}" aria-pressed="{{ t.active }}">{{ t.label }}<span>{{ t.count }}</span></button></sc-for></div></sc-if>
 <div style="flex:1;min-height:0;display:flex">
 <div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
 <sc-if value="{{ showTimeline }}" hint-placeholder-val="{{ true }}">
@@ -395,6 +433,10 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-if value="{{ hasSelReqs }}"><div style="display:flex;flex-direction:column;gap:8px;padding:6px 0 4px"><sc-for list="{{ selReqs }}" as="r"><dc-import name="McRequestCard" r="{{ r }}" hint-size="100%,220px"></dc-import></sc-for></div></sc-if>
 <sc-if value="{{ hasCmds }}"><div role="status" aria-label="실행 중인 명령" class="mc-live-command"><button data-press="row" onClick="{{ toggleCmds }}" aria-expanded="{{ cmdExpanded }}" title="{{ cmdHint }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;min-height:{{ cmdHeadH }};padding:0 8px;box-sizing:border-box;border-radius:var(--r-md);min-width:0" style-hover="background:var(--hover)"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ terminalIcon }}"></path></svg><span style="flex:none;font:600 13.5px var(--font-heading);color:var(--fg)">실행 중인 명령</span><span style="flex:none;font:500 12px var(--font-ui);color:var(--mc-muted)">{{ cmdCount }}</span><span style="flex:1;min-width:0;font:12px var(--mono);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ cmdPeek }}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ cmdRot }})"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{ cmdOpen }}"><div style="display:flex;flex-direction:column"><sc-if value="{{ cmdIdleNote }}"><div style="padding:0 8px 4px;font-size:12px;line-height:1.45;color:var(--fg3)">에이전트는 이 명령이 끝나기를 기다립니다. 끝나면 결과를 받아 이어서 작업합니다.</div></sc-if><sc-for list="{{ cmds }}" as="c"><div title="{{ c.command }}" style="display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-top:1px solid var(--line-soft)"><span style="font:12.5px/1.45 var(--mono);color:var(--fg);white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden">{{ c.command }}</span><span style="font-size:11.5px;color:var(--fg3)">{{ c.meta }}</span></div></sc-for></div></sc-if></div></sc-if>
 <sc-if value="{{ selItemsEmpty }}"><div style="padding:14px 0;font-size:13px;color:var(--fg3);text-align:center">아직 기록이 없습니다. 아래에서 첫 메시지를 보내세요.</div></sc-if>
+<sc-if value="{{ agentEmpty }}"><div class="mc-agent-placeholder">
+<strong>{{ botName }}에게 무엇을 맡길까요?</strong>
+<span>이 봇의 역할과 기억은 유지하고, 새 주제로 대화를 시작합니다.</span>
+</div></sc-if>
 </div>
 </div>
 <button class="mc-to-bottom" type="button" data-press="btn" aria-label="맨 아래로" title="맨 아래로" onMouseDown="{{ keepComposerFocus }}" onClick="{{ toBottom }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"></path></svg></button>
@@ -750,6 +792,7 @@ const ICONS = {
   copy: 'M9 9h12v12H9z M5 15H3V3h12v2',
   board: 'M3 4h18v16H3z M9 4v16 M15 4v16',
   session: 'M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-6 3V7a3 3 0 0 1 3-3z M8 9h8 M8 13h5',
+  agent: 'M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M12 18v3 M8 21h8 M8 10v2 M16 10v2',
   terminals: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M7 9l3 3-3 3 M13 15h4',
   working: 'M21 12a9 9 0 1 1-9-9 M16 4l.01 0 M20 8l.01 0',
   input: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 13.3 M12 16.5h.01',
@@ -813,20 +856,26 @@ class Component extends DCLogic {
   // A conversation picture shown over the page (McItem onImage). The message box lets go of focus, so keys stop landing
   // in it behind the picture and the iOS keyboard goes down.
   openImage = (img) => { document.activeElement?.blur?.(); this.setState({ viewer: { ...img, full: false, zoomable: false } }); };
-  openHere = (target) => { this.store.open(target, this.store.T(this.state.selId)?.cwd || '').catch(() => {}); };
+  currentId() {
+    const { view, agentId, selId } = this.state;
+    if (view !== 'agent') return selId;
+    const t = this.store?.T(agentId);
+    return t?.personal && !t.archived && this.store.s.bots?.some((b) => b.id === t.botId) ? agentId : null;
+  }
+  openHere = (target) => { this.store.open(target, this.store.T(this.currentId())?.cwd || '').catch(() => {}); };
   toggleSteps = (key) => this.setState((x) => ({ stepsOpen: { ...x.stepsOpen, [key]: !x.stepsOpen[key] } }));
   openAgentChat(a) {
     clearTimeout(this.agentChatTimer);
     this.agentStick = true;
     const key = a.childId;
-    this.agentChatTarget = { id: a.childId, parentId: this.state.selId, taskId: a.id, name: a.name, type: a.type, via: a.via, client: this.client, key };
+    this.agentChatTarget = { id: a.childId, parentId: this.currentId(), taskId: a.id, name: a.name, type: a.type, via: a.via, client: this.client, key };
     this.setState({ agentChat: { ...this.agentChatTarget, turns: [], loading: true, error: '', draft: this.agentDrafts[key] || '', sendError: '', sent: false } });
     this.readAgentChat();
   }
   // A subagent's result row in the timeline. Its task in the agents tab has the name and whether it ran on agy; a child
   // the tab has not listed yet opens with what the row knows.
   openAgentResult = (it) => {
-    const task = (this.store.T(this.state.selId)?.tasks || []).find((t) => t.childId === it.childId);
+    const task = (this.store.T(this.currentId())?.tasks || []).find((t) => t.childId === it.childId);
     this.openAgentChat(task || { id: it.childId, childId: it.childId, name: it.text || it.agent, type: it.agent, via: '' });
   };
   closeAgentChat = () => {
@@ -1405,9 +1454,94 @@ class Component extends DCLogic {
 
   layout() { const w = this.state.w; return w < 700 ? 'phone' : w < 1100 ? 'tablet' : 'desktop'; }
   go(view) {
+    if (view === 'agent') return this.openPersonal();
+    this.agentRequest = null;
     const patch = { view, focus: -1, drawer: false, menu: false, prefs: false };
     if (view === this.state.view) this.setState(patch); else this.setStateVT(patch);
     if (view === 'terminals') this.refreshTerms();
+  }
+  async openPersonal({ botId, threadId, create = false, focus = true } = {}) {
+    if (create && this.state.creatingChat) return;
+    const st = this.store, s = this.state;
+    const list = !botId && this.layout() !== 'desktop';
+    const request = { botId, threadId, create, focus };
+    this.agentRequest = request;
+    const patch = { view: 'agent', focus: -1, drawer: false, menu: false, prefs: false, notices: false, pal: null, umenu: null,
+      agentId: null, agentError: '', agentLoading: !list };
+    this.setState(create ? { ...patch, creatingChat: true } : patch);
+    try {
+      if (!st.s.bots || st.s.botsError) await st.loadBots();
+      if (this.agentRequest !== request || list || !st.s.bots) return;
+      if (!botId) {
+        const previous = st.T(s.agentId || this.lastAgentId);
+        if (previous?.personal && !previous.archived && st.s.bots.some((b) => b.id === previous.botId)) {
+          botId = previous.botId;
+          threadId = previous.id;
+        } else botId = 'default';
+      }
+      if (!st.s.bots.some((b) => b.id === botId)) throw new Error('봇을 찾지 못했습니다.');
+      const T = st.T(threadId);
+      const id = T?.botId === botId && T.subscribed && T.historyLoaded && !T.archived
+        ? T.id : await st.openAgent({ botId, threadId, create });
+      if (this.agentRequest !== request) return;
+      this.lastAgentId = id;
+      this.focusComposer(focus);
+      this.followTimeline();
+      this.setState({ agentId: id, agentLoading: false });
+    } catch (e) {
+      if (this.agentRequest === request) this.setState({ agentError: e?.message || '대화를 열지 못했습니다.', agentLoading: false });
+    } finally {
+      if (create) this.setState({ creatingChat: false });
+    }
+  }
+  async editBot(botId) {
+    if (this.botEditing) return;
+    const selected = this.store.T(this.state.agentId)?.botId;
+    this.botEditing = true;
+    try {
+      const { editBot } = await import(new URL('app/bots.js', location.href).href);
+      const result = await editBot(this.store, botId);
+      if (result?.created) this.openPersonal({ botId: result.created });
+      if (result?.deleted && selected === result.deleted) this.openPersonal();
+    } catch (e) { this.store.toast(`봇 설정을 열지 못했습니다: ${e?.message || e}`); }
+    finally { this.botEditing = false; }
+  }
+  botVals(chats, T, isDesk, isPhone) {
+    const s = this.state, st = this.store;
+    const bots = st.s.bots || [];
+    const active = bots.find((b) => b.id === T?.botId);
+    const byBot = new Map(bots.map((b) => [b.id, []]));
+    for (const v of chats) {
+      const t = st.T(v.id);
+      if (t.personal && !t.archived) byBot.get(t.botId)?.push(v);
+    }
+    const title = (t) => t.name || t.preview?.slice(0, 60) || '새 대화';
+    const botGroups = bots.map((b) => {
+      const rows = byBot.get(b.id).sort((a, b) => st.T(b.id).updatedAt - st.T(a.id).updatedAt);
+      return {
+        ...b, title: `${b.name} · 최근 대화 열기`, addTitle: `${b.name} 새 대화`, editTitle: `${b.name} 봇 설정`,
+        open: () => this.openPersonal({ botId: b.id, threadId: rows[0]?.id }), edit: () => this.editBot(b.id),
+        add: () => this.openPersonal({ botId: b.id, create: true }), empty: !rows.length,
+        chats: rows.map((v) => {
+          const name = title(st.T(v.id)), idle = v.col === 'idle';
+          return { name, title: `${name} · ${v.statusLabel}`, current: v.id === T?.id ? 'page' : 'false', unseen: String(v.unseen),
+            icon: idle ? ICONS.session : v.icon, rotate: v.rotate, color: idle ? 'var(--fg3)' : v.ink,
+            note: idle ? v.updatedAgo : v.statusLabel, open: () => this.openPersonal({ botId: b.id, threadId: v.id }) };
+        }),
+      };
+    });
+    const retryAgent = () => this.openPersonal({ ...this.agentRequest, create: false });
+    const botsMessage = st.s.botsError || (!st.s.bots ? '봇 목록을 불러오는 중…' : !isDesk && s.agentError);
+    return {
+      showBots: isDesk || !T, botGroups, botCount: String(bots.length), addBot: () => this.editBot(), creatingChat: !!s.creatingChat,
+      botsMessage, botsRetry: !!(st.s.botsError || s.agentError), reloadBots: retryAgent,
+      showList: false, noSel: false, headKeys: false, phoneTop: isPhone && !T, phoneTabBar: isPhone && !T, phoneTitle: 'Agent', phoneCount: '',
+      agentPending: !T && !!st.s.bots && isDesk, agentRetry: !!s.agentError, retryAgent,
+      agentMessage: s.agentError || (s.agentLoading ? '대화를 여는 중…' : '왼쪽에서 봇이나 대화를 선택하세요.'),
+      botName: active?.name, botIcon: active?.icon, chatName: T && title(T), renameIcon: ICONS.rename,
+      renameChatTitle: T && `${title(T)} · 대화 이름 변경`, renameChat: () => this.confirm('rename', T.id, { input: T.name || T.preview?.slice(0, 60) || '' }),
+      addChat: () => this.openPersonal({ botId: T.botId, create: true }),
+    };
   }
   // Open session shells from the backend: the 터미널 screen, the shell marks in the session list, cleanup on delete.
   // A refresh asked for while one is in flight runs again after it, so an action's result never shows stale.
@@ -1492,7 +1626,7 @@ class Component extends DCLogic {
   openUserMenu = (it, at) => {
     const root = document.querySelector('.mc')?.getBoundingClientRect();
     if (!root) return;
-    this.setState({ umenu: { id: this.state.selId, key: it.key, prompt: it.prompt || '', images: it.images || [], x: at.x - root.left, y: at.y - root.top, keyboard: !!at.keyboard } });
+    this.setState({ umenu: { id: this.currentId(), key: it.key, prompt: it.prompt || '', images: it.images || [], x: at.x - root.left, y: at.y - root.top, keyboard: !!at.keyboard } });
   };
   // A reverted or forked message goes back in the message box after what is already typed there, pictures included.
   restorePrompt(id, um) {
@@ -1754,6 +1888,8 @@ class Component extends DCLogic {
   }
   openSession(id, focus = true) {
     const st = this.store; const T = st?.T(id);
+    if (T?.personal) return this.openPersonal({ botId: T.botId, threadId: id, focus });
+    this.agentRequest = null;
     this.followTimeline();
     this.focusComposer(focus);
     // Back (button or edge swipe) returns to where the session was opened: the board, or the session list (the session
@@ -1765,7 +1901,15 @@ class Component extends DCLogic {
     if (desk && s.view !== 'session') this.setStateVT(update);
     else if (!desk && !(s.view === 'session' && s.selId)) this.navVT('push', update);
     else this.setState(update);
-    if (!T) { st?.resume(id).catch(() => {}); return; }
+    if (!T) {
+      st?.resume(id).then((t) => {
+        if (t.personal && this.state.view === 'session' && this.state.selId === id) {
+          this.setState({ selId: null });
+          this.openPersonal({ botId: t.botId, threadId: id, focus });
+        }
+      }).catch(() => {});
+      return;
+    }
     // The opencode2 server holds every session, so following one has no side effects: opening it subscribes.
     if (!T.subscribed && !T.archived) { st.resume(id, true).catch(() => {}); return; }
     if (!T.historyLoaded) st.guard(st.loadHistory(id), '세션 기록을 읽지 못했습니다').catch(() => {});
@@ -1791,12 +1935,12 @@ class Component extends DCLogic {
   newSheet() { return { cwd: '', text: '', model: this.lastNew?.model || '', effort: this.lastNew?.effort || '' }; }
   confirm(kind, id, extra = {}) { this.setState({ dialog: { kind, id, input: extra.input || '', text: extra.text || '', ids: extra.ids || null }, menu: false }); }
   // The session whose conversation is on screen; it stays seen while it is there.
-  shownId() { return this.state.view === 'session' && document.visibilityState === 'visible' ? this.state.selId : null; }
+  shownId() { return ['session', 'agent'].includes(this.state.view) && document.visibilityState === 'visible' ? this.currentId() : null; }
   // Runs after each render and when the page is hidden or shown: a session that leaves the screen is seen as of now.
   trackShown() {
     const id = this.shownId();
     const s = this.state;
-    const diffOpen = this.layout() === 'phone' ? s.ptab === 'diff' : !s.panels.right && s.rtab === 'diff';
+    const diffOpen = s.view === 'session' && (this.layout() === 'phone' ? s.ptab === 'diff' : !s.panels.right && s.rtab === 'diff');
     this.store?.watchDiff(id && diffOpen && this.store.s.conn.state === 'open' && this.store.T(id)?.historyLoaded ? id : null);
     if (id) this.store?.markRead(id);
     this.syncBadge();
@@ -1841,7 +1985,7 @@ class Component extends DCLogic {
   running(id) { const T = this.store?.T(id); return !!T && T.status?.type === 'active' && !!this.S.currentTurn(T); }
 
   navIds() {
-    if (this.state.view === 'terminals') return [];
+    if (this.state.view === 'terminals' || this.state.view === 'agent') return [];
     if (this.state.view === 'session') return (this._list || []).map((x) => x.id);
     return (this._cols || []).filter((c) => c.open !== false).flatMap((c) => c.sessions.map((s) => s.id));
   }
@@ -1850,6 +1994,7 @@ class Component extends DCLogic {
   // button reached with Tab keeps its own Enter, and a held Enter does not confirm. Esc closes the image viewer the same
   // way, and no other key reaches the screen behind it.
   modalKey(e) {
+    if (this.botEditing) return;
     if (this.state.notices) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closeNotices(); }
       if (e.key === 'Tab') {
@@ -1880,7 +2025,7 @@ class Component extends DCLogic {
     if (!e.repeat) this.dlgOk();
   }
   key(e) {
-    if (this.state.notices || this.state.agentChat || this.state.acct) return;
+    if (this.state.notices || this.state.agentChat || this.state.acct || this.botEditing) return;
     if (e.composedPath().some((el) => el.tagName === 'MC-TERMINAL')) return;
     if (this.state.themePick) return this.themeKey(e);
     const tag = document.activeElement?.tagName;
@@ -1899,7 +2044,7 @@ class Component extends DCLogic {
       if (s.drawer) return this.setState({ drawer: false });
       if (s.selMode) return this.setState({ selMode: false, sel: {} });
       // Inside the message box the composer counts the press (onEscape).
-      if (!typing && s.view === 'session' && s.selId && this.running(s.selId)) this.escStop(s.selId);
+      if (!typing && this.shownId() && this.running(this.shownId())) this.escStop(this.shownId());
       return;
     }
     // Enter in the new-session sheet creates the session the way the message box sends: Shift+Enter breaks the line in
@@ -1912,10 +2057,10 @@ class Component extends DCLogic {
       return;
     }
     if (this.state.pal || this.state.dialog || this.state.sheet || this.state.viewer) return;
-    // Option+1/2/3 switch screens and Option+Up/Down step through sessions, also from inside the message box (an opened
+    // Option+1–4 switch screens and Option+Up/Down step through sessions, also from inside the message box (an opened
     // session focuses it). Matched on e.code: Option changes e.key on macOS.
     if (e.altKey && !e.metaKey && !e.ctrlKey && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229) {
-      const screen = { Digit1: 'board', Digit2: 'session', Digit3: 'terminals' }[e.code];
+      const screen = { Digit1: 'board', Digit2: 'session', Digit3: 'terminals', Digit4: 'agent' }[e.code];
       if (screen) {
         e.preventDefault();
         if (screen === 'session' && this.state.selId) this.focusComposer();
@@ -1929,7 +2074,7 @@ class Component extends DCLogic {
     const k = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key;
     if (this.gAt && Date.now() - this.gAt < 900) {
       this.gAt = 0;
-      if (k === 'b') this.go('board'); else if (k === 's') this.go('session'); else if (k === 't') this.go('terminals');
+      if (k === 'b') this.go('board'); else if (k === 's') this.go('session'); else if (k === 't') this.go('terminals'); else if (k === 'a') this.go('agent');
       return;
     }
     if (k === 'g') { this.gAt = Date.now(); return; }
@@ -2000,6 +2145,7 @@ class Component extends DCLogic {
     const S = this.S, st = this.store;
     const reqs = st.reqsFor(T.id);
     const o = S.viewSession(T, reqs, now);
+    if (T.personal) o.projectName = st.s.bots?.find((b) => b.id === T.botId)?.name || 'Agent';
     if (o.isApproval) {
       const p = reqs[0].params;
       const { source, scope } = this.approvalInfo(p);
@@ -2050,6 +2196,7 @@ class Component extends DCLogic {
       ago: S.ago(now - r.receivedAt), countdown: S.countdown(r, now), isApproval: !isQ, isQuestion: isQ, collapsible: false, open: true,
       reason: p.reason || '', hasReason: !!p.reason, code: p.command || '', hasCommand: !!p.command,
       ...(!isQ && this.approvalInfo(p)),
+      ...(T.personal && { onceOnly: true, scope: '승인은 이번 요청에만 적용됩니다.' }),
       files: (p.changes || []).map((c) => {
         const lines = (c.diff || '').split('\n').filter((l) => l && !/^(diff --git|index |--- |\+\+\+ )/.test(l));
         const add = lines.filter((l) => l.startsWith('+')).length, del = lines.filter((l) => l.startsWith('-')).length;
@@ -2064,7 +2211,7 @@ class Component extends DCLogic {
 
   cwdVals(sh, now, isPhone) {
     const st = this.store, S = this.S;
-    const threads = [...st.s.threads.values()];
+    const threads = [...st.s.threads.values()].filter((T) => !T.personal);
     let home = '';
     for (const T of threads) { const m = (T.cwd || '').match(/^(\/Users\/[^/]+|\/home\/[^/]+)/); if (m) { home = m[1]; break; } }
     const expand = (p) => (home ? p.replace(/^~(?=\/|$)/, home) : p);
@@ -2188,10 +2335,13 @@ class Component extends DCLogic {
     const nav = this.navIds();
     const focusId = s.focus >= 0 ? nav[s.focus] : null;
     // Every session's card once per render, shared by the board (the picked project's), the session list and the palette.
-    const allViews = [...st.s.threads.values()].map((T) => this.sessionView(T, now, lay, focusId));
+    const personal = s.view === 'agent';
+    const conversations = [...st.s.threads.values()].map((T) => this.sessionView(T, now, lay, focusId));
+    const allViews = conversations.filter((v) => !st.T(v.id).personal);
     const views = s.pf ? allViews.filter((v) => v.projectName === s.pf) : allViews;
     const reqsAll = [...st.s.requests.values()].sort((a, b) => a.receivedAt - b.receivedAt);
     const inboxN = reqsAll.length;
+    const agentN = reqsAll.filter((r) => st.T(r.params.threadId)?.personal).length;
     // The waiting-count badge bumps once each time the count goes up: switching between two identical keyframes
     // restarts the animation on the same element.
     if (inboxN > (this.inboxSeen ?? 0)) this.badgeFlip = !this.badgeFlip;
@@ -2239,14 +2389,14 @@ class Component extends DCLogic {
 
     // Tapping the tab already shown scrolls its lists back to the top, as tab bars do in iOS apps.
     const goTab = (k) => { if (s.view === k && TAB_LIST[k]) this.toTop(TAB_LIST[k]); this.go(k); };
-    const tabDefs = [['board', '보드', inboxN ? String(inboxN) : '', 1], ['session', '세션', '', 2], ['terminals', '터미널', '', 3]];
+    const tabDefs = [['board', '보드', String(inboxN - agentN || ''), 1], ['session', '세션', '', 2], ['agent', 'Agent', String(agentN || ''), 4], ['terminals', '터미널', '', 3]];
     const tabs = tabDefs.map(([k, label, badge, n]) => ({ label, badge, hasBadge: !!badge, title: `${label} (⌥${n})`, key: `⌥${n}`, hasKey: !COARSE, icon: ICONS[k], current: s.view === k ? 'page' : 'false', selected: s.view === k, onTap: () => goTab(k) }));
     const phoneTabs = [...tabs, { label: '새 세션', icon: 'M12 4v16M4 12h16', current: 'false', hasBadge: false, onTap: () => this.setState({ sheet: this.newSheet() }) }];
 
 
     const connState = conn.state;
     const vals = {
-      ...this.noticeVals(allViews, reqsAll, now),
+      ...this.noticeVals(conversations, reqsAll, now),
       ...base, loading: loading && connState !== 'closed' || loading,
       connBanner: connState === 'reconnecting', connText: conn.firstConnect ? `opencode 서버에 연결하지 못했습니다${conn.reason ? ` (${conn.reason})` : ''}. \`opencode2 service status\`로 서버 상태를 확인하세요 · ${Math.ceil((conn.retryInMs || 3000) / 1000)}초 후 다시 시도 (${conn.attempt || 1}회째)` : `opencode 서버 연결이 끊겼습니다 · ${Math.ceil((conn.retryInMs || 3000) / 1000)}초 후 다시 연결 (${conn.attempt || 1}회째). 연결되면 구독을 복구합니다.`,
       reconnectNow: () => this.client.reconnectNow(),
@@ -2256,7 +2406,7 @@ class Component extends DCLogic {
       vBoard: s.view === 'board',
       boardDesk: !loading && s.view === 'board' && isDesk, boardStacked: !loading && s.view === 'board' && !isDesk,
       stacks, stackCols: isPhone ? 'minmax(0,1fr)' : 'repeat(2,minmax(0,1fr))',
-      vSessionReady: !loading && s.view === 'session',
+      vSessionReady: !loading && (s.view === 'session' || personal),
       columns, cardGap: '10px', termIcon: ICONS.terminals,
       phoneTop: isPhone && s.view !== 'session', phoneTabBar: isPhone && s.view !== 'session',
       phoneTitle: s.view === 'terminals' ? '터미널' : '보드', phoneCount: `${s.view === 'terminals' ? s.terms.length : views.filter((v) => v.col !== 'archived').length}개`,
@@ -2299,14 +2449,14 @@ class Component extends DCLogic {
       closeDrawer: () => this.setState({ drawer: false }),
       drawerMounted: s.drawerMounted && isPhone, drawerX: s.drawer ? '0%' : '-102%', drawerO: s.drawer ? '1' : '0', drawerPE: s.drawer ? 'auto' : 'none',
       clearProjectFilter: () => this.pickProject(null), allProjBg: s.pf ? 'transparent' : 'var(--pick)',
-      projects: Object.entries([...st.s.threads.values()].reduce((m, T) => { const p = S.projOf(T); m[p] = (m[p] || 0) + 1; return m; }, {})).map(([name, n]) => ({ name, count: String(n), bg: s.pf === name ? 'var(--pick)' : 'transparent', fg: s.pf === name ? 'var(--fg)' : 'var(--fg2)', onTap: () => this.pickProject(s.pf === name ? null : name) })),
+      projects: Object.entries(allViews.reduce((m, { projectName: p }) => { m[p] = (m[p] || 0) + 1; return m; }, {})).map(([name, n]) => ({ name, count: String(n), bg: s.pf === name ? 'var(--pick)' : 'transparent', fg: s.pf === name ? 'var(--fg)' : 'var(--fg2)', onTap: () => this.pickProject(s.pf === name ? null : name) })),
       speedLabel: SPEEDS[s.speedIdx] === 0 ? '정지' : `${SPEEDS[s.speedIdx]}×`,
       cycleSpeed: () => { const n = (s.speedIdx + 1) % SPEEDS.length; this.client.setSpeed(SPEEDS[n]); this.setState({ speedIdx: n }); },
       simDisconnect: () => { this.client.simulateDisconnect(); this.setState({ drawer: false }); },
       showDemoChip: this.mode === 'mock' && !isPhone && s.view === 'board' && !s.selMode && (this.props.showDemo ?? true), isMock: this.mode === 'mock',
       toasts: st.s.toasts.map((t) => ({ text: t.text, bd: t.kind === 'error' ? 'var(--err)' : 'var(--acc)', show: !t.gone, anim: t.leaving ? 'mcRiseOut var(--dur) ease-in forwards' : 'mcRise var(--dur) var(--ease-out)',
         canOpen: !!t.threadId, cursor: t.threadId ? 'pointer' : 'default', onTap: t.threadId ? () => this.openSession(t.threadId) : () => {} })),
-      toastLeft: isPhone ? '14px' : 'auto', toastBottom: isPhone ? (s.view === 'session' ? '130px' : '70px') : '14px',
+      toastLeft: isPhone ? '14px' : 'auto', toastBottom: isPhone ? (s.view === 'session' || personal ? '130px' : '70px') : '14px',
       multiBar: s.selMode && Object.values(s.sel).some(Boolean) && s.view === 'board',
       multiCount: String(Object.values(s.sel).filter(Boolean).length), multiText: s.multiText,
       onMultiText: (e) => this.setState({ multiText: e.target.value }), multiDisabled: !s.multiText.trim(),
@@ -2473,7 +2623,8 @@ class Component extends DCLogic {
       listGroupFg: s.lg ? 'var(--acc-fg)' : 'var(--fg3)', listGroupBg: s.lg ? 'var(--acc-tint)' : 'transparent',
       listEmpty: listed.length === 0, showList: !isPhone && (isDesk || !s.selId), listW: isDesk ? '320px' : '100%',
     });
-    const T = s.selId ? st.T(s.selId) : null;
+    const current = st.T(this.currentId());
+    const T = current?.personal && !personal ? null : current;
     const sizes = this.paneSizes();
     if (isDesk) vals.listW = `${sizes.left}px`;
     Object.assign(vals, {
@@ -2484,11 +2635,11 @@ class Component extends DCLogic {
       resetLeft: () => this.resetPaneWidth('left'), resetRight: () => this.resetPaneWidth('right'),
       keyLeft: (e) => this.paneKey('left', e), keyRight: (e) => this.paneKey('right', e),
     });
-    const screen = s.view === 'session' ? (T ? T.name || T.preview?.slice(0, 30) || '이름 없는 세션' : '세션') : s.view === 'terminals' ? '터미널' : '보드';
+    const screen = personal ? 'Agent' : s.view === 'session' ? (T ? T.name || T.preview?.slice(0, 30) || '이름 없는 세션' : '세션') : s.view === 'terminals' ? '터미널' : '보드';
     this._tabTitle = `${inboxN ? `(${inboxN}) ` : ''}${screen} · omonitor`;
     this._tabIcon = inboxN ? TAB_ICON.wait : TAB_ICON.ok;
     Object.assign(vals, { hasSel: !!T, noSel: !T && isDesk, showBack: !isDesk, detailRef: this.detailRef });
-    const backPatch = (x) => (isPhone ? { view: x.backTo || 'board', selId: null } : { selId: null });
+    const backPatch = (x) => personal ? { agentId: null } : (isPhone ? { view: x.backTo || 'board', selId: null } : { selId: null });
     const goBack = () => this.setState(backPatch);
     // The left-edge swipe (onTouchStart) does the back button's job, unless something is open over the conversation.
     this.swipeBack = T && !isDesk && !(s.notices || s.pal || s.sheet || s.dialog || s.menu || s.viewer || s.agentChat || s.acct || s.themePick) ? goBack : null;
@@ -2501,8 +2652,10 @@ class Component extends DCLogic {
     // Keyboard hints stay on screen: under the session list, or in the session header while the list is hidden.
     Object.assign(vals, { listKeys: !COARSE, headKeys: !!T && !isPhone && !COARSE && !vals.showList });
     if (isPhone && s.view === 'session' && !T) Object.assign(vals, { phoneTop: true, phoneTabBar: true, phoneTitle: '세션', phoneCount: `${listed.length}개` });
+    Object.assign(vals, { personal, projectChat: !personal, phoneProject: isPhone && !personal });
+    if (personal) Object.assign(vals, this.botVals(conversations, T, isDesk, isPhone));
     if (T) {
-      const sel = allViews.find((v) => v.id === T.id) || this.sessionView(T, now, lay, null);
+      const sel = conversations.find((v) => v.id === T.id);
       const running = this.running(T.id);
       const items = this.freshItems(T, S.viewItems(T, now, s.stepsOpen));
       const live = S.liveStatus(T, now);
@@ -2521,11 +2674,12 @@ class Component extends DCLogic {
         cmdIdleNote: !S.currentTurn(T), toggleCmds: () => this.setState({ cmdOpen: !cmdOpen }),
       });
       const tabsDef = [['todo', 'Todo', sel.hasTodo ? sel.todoText : ''], ['agents', '에이전트', sel.agents.length ? String(sel.agents.length) : ''], ['diff', '변경', diffCount ? String(diffCount) : ''], ['git', 'Git', ''], ['terminal', '터미널', termOf.has(T.id) ? '●' : '']];
-      const rtab = s.rtab, ptab = s.ptab;
+      const rtab = personal ? null : s.rtab, ptab = personal ? 'tl' : s.ptab;
       const panel = isPhone ? ptab : rtab;
       const mkTab = (cur, set) => ([k, label, count]) => ({ label, count, active: cur === k ? 'true' : 'false', onTap: () => this.setState({ [set]: k }) });
       Object.assign(vals, {
-        sel, selItems: items, selItemsEmpty: items.length === 0 && !T.revert, agentName: 'opencode', onUserMsg: this.openUserMenu,
+        sel, selItems: items, selItemsEmpty: !personal && !items.length && !T.revert, agentName: personal ? vals.botName : 'opencode', onUserMsg: this.openUserMenu,
+        agentEmpty: personal && !items.length && !T.revert && !sel.hasReq && !running,
         // A staged revert: what it took back, until the next message commits it or 되살리기 clears it.
         hasRevert: !!T.revert, revertTitle: T.revert?.count ? `메시지 ${T.revert.count}개를 되돌렸습니다` : '메시지를 되돌렸습니다',
         revertHasFiles: !!T.revert?.files?.length, revertBusy: s.unreverting === T.id,
@@ -2539,7 +2693,7 @@ class Component extends DCLogic {
         detailHeadPad: isPhone ? `max(4px, env(safe-area-inset-top)) 4px 0 2px` : '7px 10px 7px 18px', detailTitleSize: isPhone ? '16px' : '18px',
         openMenu: () => this.setState({ menu: true }), renameSel: () => this.confirm('rename', T.id, { input: T.name || '' }),
         rtabs: tabsDef.map(mkTab(rtab, 'rtab')), ptabs: [['tl', '타임라인', ''], ...tabsDef].map(mkTab(ptab, 'ptab')),
-        showRight: !isPhone && !s.panels.right, showRightRail: !isPhone && s.panels.right, rightW: `${sizes.right}px`,
+        showRight: !personal && !isPhone && !s.panels.right, showRightRail: !personal && !isPhone && s.panels.right, rightW: `${sizes.right}px`,
         showTimeline: !isPhone || ptab === 'tl', phonePanel: isPhone && ptab !== 'tl',
         rTodo: panel === 'todo', rAgents: panel === 'agents', rDiff: panel === 'diff', rGit: panel === 'git', rTerminal: panel === 'terminal',
         terminalSessionId: T.id, terminalCwd: T.cwd || '', showComposer: !isPhone || panel !== 'terminal',
@@ -2647,9 +2801,9 @@ class Component extends DCLogic {
         umW: isPhone ? 'auto' : `${W}px`, umOrigin: below ? '0 0' : '0 100%', umAnim: isPhone ? 'mcSheet var(--dur-slow) var(--ease-out)' : 'mcPop var(--dur) var(--ease-out)',
         umRadius: isPhone ? 'var(--r-lg) var(--r-lg) 0 0' : 'var(--r)', umPadBottom: isPhone ? 'max(12px, env(safe-area-inset-bottom))' : '4px',
         umItems: [
-          item(ICONS.undo, '되돌리기', busy ? '작업 중에는 되돌릴 수 없습니다' : '이 메시지부터 대화와 파일 변경을 되돌립니다', () => this.revertTo(um), busy),
+          ...(!personal ? [item(ICONS.undo, '되돌리기', busy ? '작업 중에는 되돌릴 수 없습니다' : '이 메시지부터 대화와 파일 변경을 되돌립니다', () => this.revertTo(um), busy)] : []),
           item(ICONS.copy, '복사', '메시지 내용을 클립보드에 복사합니다', () => this.copyPrompt(um)),
-          item(ICONS.fork, '여기서 분기', '이 메시지 전까지를 새 세션으로 엽니다', () => this.forkAt(um)),
+          ...(!personal ? [item(ICONS.fork, '여기서 분기', '이 메시지 전까지를 새 세션으로 엽니다', () => this.forkAt(um))] : []),
         ],
         umKey: (e) => {
           if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -2896,6 +3050,7 @@ class Component extends DCLogic {
       const q = pal.q.trim().toLowerCase();
       const actions = [
         ['새 세션', 'N', () => this.setState({ sheet: this.newSheet() })], ['보드로 이동', '⌥1 · g b', () => this.go('board')],
+        ['Agent로 이동', '⌥4 · g a', () => this.go('agent')],
         ['세션 화면으로 이동', '⌥2 · g s', () => this.go('session')], ['터미널 관리로 이동', '⌥3 · g t', () => this.go('terminals')], ['테마 선택…', s.themeName, () => this.openThemePick()], [`${theme === 'dark' ? '라이트' : '다크'} 모드로 전환`, '', () => this.setTheme({ mode: theme === 'dark' ? 'light' : 'dark' }, true)],
         [`테마 선명하게 ${s.themeVivid ? '끄기' : '켜기'}`, '', () => this.setTheme({ vivid: !s.themeVivid }, true)],
         ...(q && this.TH ? this.TH.NAMES.map((n) => [`테마: ${n}`, '', () => this.setTheme({ name: n }, true)]) : []),

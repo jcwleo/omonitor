@@ -117,7 +117,7 @@
 </div>
 <div class="mc-req-actions">
 <button type="button" class="btn btn-primary mc-req-act-primary" onClick="{{ r.onAccept }}">승인</button>
-<button type="button" class="btn btn-secondary mc-req-act-sec" onClick="{{ r.onAcceptSession }}">세션 동안 허용</button>
+<sc-if value="{{ allowSession }}"><button type="button" class="btn btn-secondary mc-req-act-sec" onClick="{{ r.onAcceptSession }}">세션 동안 허용</button></sc-if>
 <button type="button" class="btn btn-secondary mc-req-act-deny" onClick="{{ r.onDecline }}">거절</button>
 </div>
 </sc-if>
@@ -184,7 +184,7 @@ class Component extends DCLogic {
     const hasProgress = !!(r.isQuestion && qs.length > 1);
     const hasCountdown = !!r.countdown, hasAgo = !!r.ago;
     return {
-      r, files, questions,
+      r, files, questions, allowSession: !r.onceOnly,
       reqType: r.isQuestion ? 'question' : 'approval',
       headStatic: !r.collapsible,
       headExpanded: r.collapsible ? (r.open ? 'true' : 'false') : null,

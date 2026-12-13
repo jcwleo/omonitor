@@ -6,6 +6,8 @@ import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { agentHome, createBot, getBot, hideBot, isBotId, listBots, prepareAgentHome, updateBot } from './agent-home';
+import type { AgentOpenParams, Bot } from './src/protocol';
 
 export type BridgeClient = { send: (data: string) => void; close: (code: number, reason: string) => void; subs: Set<string>; ready: Promise<void> };
 export type RelayBridge = {
@@ -229,6 +231,12 @@ type Sess = {
   running: boolean; turn: Turn | null; seq: number; inbox: Map<string, string>; results: Map<string, any>; tools: Map<string, { name: string; input: any }>; compacting: { id: string; own: boolean } | null;
   shells: Map<string, Shell>; settledRun: symbol | null; metadata: Record<string, any> | null;
 };
+// Location alone is not ownership: the user may have opened the same folder in another client.
+function botOf(s: Sess) {
+  const id = s.metadata?.omonitorAgent;
+  return !s.parentID && isBotId(id) && s.cwd === agentHome(id) ? id : undefined;
+}
+const personal = (s: Sess) => !!botOf(s);
 // A subagent the omo-opencode2 plugin ran on Antigravity (`agy acp`) never runs in opencode: no execution events, no
 // messages. The plugin keeps its state in the session's metadata instead: state running|completed|failed, the agy model,
 // and one round per task handed over (task, startedAt, reply, finishedAt, error).
@@ -280,6 +288,9 @@ export class OpencodeBridge extends EventEmitter {
   #retryMs = 1000;
   #lastWarn = '';
   #byId = new Map<string, Sess>();
+  #openingAgent = new Map<string, Promise<Sess>>();
+  #botCalls = new Map<symbol, string>();
+  #hiddenBots = new Set<string>();
   #fetching = new Map<string, Promise<Sess | null>>();
   #clients = new Set<BridgeClient>();
   #reqs = new Map<string, Req>();
@@ -310,13 +321,15 @@ export class OpencodeBridge extends EventEmitter {
   // Claim after reading history: a restart, archive, or newer run invalidates a notification in flight.
   takeSettledRun(id: string, run: symbol) {
     const s = this.#byId.get(id);
-    if (!s || s.archived || s.running || s.shells.size || s.settledRun !== run) return false;
+    if (!s || this.#hidden(s) || s.archived || s.running || s.shells.size || s.settledRun !== run) return false;
     s.settledRun = null;
     return true;
   }
   // Asked of opencode itself, not of the list held here: deleted (it answers 404) or archived. Any other failure throws,
   // so a caller never takes an unreachable or confused server for a gone session.
   async isGone(id: string) {
+    const session = this.#byId.get(id);
+    if (session && this.#hidden(session)) return true;
     try {
       const r = await this.#api('GET', `/api/session/${enc(id)}`);
       return !!(r.data || r)?.time?.archived;
@@ -355,6 +368,7 @@ export class OpencodeBridge extends EventEmitter {
   async history(id: string) {
     await this.ready();
     const s = this.#byId.get(id);
+    if (s && this.#hidden(s)) throw new OpencodeError('삭제한 Agent입니다');
     const agy = s && agyOf(s);
     if (agy) return agyTurns(agy, id).slice(-HISTORY_TURNS);
     let msgs = await this.#messages(id);
@@ -364,7 +378,8 @@ export class OpencodeBridge extends EventEmitter {
   // An image a tool returned, for server.ts's /tool-images route: key is "<message id>:<call id>".
   async toolImage(threadId: string, key: string, n: number): Promise<{ data: string; mimeType: string } | null> {
     const at = key.indexOf(':');
-    if (!this.#byId.has(threadId) || at < 0) return null;
+    const s = this.#byId.get(threadId);
+    if (!s || this.#hidden(s) || at < 0) return null;
     const r = await this.#api('GET', `/api/session/${enc(threadId)}/message/${enc(key.slice(0, at))}`);
     const part = ((r.data || r).content || []).find((c: any) => c?.type === 'tool' && c.id === key.slice(at + 1));
     const img = imageParts(part?.state?.content)[n];
@@ -374,12 +389,13 @@ export class OpencodeBridge extends EventEmitter {
   async lastTurn(id: string) { return (await this.history(id)).at(-1) || null; }
   async activity() {
     await this.ready();
-    return Object.fromEntries([...this.#byId.values()].filter((s) => !s.parentID).map((s) => [s.id, s.updatedAt]));
+    return Object.fromEntries([...this.#byId.values()].filter((s) => !s.parentID && !this.#hidden(s)).map((s) => [s.id, s.updatedAt]));
   }
   // Subagent runs and the context the last model call used.
   async meta(id: string) {
     await this.ready();
     const s = this.#byId.get(id);
+    if (s && this.#hidden(s)) throw new OpencodeError('삭제한 Agent입니다');
     let usage = null;
     const r = await this.#api('GET', `/api/session/${enc(id)}/message?order=desc&limit=10&type=assistant`).catch(() => null);
     const last = (r?.data || []).find((m: any) => m.tokens);
@@ -520,6 +536,12 @@ export class OpencodeBridge extends EventEmitter {
     };
     const [active, open, archived] = await Promise.all([this.#api('GET', '/api/session/active'), page(false), page(true)]);
     for (const info of [...open, ...archived]) this.#upsert(info);
+    this.#hiddenBots.clear();
+    for (const id of new Set([...this.#byId.values()].map(botOf))) {
+      if (!id) continue;
+      // A damaged or missing bot must not break project startup or turn its chats into project sessions.
+      try { prepareAgentHome(id); } catch { this.#hiddenBots.add(id); }
+    }
     const running = Object.keys(active.data || {});
     for (const id of running) { const s = this.#byId.get(id); if (s) { s.running = true; s.startedAt = s.updatedAt; } }
     // Only a running session can wait for an answer.
@@ -558,7 +580,7 @@ export class OpencodeBridge extends EventEmitter {
       p = this.#api('GET', `/api/session/${enc(id)}`).then(async (r) => {
         const s = this.#upsert(r.data || r);
         if (s.parentID) this.#tasksChanged(s.parentID);
-        else this.#notifyAll('thread/started', { thread: await this.#threadOf(s) });
+        else if (!this.#hidden(s)) this.#notifyAll('thread/started', { thread: await this.#threadOf(s) });
         return s;
       }, (e) => { console.warn('[opencode] 세션을 읽지 못했습니다:', id, e?.message || e); return null; }).finally(() => this.#fetching.delete(id));
       this.#fetching.set(id, p);
@@ -629,8 +651,10 @@ export class OpencodeBridge extends EventEmitter {
       const first = r?.data?.[0];
       if (first) s.preview = promptText(first).slice(0, PREVIEW_MAX);
     }
+    const botId = botOf(s);
     return {
       id: s.id, name: s.title, preview: s.preview, cwd: s.cwd, path: '', source: 'appServer', status: this.#status(s),
+      personal: !!botId, botId,
       createdAt: s.createdAt, updatedAt: s.updatedAt || s.createdAt, archived: s.archived, revert: await this.#revertOf(s), commands: [...s.shells.values()],
     };
   }
@@ -657,8 +681,61 @@ export class OpencodeBridge extends EventEmitter {
     const m = s.model || (await this.#defaultModel());
     return { thread: await this.#threadOf(s), model: m?.id, modelProvider: m?.providerID, reasoningEffort: m?.variant };
   }
+  #hidden(s: Sess) {
+    const id = botOf(this.#rootOf(s));
+    return id !== undefined && this.#hiddenBots.has(id);
+  }
+  #deleteBot(id: string) {
+    const sessions = [...this.#byId.values()].filter((s) => botOf(this.#rootOf(s)) === id);
+    const belongs = (threadId: string) => sessions.some((s) => s.id === threadId);
+    if ([...this.#botCalls.values()].includes(id) || sessions.some((s) => working(s) || s.turn || s.shells.size || s.compacting || s.inbox.size || s.results.size)
+      || [...this.#reqs.values()].some((r) => belongs(r.threadId)) || [...this.#asides.values()].some((a) => a.status === 'running' && belongs(a.threadId))) {
+      throw new OpencodeError('진행 중인 작업이나 응답 대기 중인 요청이 있는 Agent는 삭제할 수 없습니다');
+    }
+    hideBot(id);
+    this.#hiddenBots.add(id);
+    for (const c of this.#clients) for (const s of sessions) c.subs.delete(s.id);
+    // Remove the dashboard copies and unread badges, not the underlying OpenCode history.
+    for (const s of sessions) if (!s.parentID) this.#notifyAll('thread/deleted', { threadId: s.id });
+  }
+  async #newChat(bot: Bot) {
+    const [providerID, ...rest] = bot.model.split('/');
+    const r = await this.#api('POST', '/api/session', {
+      location: { directory: agentHome(bot.id) }, metadata: { omonitorAgent: bot.id },
+      ...(bot.model && { model: { providerID, id: rest.join('/'), ...(bot.effort && { variant: bot.effort }) } }),
+      permissions: ['shell', 'edit', 'external_directory', 'subagent'].map((action) => ({ action, resource: '*', effect: 'ask' })),
+    });
+    const s = this.#upsert(r.data || r);
+    if (botOf(s) !== bot.id || s.archived) throw new OpencodeError('Agent 전용 세션을 확인하지 못했습니다');
+    this.#notifyAll('thread/started', { thread: await this.#threadOf(s) });
+    return s;
+  }
+  async #openAgent({ botId = 'default', threadId, create = false }: AgentOpenParams) {
+    if (typeof create !== 'boolean' || (threadId !== undefined && (create || typeof threadId !== 'string' || !threadId))) {
+      throw new OpencodeError('Agent 대화 열기 요청을 확인하세요');
+    }
+    const bot = prepareAgentHome(botId);
+    this.#hiddenBots.delete(botId);
+    if (threadId !== undefined) {
+      const s = this.#byId.get(threadId);
+      if (!s || s.archived || botOf(s) !== botId) throw new OpencodeError('이 Agent의 대화를 찾지 못했습니다');
+      return s;
+    }
+    if (!create) {
+      const latest = [...this.#byId.values()].filter((s) => botOf(s) === botId && !s.archived)
+        .sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt)[0];
+      if (latest) return latest;
+      // Two devices may enter the same bot before its first session.created event arrives.
+      const pending = this.#openingAgent.get(botId);
+      if (pending) return pending;
+    }
+    const opening = this.#newChat(bot);
+    this.#openingAgent.set(botId, opening);
+    try { return await opening; }
+    finally { if (this.#openingAgent.get(botId) === opening) this.#openingAgent.delete(botId); }
+  }
   async #list(archived: boolean) {
-    const top = [...this.#byId.values()].filter((s) => !s.parentID && s.archived === archived);
+    const top = [...this.#byId.values()].filter((s) => !s.parentID && s.archived === archived && !this.#hidden(s));
     return Promise.all(top.map((s) => this.#threadOf(s)));
   }
 
@@ -856,7 +933,7 @@ export class OpencodeBridge extends EventEmitter {
       case 'session.deleted': this.#drop(s); return;
       case 'session.moved':
         s.cwd = d.location.directory;
-        if (!s.parentID) void this.#threadOf(s).then((thread) => this.#notifyAll('thread/started', { thread }));
+        if (!s.parentID && !this.#hidden(s)) void this.#threadOf(s).then((thread) => this.#notifyAll('thread/started', { thread }));
         return;
       case 'session.renamed':
         s.title = d.title || null;
@@ -897,7 +974,7 @@ export class OpencodeBridge extends EventEmitter {
         if (text == null) return;
         s.inbox.delete(d.inboxID);
         this.#item(s, 'item/completed', { type: 'userMessage', id: d.inboxID, status: 'completed', content: [{ type: 'text', text }] });
-        if (!s.title && !s.preview) { s.preview = text.slice(0, PREVIEW_MAX); s.previewRead = true; void this.#threadOf(s).then((thread) => this.#notifyAll('thread/started', { thread })); }
+        if (!s.title && !s.preview && !this.#hidden(s)) { s.preview = text.slice(0, PREVIEW_MAX); s.previewRead = true; void this.#threadOf(s).then((thread) => this.#notifyAll('thread/started', { thread })); }
         return;
       }
       case 'session.text.started': this.#part(s, d, 'agentMessage'); return;
@@ -980,7 +1057,7 @@ export class OpencodeBridge extends EventEmitter {
     const { top, subagent } = this.#askedIn(s);
     const file = FILE_ACTIONS.has(p.action);
     const resources: string[] = (p.resources || []).map(String);
-    const reason = [`${ACTION_KO[p.action] || p.action} 권한을 요청합니다`, p.message, p.save?.length && `'세션 동안 허용'을 누르면 opencode가 ${p.save.join(', ')} 규칙을 저장합니다`].filter(Boolean).join(' · ');
+    const reason = [`${ACTION_KO[p.action] || p.action} 권한을 요청합니다`, p.message, !personal(top) && p.save?.length && `'세션 동안 허용'을 누르면 opencode가 ${p.save.join(', ')} 규칙을 저장합니다`].filter(Boolean).join(' · ');
     const params = {
       threadId: top.id, turnId: top.turn?.id || '', itemId: p.source?.id || p.id, reason, ...(subagent && { subagent }),
       ...(file ? { changes: resources.map((path) => ({ path, kind: 'update', diff: '' })) } : { command: resources.join('\n') || p.action }),
@@ -1011,7 +1088,7 @@ export class OpencodeBridge extends EventEmitter {
     for (const c of this.#clients) if (c.subs.has(r.threadId)) this.#send(c, r.msg);
     const s = this.#byId.get(r.threadId);
     if (s) this.#pushStatus(s);
-    if (alert) this.emit('question', { threadId: r.threadId, requestId: r.id, ...alert });
+    if (alert && s && !this.#hidden(s)) this.emit('question', { threadId: r.threadId, requestId: r.id, ...alert });
   }
   #resolve(r: Req) {
     if (!this.#reqs.delete(r.id)) return;
@@ -1024,7 +1101,12 @@ export class OpencodeBridge extends EventEmitter {
     if (!r) return;
     const base = `/api/session/${enc(r.sessionId)}`;
     try {
-      if (r.kind === 'permission') await this.#api('POST', `${base}/permission/${enc(id)}/reply`, { decision: DECISION[result?.decision] || 'reject' });
+      if (r.kind === 'permission') {
+        const decision = DECISION[result?.decision] || 'reject';
+        // A saved approval can affect other sessions in the same OpenCode project.
+        const once = decision === 'always' && personal(this.#sess(r.threadId));
+        await this.#api('POST', `${base}/permission/${enc(id)}/reply`, { decision: once ? 'once' : decision });
+      }
       else {
         const answer = formAnswer(r.form, result);
         if (Object.keys(answer).length) await this.#api('POST', `${base}/form/${enc(id)}/reply`, { answer });
@@ -1061,13 +1143,25 @@ export class OpencodeBridge extends EventEmitter {
   // ── app-server requests ──
   async #call(c: BridgeClient, method: string, p: any): Promise<unknown> {
     const id = String(p.threadId || '');
+    const s = this.#byId.get(id);
+    const owner = s && botOf(this.#rootOf(s));
+    if (owner && method !== 'thread/unsubscribe' && method !== 'agent/open' && this.#hiddenBots.has(owner)) throw new OpencodeError('삭제한 Agent입니다');
+    // Cover the gap before a newly submitted operation appears in the event stream.
+    const botId = method === 'agent/open' ? (p.botId ?? 'default') : owner;
+    if (!botId) return this.#request(c, method, p, id);
+    const call = Symbol();
+    this.#botCalls.set(call, botId);
+    try { return await this.#request(c, method, p, id); }
+    finally { this.#botCalls.delete(call); }
+  }
+  async #request(c: BridgeClient, method: string, p: any, id: string): Promise<unknown> {
     switch (method) {
       case 'initialize': return { userAgent: `omonitor-opencode/${this.version}`, serverInfo: { name: 'opencode', version: this.version } };
       case 'thread/list': return { data: await this.#list(!!p.archived), nextCursor: null };
       // Every session lives in the server, so "loaded" means the ones the dashboard should follow right away.
       case 'thread/loaded/list': {
         const childParents = new Set([...this.#byId.values()].filter((s) => working(s) && s.parentID).map((s) => s.parentID));
-        return { data: [...this.#byId.values()].filter((s) => !s.parentID && (s.running || s.shells.size || childParents.has(s.id) || [...this.#reqs.values()].some((r) => r.threadId === s.id))).map((s) => s.id) };
+        return { data: [...this.#byId.values()].filter((s) => !s.parentID && !this.#hidden(s) && (s.running || s.shells.size || childParents.has(s.id) || [...this.#reqs.values()].some((r) => r.threadId === s.id))).map((s) => s.id) };
       }
       case 'model/list': return {
         data: (await this.#modelList()).filter((m: any) => m.enabled !== false).map((m: any) => ({
@@ -1094,6 +1188,33 @@ export class OpencodeBridge extends EventEmitter {
         })) };
       }
       case 'thread/resume': { const s = this.#sess(id); this.#subscribe(c, s); return this.#opened(s); }
+      case 'agent/list': {
+        const data = listBots();
+        const visible = new Set(data.map((bot) => bot.id));
+        this.#hiddenBots.clear();
+        for (const s of this.#byId.values()) {
+          const id = botOf(s);
+          if (id && !visible.has(id)) this.#hiddenBots.add(id);
+        }
+        return { data };
+      }
+      case 'agent/get': return { bot: getBot(p.botId) };
+      case 'agent/create': case 'agent/update': {
+        const bot = method === 'agent/create' ? createBot(p) : updateBot(p);
+        this.#notifyAll('agent/changed', { botId: bot.id });
+        return { bot };
+      }
+      case 'agent/delete': {
+        if (!isBotId(p.botId)) throw new OpencodeError('Agent ID가 올바르지 않습니다');
+        this.#deleteBot(p.botId);
+        this.#notifyAll('agent/changed', { botId: p.botId });
+        return {};
+      }
+      case 'agent/open': {
+        const s = await this.#openAgent(p);
+        this.#subscribe(c, s);
+        return this.#opened(s);
+      }
       case 'thread/unsubscribe': c.subs.delete(id); return {};
       case 'agent/message': {
         const s = this.#sess(id);
@@ -1130,7 +1251,7 @@ export class OpencodeBridge extends EventEmitter {
         if (!question) throw new OpencodeError('물어볼 내용을 입력하세요');
         return { aside: this.#aside(s, question) };
       }
-      case 'thread/aside/list': return { data: [...this.#asides.values()] };
+      case 'thread/aside/list': return { data: [...this.#asides.values()].filter((a) => { const s = this.#byId.get(a.threadId); return s && !this.#hidden(s); }) };
       case 'thread/aside/dismiss': { const a = this.#asides.get(String(p.asideId || '')); if (a) this.#dropAside(a); return {}; }
       // A model switch without an effort lets the server pick the new model's default variant.
       case 'thread/settings/update': {
