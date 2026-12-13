@@ -377,6 +377,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <div style="flex:1;min-height:0;display:flex">
 <div style="flex:1;min-width:0;display:flex;flex-direction:column;min-height:0">
 <sc-if value="{{ showTimeline }}" hint-placeholder-val="{{ true }}">
+<div class="mc-timeline">
 <div data-tl="1" onScroll="{{ onTlScroll }}" style="flex:1;overflow:auto;min-height:0">
 <div class="mc-conversation">
 <sc-if value="{{ selNotSubNote }}"><div style="border-radius:var(--r);background:var(--tint);padding:8px 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--fg2)"><span style="flex:1">구독하지 않은 세션이라 실시간 알림이 오지 않고, 승인 요청은 자동으로 거절됩니다.</span><button class="btn btn-secondary" onClick="{{ subscribeSel }}" style="min-height:36px;font-size:12.5px;color:var(--fg)">구독</button></div></sc-if>
@@ -386,6 +387,8 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-if value="{{ hasCmds }}"><div role="status" aria-label="실행 중인 명령" class="mc-live-command"><button data-press="row" onClick="{{ toggleCmds }}" aria-expanded="{{ cmdExpanded }}" title="{{ cmdHint }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;min-height:{{ cmdHeadH }};padding:0 8px;box-sizing:border-box;border-radius:var(--r-md);min-width:0" style-hover="background:var(--hover)"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ terminalIcon }}"></path></svg><span style="flex:none;font:600 13.5px var(--font-heading);color:var(--fg)">실행 중인 명령</span><span style="flex:none;font:500 12px var(--font-ui);color:var(--mc-muted)">{{ cmdCount }}</span><span style="flex:1;min-width:0;font:12px var(--mono);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ cmdPeek }}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ cmdRot }})"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{ cmdOpen }}"><div style="display:flex;flex-direction:column"><sc-if value="{{ cmdIdleNote }}"><div style="padding:0 8px 4px;font-size:12px;line-height:1.45;color:var(--fg3)">에이전트는 이 명령이 끝나기를 기다립니다. 끝나면 결과를 받아 이어서 작업합니다.</div></sc-if><sc-for list="{{ cmds }}" as="c"><div title="{{ c.command }}" style="display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-top:1px solid var(--line-soft)"><span style="font:12.5px/1.45 var(--mono);color:var(--fg);white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden">{{ c.command }}</span><span style="font-size:11.5px;color:var(--fg3)">{{ c.meta }}</span></div></sc-for></div></sc-if></div></sc-if>
 <sc-if value="{{ selItemsEmpty }}"><div style="padding:14px 0;font-size:13px;color:var(--fg3);text-align:center">아직 기록이 없습니다. 아래에서 첫 메시지를 보내세요.</div></sc-if>
 </div>
+</div>
+<button class="mc-to-bottom" type="button" data-press="btn" aria-label="맨 아래로" title="맨 아래로" onMouseDown="{{ keepComposerFocus }}" onClick="{{ toBottom }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"></path></svg></button>
 </div>
 </sc-if>
 <sc-if value="{{ phonePanel }}"><div style="flex:1;overflow:auto;min-height:0;padding:7px 10px">
@@ -1343,16 +1346,25 @@ class Component extends DCLogic {
     const um = this.state.umenu;
     if (um?.keyboard && this._umFocused !== um) document.querySelector('[data-umenu] button:not([disabled])')?.focus();
     this._umFocused = um;
-    const pin = () => {
-      const el = document.querySelector('[data-tl]');
-      if (!el || !this.stick) return;
-      this.pinning = true;
-      el.scrollTop = el.scrollHeight;
-      requestAnimationFrame(() => { this.pinning = false; });
-    };
-    pin();
+    this.pinTimeline();
     clearTimeout(this.pinT);
-    this.pinT = setTimeout(pin, 150);
+    this.pinT = setTimeout(this.pinTimeline, 150);
+  }
+  followTimeline() {
+    this.stick = true;
+    this.timelinePosition = null;
+  }
+  pinTimeline = () => this.syncTimeline(document.querySelector('[data-tl]'), true);
+  syncTimeline(el, pin = false) {
+    if (!el) { this.timelinePosition = null; return; }
+    const prev = this.timelinePosition;
+    const away = el.scrollHeight - el.scrollTop - el.clientHeight >= 24;
+    // A pin may beat the scroll event. A narrower pane can also move scrollTop without a user scroll.
+    if (away && prev?.el === el && prev.width === el.clientWidth && el.scrollTop < prev.top) this.stick = false;
+    if (!pin && !away) this.stick = true;
+    if (pin && this.stick) el.scrollTop = el.scrollHeight;
+    this.timelinePosition = { el, width: el.clientWidth, top: el.scrollTop };
+    el.toggleAttribute('data-away', away && !this.stick);
   }
 
   layout() { const w = this.state.w; return w < 700 ? 'phone' : w < 1100 ? 'tablet' : 'desktop'; }
@@ -1401,7 +1413,7 @@ class Component extends DCLogic {
       st.toast(images.length ? '/btw 질문에는 이미지를 붙일 수 없습니다' : '/btw 뒤에 물어볼 내용을 적어 주세요');
       return;
     }
-    if (q === null) this.stick = true;
+    if (q === null) this.followTimeline();
     const draft = this.draftOf(id);
     this.setDelivery(id, { sending: true });
     try {
@@ -1458,7 +1470,7 @@ class Component extends DCLogic {
     this.setState({ umenu: null });
     try { await this.store.revert(um.id, um.key); } catch { return; }
     this.restorePrompt(um.id, um);
-    this.stick = true;
+    this.followTimeline();
     this.setState((s) => ({ v: s.v + 1 }));
   }
   async forkAt(um) {
@@ -1706,7 +1718,7 @@ class Component extends DCLogic {
   }
   openSession(id, focus = true) {
     const st = this.store; const T = st?.T(id);
-    this.stick = true;
+    this.followTimeline();
     this.focusComposer(focus);
     // Back (button or edge swipe) returns to where the session was opened: the board, or the session list (the session
     // view with nothing selected). Moving between sessions keeps the original origin.
@@ -2446,14 +2458,9 @@ class Component extends DCLogic {
         openGit: () => { if (isPhone) return this.setState({ ptab: 'git' }); if (s.panels.right) this.togglePanel('right'); this.setState({ rtab: 'git' }); },
         // A phone header has room for the branch only; the path and the sync counts are in the Git tab.
         headCwd: !isPhone || !sel.hasGit, headSync: !isPhone,
-        onTlScroll: (e) => {
-          if (this.pinning) return;
-          const el = e.currentTarget;
-          const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-          if (gap < 60) this.stick = true;
-          else if (el.scrollTop < (this.lastTop ?? 0)) this.stick = false;
-          this.lastTop = el.scrollTop;
-        },
+        keepComposerFocus: (e) => e.preventDefault(),
+        toBottom: () => { this.followTimeline(); this.pinTimeline(); },
+        onTlScroll: (e) => this.syncTimeline(e.currentTarget),
         // Each phase is a card: a state ring (done / under way / not started), its name, a done/total pill and a progress bar.
         todoPhases: (todo?.phases || []).map((p) => {
           const done = p.tasks.filter((t) => t.status === 'completed').length, total = p.tasks.filter((t) => t.status !== 'abandoned').length;
@@ -2495,6 +2502,7 @@ class Component extends DCLogic {
           threadId: T.id, draft: this.draftOf(T.id), draftRev: this.draftRevs.get(T.id) || 0, onDraft: (id, d) => this.saveDraft(id, d), patchDraftImage: (id, imgId, patch) => this.patchDraftImage(id, imgId, patch),
           takeFocus: () => { const w = this.wantFocus; this.wantFocus = false; return w; },
           phone: isPhone, offline: connState !== 'open', delivery: this.deliveries.get(T.id),
+          onResize: this.pinTimeline, activityCode: live?.code,
           onChecked: () => this.setDelivery(T.id, null),
           onSend: (text, images) => this.sendDraft(T.id, text, images),
           onUpload: st.c.backend?.upload ? (file) => st.upload(file) : null, imageFiles: S.imageFiles,

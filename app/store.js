@@ -172,12 +172,12 @@ export function commandsView(T, now) {
     meta: [c.startedAt ? `${dur(now - c.startedAt)}째` : '', c.by, c.cwd && c.cwd !== T.cwd ? shortPath(c.cwd) : ''].filter(Boolean).join(' · '),
   }));
 }
-// The running turn's current step and how long it has lasted, for the timeline's live row and the composer.
+// The running turn's current step and how long it has lasted, shown once above the composer.
 export function liveStatus(T, now) {
   const turn = currentTurn(T);
   if (!turn || T.status?.type !== 'active') return null;
   const [label, code] = activity(T);
-  return { turnId: turn.id, label, code, elapsed: turn.phaseAt ? dur(now - turn.phaseAt) : '' };
+  return { label, code, elapsed: turn.phaseAt ? dur(now - turn.phaseAt) : '' };
 }
 export function columnOf(T, reqs) {
   if (T.archived) return 'archived';
@@ -391,11 +391,10 @@ const skillView = (i, names, key) => ({ key, isSkill: true, text: names.join(', 
 // Everything between two messages (thoughts, commands, edits, reads, skill loads, other tool calls) folds into one
 // summary row, as opencode2's terminal does at its default verbosity ("3 commands, 1 edit, 2 thoughts, 4 reads"), so
 // the answers read without the work in between. As there, the row counts finished steps in that order, and a running
-// step shows only as the row's pulse (the turn's live row names it); compactions stand alone. Unlike there, failed,
+// step shows only as the row's pulse (the composer names it); compactions stand alone. Unlike there, failed,
 // refused and interrupted steps are counted in red: exploring commands exit non-zero all the time (grep with no
 // match), but a real failure must not vanish. `open` maps the summary rows the user expanded (by key).
 const STEP_ORDER = ['명령', '수정', '생각', '읽기', '도구'];
-const STEP_BUSY = { 명령: '명령 실행 중…', 수정: '파일 수정 중…', 생각: '생각 중…', 읽기: '읽는 중…', 도구: '도구 호출 중…' };
 const EDIT_TOOLS = new Set(['edit', 'write', 'patch', 'apply_patch', 'multiedit']);
 const stepKind = (v) => (v.isCmd ? '명령' : v.isFile || EDIT_TOOLS.has(v.tool) ? '수정' : v.isReason ? '생각'
   : v.isSkill || v.tool === 'read' ? '읽기' : v.isTool || v.isTodo ? '도구' : '');
@@ -405,11 +404,11 @@ function stepsView(run) {
   const tally = (labels, of) => labels.map((label) => [label, done.filter((v) => of(v) === label).length]).filter(([, n]) => n);
   const counts = tally(STEP_ORDER, stepKind).map(([label, n]) => `${label} ${n}개`).join(' · ');
   const problems = tally(['실패', '거절', '중단'], problemOf).map(([label, n]) => `${label} ${n}`).join(' · ');
-  return { text: counts || (busy ? STEP_BUSY[stepKind(busy)] : ''), live: !!busy, hasFails: !!problems, fails: problems };
+  return { text: counts || (busy ? busy.tool || stepKind(busy) : ''), live: !!busy, hasFails: !!problems, fails: problems };
 }
 // A turn's rows are kept between renders: the timeline is rebuilt every second and on every streamed token, and the
 // rows change only with the turn's items, status, place, error, end time, the steps opened in it, or the day (the time
-// row drops its date today). The live row is the one part that moves each second, so it is added outside.
+// row drops its date today).
 const turnRowsMemo = new WeakMap();
 function turnRows(u, ti, open, now, day) {
   const at = u.lastAt || toMs(u.completedAt), err = u.error?.message;
@@ -455,13 +454,10 @@ const RESULT_STATE = {
 };
 export function viewItems(T, now = Date.now(), open = {}) {
   const out = [];
-  const live = liveStatus(T, now);
   const day = new Date(now).toDateString();
   (T.turns || []).forEach((u, ti) => {
     const rows = turnRows(u, ti, open, now, day);
-    out.push(...rows.head);
-    if (live?.turnId === u.id) out.push({ key: `live-${u.id}`, isLive: true, text: live.label, code: live.code, hasCode: !!live.code, meta: live.elapsed });
-    out.push(...rows.tail);
+    out.push(...rows.head, ...rows.tail);
   });
   return out;
 }
@@ -501,7 +497,7 @@ function viewItem(i) {
     }
     case 'mcpToolCall': return { ...base, isTool: true, text: `${i.server}.${i.tool}`, result: (i.result?.content || []).map((c) => c.text).join('\n') };
     case 'webSearch': return { ...base, isTool: true, text: `웹 검색 · ${i.query || ''}` };
-    case 'contextCompaction': return { ...base, isCompact: true, text: base.live ? '컨텍스트 압축 중…' : '컨텍스트를 압축했습니다' };
+    case 'contextCompaction': return { ...base, isCompact: true, text: base.live ? '컨텍스트 압축' : '컨텍스트를 압축했습니다' };
     case 'subagentResult': {
       const [label, fg, bg] = RESULT_STATE[i.state] || RESULT_STATE.completed;
       return { ...base, isResult: true, agent: i.agent || '서브에이전트', text: i.description || '', hasDesc: !!i.description, childId: i.childId || '', resultLabel: label, resultFg: fg, resultBg: bg };

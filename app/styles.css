@@ -411,6 +411,18 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-tasks { display:flex; flex-direction:column; margin-bottom:10px }
 .mc .mc-task-head { display:flex; align-items:center; gap:7px; min-height:36px; padding:0 7px }
 .mc .mc-task-count { color:var(--mc-muted); font-size:12px; flex:none }
+.mc .mc-timeline { flex:1; min-height:0; position:relative; display:flex; flex-direction:column }
+.mc .mc-to-bottom {
+  all:unset; display:none; place-items:center; position:absolute; z-index:3;
+  bottom:6px; left:50%; margin-left:-22px; width:44px; height:44px; cursor:pointer;
+}
+.mc [data-tl][data-away]+.mc-to-bottom { display:grid }
+.mc .mc-to-bottom .mc-symbol {
+  width:36px; height:36px; padding:8px; color:var(--fg); stroke-width:2;
+  border-radius:50%; background:var(--bg2); border:1px solid var(--line2); box-shadow:var(--mc-shadow),var(--shadow-md);
+}
+.mc .mc-to-bottom:hover .mc-symbol { color:var(--acc-fg); border-color:var(--line3) }
+.mc .mc-to-bottom:focus-visible .mc-symbol { outline:2px solid var(--acc); outline-offset:2px }
 .mc .mc-conversation {
   max-width:880px; margin:0 auto; padding:10px clamp(14px,1.75vw,28px) 20px;
   display:flex; flex-direction:column; gap:var(--mc-gap); box-sizing:border-box;
