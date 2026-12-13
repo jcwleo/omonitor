@@ -1,6 +1,7 @@
 // SessionClient — the only thing the UI talks to. MockClient (app/mock-client.js) and RealClient
 // below implement the same contract, so swapping them needs no UI change.
 import type { RequestId, RpcNotification, ServerRequest, Skill, InitializeParams, Turn, AgentTask, OpenResult, OpencodeVersion, OpencodeUpdateResult, OmonitorVersion, OmonitorUpdateResult, PlanUsage, UsageAuthState, UsageLogin, UsageProvider, GitSummary } from './protocol';
+import type { UnreadSnapshot } from '../unread';
 
 export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed';
 export interface ConnectionEvent { state: ConnectionState; attempt?: number; retryInMs?: number; reconnected?: boolean }
@@ -31,6 +32,8 @@ export interface SessionClient {
     meta(threadId: string): Promise<{ agents: AgentTask[]; usage: { used: number; window: number } | null }>;
     /** Relays a question or approval to the backend's Web Push, which drops repeats from other open dashboards. */
     pushRequest(body: { threadId: string; requestId: string | number; kind: 'question' | 'approval'; title: string; body: string }): Promise<{ sent: number }>;
+    unread(): Promise<UnreadSnapshot>;
+    markRead(threadId: string, notificationId: number): Promise<UnreadSnapshot>;
     /** Claude and ChatGPT plan usage of omonitor's own logins. */
     usage(): Promise<PlanUsage>;
     /** Usage logins, one per provider; tokens never reach the browser. */
@@ -109,6 +112,16 @@ export class RealClient implements SessionClient {
     },
     pushRequest: async (body: { threadId: string; requestId: string | number; kind: 'question' | 'approval'; title: string; body: string }): Promise<{ sent: number }> => {
       const r = await fetch('/api/push/request', { method: 'POST', headers: { ...this.hdr(), 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
+    },
+    unread: async (): Promise<UnreadSnapshot> => {
+      const r = await fetch('/api/push/unread', { headers: this.hdr(), cache: 'no-store' });
+      if (!r.ok) throw new Error(await r.text());
+      return r.json();
+    },
+    markRead: async (threadId: string, notificationId: number): Promise<UnreadSnapshot> => {
+      const r = await fetch('/api/push/read', { method: 'POST', headers: { ...this.hdr(), 'content-type': 'application/json' }, body: JSON.stringify({ threadId, notificationId }) });
       if (!r.ok) throw new Error(await r.text());
       return r.json();
     },

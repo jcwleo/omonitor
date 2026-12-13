@@ -165,8 +165,9 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 
 <sc-if value="{{ connBanner }}"><div style="animation:mcDrop var(--dur) var(--ease-out);flex:none;display:flex;align-items:center;gap:7px;padding:6px 10px;background:var(--warn-tint);border-bottom:1px solid var(--warn-line);font-size:12.5px;color:var(--fg)"><span style="width:7px;height:7px;border-radius:50%;background:var(--warn);animation:mcPulse 1.2s infinite"></span><span style="flex:1;min-width:0">{{ connText }}</span><button class="btn btn-secondary" onClick="{{ reconnectNow }}" style="font-size:12.5px;padding:3px 7px;min-height:32px;color:var(--fg)">지금 다시 연결</button></div></sc-if>
 
-<sc-if value="{{ notPhone }}" hint-placeholder-val="{{ true }}">
-<div class="mc-head">
+<sc-if value="{{ showNav }}" hint-placeholder-val="{{ true }}">
+<div class="{{ navClass }}">
+<sc-if value="{{ notPhone }}">
 <div class="mc-brand"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2"><g transform="rotate(-34 16 16)"><ellipse cx="11" cy="16" rx="5" ry="11"></ellipse><ellipse cx="16" cy="16" rx="5" ry="11"></ellipse><ellipse cx="21" cy="16" rx="5" ry="11"></ellipse></g></svg>omonitor</div>
 <nav class="mc-navigation" aria-label="주요 화면">
 <sc-for list="{{ tabs }}" as="t"><button type="button" data-press="btn" onClick="{{ t.onTap }}" title="{{ t.title }}" aria-current="{{ t.current }}">
@@ -176,42 +177,42 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-if value="{{ t.selected }}"><span class="mc-indicator" style="view-transition-name:mc-seg"></span></sc-if>
 </button></sc-for>
 </nav>
+</sc-if>
+<sc-if value="{{ isPhone }}">
+<button class="mc-open-drawer" data-press="btn" type="button" onClick="{{ openDrawer }}" aria-label="{{ prefsTitle }}" data-news="{{ updateDot }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+<span class="mc-phone-title">{{ phoneTitle }}<small>{{ phoneCount }}</small></span>
+</sc-if>
 <div class="mc-tools">
-<sc-if value="{{ usageInline }}"><button type="button" class="mc-usage" onClick="{{ toggleUsage }}" aria-expanded="{{ usageExpanded }}" aria-label="{{ usageHint }}">
-<sc-for list="{{ usageAccts }}" as="u"><span class="mc-usage-group" title="{{ u.title }}"><strong>{{ u.name }}</strong><sc-if value="{{ u.hasError }}">{{ u.errShort }}</sc-if>
-<sc-for list="{{ u.wins }}" as="w"><span class="mc-meter"><span>{{ w.label }} <b style="color:var(--fg);font-weight:500">{{ w.pct }}</b></span><i><span style="background:{{ w.color }};scale:{{ w.frac }} 1"></span></i></span></sc-for></span></sc-for>
-<svg class="mc-symbol" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;transform:rotate({{ usageRot }})"><path d="m6 9 6 6 6-6"></path></svg>
+<sc-if value="{{ hasLimits }}"><button type="button" class="mc-usage" onClick="{{ toggleUsage }}" aria-expanded="{{ usageExpanded }}" aria-label="{{ usageHint }}">
+<sc-for list="{{ usageAccts }}" as="u"><span class="mc-usage-group" title="{{ u.title }}">
+<svg class="mc-plan-logo" role="img" aria-label="{{ u.name }}" data-provider="{{ u.provider }}" viewBox="0 0 24 24"><path d="{{ u.logo }}"></path></svg>
+<sc-if value="{{ u.hasError }}"><span class="mc-usage-error">{{ u.errShort }}</span></sc-if>
+<sc-for list="{{ u.wins }}" as="w"><span class="mc-meter"><span>{{ w.short }}</span><b style="color:{{ w.ink }}">{{ w.pct }}</b><span class="mc-reset">{{ w.remaining }}</span></span></sc-for>
+</span></sc-for>
 </button></sc-if>
+<sc-if value="{{ notPhone }}">
 <span role="status" title="{{ connLabel }}" aria-label="{{ connLabel }}" style="display:flex;align-items:center;gap:6px;white-space:nowrap;padding:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:{{ connDot }}"></span>{{ headConn }}</span>
-<button data-press="btn" onClick="{{ openPalette }}" title="세션 이동 · 명령 실행 (⌘K)" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;box-sizing:border-box;border-radius:var(--r-md);gap:8px;padding:0 6px 0 10px;border:1px solid var(--line);background:var(--tint);color:var(--fg3)" style-hover="color:var(--fg2);border-color:var(--line2)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg><span>검색</span><span style="font:11.5px var(--mono);padding:1px 5px;border-radius:5px;background:var(--sel);color:var(--fg2)">⌘K</span></button>
-<button data-press="btn" type="button" onClick="{{ reloadPage }}" title="페이지 새로고침" aria-label="페이지 새로고침" style="all:unset;cursor:pointer;flex:none;width:34px;height:34px;display:grid;place-items:center;box-sizing:border-box;border-radius:var(--r-md);color:var(--fg2)" style-hover="background:var(--hover);color:var(--fg)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><path d="M20 7v5h-5"></path><path d="M20 12a8 8 0 1 0-2.3 5.7M20 7l-2.3-2.7"></path></svg></button>
+</sc-if>
+<button class="mc-bell" type="button" data-press="btn" onClick="{{ openNotices }}" aria-label="{{ noticeTitle }}" title="{{ noticeTitle }}" aria-haspopup="dialog" aria-expanded="{{ noticeExpanded }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ bellIcon }}"></path></svg><sc-if value="{{ hasNotices }}"><span data-urgent="{{ noticeUrgent }}">{{ noticeBadge }}</span></sc-if></button>
+<sc-if value="{{ notPhone }}">
+<button class="mc-nav-search" data-press="btn" onClick="{{ openPalette }}" aria-label="세션 이동 · 명령 실행 (⌘K)" title="세션 이동 · 명령 실행 (⌘K)" style="all:unset;cursor:pointer;display:flex;align-items:center;min-height:34px;box-sizing:border-box;border-radius:var(--r-md);gap:8px;padding:0 6px 0 10px;border:1px solid var(--line);background:var(--tint);color:var(--fg3)" style-hover="color:var(--fg2);border-color:var(--line2)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg><span>검색</span><span style="font:11.5px var(--mono);padding:1px 5px;border-radius:5px;background:var(--sel);color:var(--fg2)">⌘K</span></button>
+</sc-if>
+<sc-if value="{{ navReload }}"><button class="mc-reload" data-press="btn" type="button" onClick="{{ reloadPage }}" title="페이지 새로고침" aria-label="페이지 새로고침"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5 M20 12a8 8 0 1 0-2.3 5.7M20 7l-2.3-2.7"></path></svg></button></sc-if>
+<sc-if value="{{ notPhone }}">
 <button data-press="btn" type="button" onClick="{{ togglePrefs }}" title="{{ prefsTitle }}" aria-label="{{ prefsTitle }}" data-news="{{ updateDot }}" style="all:unset;cursor:pointer;position:relative;flex:none;width:34px;height:34px;display:grid;place-items:center;box-sizing:border-box;border-radius:var(--r-md);color:var(--fg2);background:{{ prefsBg }}" style-hover="background:var(--hover);color:var(--fg)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><path d="M4 7h10"></path><path d="M18 7h2"></path><path d="M4 17h4"></path><path d="M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
-<button class="btn btn-primary" onClick="{{ openNew }}" style="font-size:13px;min-height:34px;padding:0 12px 0 9px;gap:5px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>새 세션</button>
+<button class="btn btn-primary" onClick="{{ openNew }}" aria-label="새 세션" title="새 세션" style="font-size:13px;min-height:34px;padding:0 12px 0 9px;gap:5px"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg><span>새 세션</span></button>
+</sc-if>
 </div>
 </div>
-<sc-if value="{{ usageRow }}"><div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 10px 5px 14px;border-bottom:1px solid var(--line-soft);font-size:12.5px;color:var(--fg2)"><sc-for list="{{ usageAccts }}" as="u"><span title="{{ u.title }}" aria-label="{{ u.title }}" style="display:flex;align-items:center;gap:8px;min-height:26px;padding:0 10px;box-sizing:border-box;border-radius:999px;background:var(--tint);white-space:nowrap;cursor:default"><span style="color:var(--fg);font-weight:500">{{ u.name }}</span><sc-if value="{{ u.hasError }}"><span style="color:var(--fg3)">{{ u.errShort }}</span></sc-if><sc-for list="{{ u.wins }}" as="w"><span style="display:flex;align-items:center;gap:5px"><span style="font-size:11.5px;color:var(--fg3)">{{ w.label }}</span><span aria-hidden="true" style="position:relative;flex:none;width:28px;height:4px;border-radius:999px;background:var(--line2);overflow:hidden"><span style="position:absolute;inset:0;border-radius:inherit;background:{{ w.color }};transform-origin:left center;scale:{{ w.frac }} 1;transition:scale var(--dur-slow) var(--ease-out)"></span></span><span style="font:11.5px var(--mono);color:var(--fg)">{{ w.pct }}</span><sc-if value="{{ w.hasLeft }}"><span style="display:flex;align-items:center;gap:3px;font-size:11.5px;color:var(--fg3);font-variant-numeric:tabular-nums"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{{ w.left }}</span></sc-if></span></sc-for></span></sc-for></div></sc-if>
 </sc-if>
 
-<sc-if value="{{ phoneTop }}">
-<div class="mc-phone-head" style="flex:none;display:flex;align-items:center;gap:2px;padding:max(4px, env(safe-area-inset-top)) 4px 2px">
-<button data-press="btn" type="button" onClick="{{ openDrawer }}" aria-label="{{ prefsTitle }}" data-news="{{ updateDot }}" style="all:unset;cursor:pointer;position:relative;width:44px;height:44px;display:grid;place-items:center;color:var(--fg)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path></svg></button>
-<span style="font:650 17px/1 var(--font-heading)">{{ phoneTitle }}</span>
-<span style="font:12px var(--font-ui);color:{{ phoneCountColor }};margin-left:4px">{{ phoneCount }}</span>
-<button data-press="btn" type="button" onClick="{{ reloadPage }}" title="페이지 새로고침" aria-label="페이지 새로고침" style="all:unset;cursor:pointer;flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--fg2)" style-hover="background:var(--hover)"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M20 7v5h-5"></path><path d="M20 12a8 8 0 1 0-2.3 5.7M20 7l-2.3-2.7"></path></svg></button>
-<sc-if value="{{ vBoard }}">
-<button class="mc-phone-action" data-press="btn" onClick="{{ toggleGroup }}" aria-pressed="{{ groupPressed }}" aria-label="프로젝트별" style="margin-left:auto;color:{{ groupFg }}">
-<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
-<span>프로젝트별</span></button>
-<button class="mc-phone-action" data-press="btn" onClick="{{ toggleAllC }}" aria-label="{{ allCLabel }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ allCIcon }}"></path></svg><span>{{ allCLabel }}</span></button>
-<button class="mc-phone-action" data-press="btn" onClick="{{ toggleSelMode }}" style="color:{{ selModeFg }}">{{ selModeShort }}</button>
-</sc-if>
-</div>
-<sc-if value="{{ phoneUsage }}"><button type="button" class="mc-usage" onClick="{{ toggleUsage }}" aria-expanded="{{ usageExpanded }}" aria-label="{{ usageHint }}">
-<sc-for list="{{ usageAccts }}" as="u"><span class="mc-usage-group"><strong>{{ u.name }}</strong><sc-if value="{{ u.hasError }}">{{ u.errShort }}</sc-if>
-<sc-for list="{{ u.wins }}" as="w"><span class="mc-meter"><span>{{ w.label }} <b style="color:var(--fg);font-weight:500">{{ w.pct }}</b></span><i><span style="background:{{ w.color }};scale:{{ w.frac }} 1"></span></i></span></sc-for></span></sc-for>
-</button></sc-if>
-<sc-if value="{{ hasUsage }}"><div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;padding:0 14px 6px;font-size:12px;color:var(--fg2)"><sc-for list="{{ usageAccts }}" as="u"><span aria-label="{{ u.title }}" style="display:flex;align-items:center;gap:7px;min-height:22px;white-space:nowrap"><span style="color:var(--fg);font-weight:500">{{ u.name }}</span><sc-if value="{{ u.hasError }}"><span style="color:var(--fg3)">{{ u.errShort }}</span></sc-if><sc-for list="{{ u.wins }}" as="w"><span style="display:flex;align-items:center;gap:4px"><span style="font-size:11.5px;color:var(--fg3)">{{ w.label }}</span><span aria-hidden="true" style="position:relative;flex:none;width:22px;height:4px;border-radius:999px;background:var(--line2);overflow:hidden"><span style="position:absolute;inset:0;border-radius:inherit;background:{{ w.color }};transform-origin:left center;scale:{{ w.frac }} 1;transition:scale var(--dur-slow) var(--ease-out)"></span></span><span style="font:11.5px var(--mono);color:var(--fg)">{{ w.pct }}</span><sc-if value="{{ w.hasLeft }}"><span style="display:flex;align-items:center;gap:3px;font-size:11.5px;color:var(--fg3);font-variant-numeric:tabular-nums"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{{ w.left }}</span></sc-if></span></sc-for></span></sc-for></div></sc-if>
-</sc-if>
+<sc-if value="{{ usageDetails }}"><div class="mc-limits">
+<sc-for list="{{ usageAccts }}" as="u"><div>
+<strong title="{{ u.planLabel }}"><svg class="mc-plan-logo" role="img" aria-label="{{ u.name }}" data-provider="{{ u.provider }}" viewBox="0 0 24 24"><path d="{{ u.logo }}"></path></svg>{{ u.plan }}</strong>
+<sc-if value="{{ u.hasError }}"><span class="mc-limit-error">{{ u.error }}</span></sc-if>
+<sc-for list="{{ u.details }}" as="w"><div class="mc-limit-line"><span>{{ w.label }}</span><span style="color:{{ w.ink }}">{{ w.pct }}</span><span>{{ w.reset }}</span></div></sc-for>
+</div></sc-for>
+</div></sc-if>
 
 <sc-if value="{{ boardChips }}"><div class="mc-board-tools">
 <div data-chips="1" role="group" aria-label="프로젝트" onWheel="{{ chipWheel }}" style="flex:1;min-width:0;position:relative;display:flex;gap:4px;overflow-x:auto">
@@ -219,6 +220,13 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-for list="{{ projChips }}" as="p"><button data-press="btn" type="button" onClick="{{ p.onTap }}" aria-pressed="{{ p.on }}" title="{{ p.title }}" style="all:unset;cursor:pointer;flex:none;display:flex;align-items:center;gap:6px;min-height:{{ chipH }};padding:0 10px;box-sizing:border-box;border-radius:999px;border:1px solid {{ p.bd }};background:{{ p.bg }};color:{{ p.fg }}" style-hover="color:var(--fg)"><sc-if value="{{ p.hasDot }}"><span style="width:6px;height:6px;border-radius:50%;flex:none;background:{{ p.dot }}"></span></sc-if><span style="font:500 12.5px var(--font-ui);white-space:nowrap">{{ p.name }}</span><span style="font-size:11.5px;color:var(--mc-muted)">{{ p.count }}</span></button></sc-for>
 </div>
 <sc-if value="{{ boardFoldable }}"><button data-press="btn" type="button" onClick="{{ boardFoldAll }}" title="{{ boardFoldTitle }}" style="all:unset;cursor:pointer;flex:none;display:flex;align-items:center;gap:5px;min-height:{{ chipH }};padding:0 8px;box-sizing:border-box;border-radius:var(--r-md);font-size:12.5px;color:var(--fg2);white-space:nowrap" style-hover="background:var(--hover);color:var(--fg)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="{{ boardFoldIcon1 }}"></path><path d="{{ boardFoldIcon2 }}"></path></svg>{{ boardFoldLabel }}</button></sc-if>
+<sc-if value="{{ isPhone }}"><div class="mc-board-actions">
+<button class="mc-phone-action" data-press="btn" onClick="{{ toggleGroup }}" aria-pressed="{{ groupPressed }}" aria-label="프로젝트별" style="color:{{ groupFg }}">
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span>프로젝트별</span></button>
+<button class="mc-phone-action" data-press="btn" onClick="{{ toggleAllC }}" aria-label="{{ allCLabel }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ allCIcon }}"></path></svg><span>{{ allCLabel }}</span></button>
+<button class="mc-phone-action" data-press="btn" onClick="{{ toggleSelMode }}" style="color:{{ selModeFg }}">{{ selModeShort }}</button>
+</div></sc-if>
 <sc-if value="{{ notPhone }}"><div class="mc-board-actions">
 <button type="button" class="mc-filter" onClick="{{ toggleGroup }}" aria-pressed="{{ groupPressed }}" title="보드를 프로젝트별로 묶기" style="background:{{ groupBg }};color:{{ groupFg }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z M3 13l9 5 9-5"></path></svg>프로젝트별</button>
 <button type="button" class="mc-filter" onClick="{{ toggleSelMode }}" style="background:{{ selModeBg }};color:{{ selModeFg }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"></rect><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>{{ selModeLabel }}</button>
@@ -371,6 +379,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-if value="{{ headKeys }}"><span title="이전·다음 세션" style="font:12px var(--mono);color:var(--fg3);white-space:nowrap;padding:0 4px">⌥↑ ⌥↓ 세션</span></sc-if>
 <sc-if value="{{ selNotSub }}"><span style="font-size:12px;color:var(--fg3);border-radius:999px;background:var(--tint);padding:3px 9px;white-space:nowrap">구독 안 함</span></sc-if>
 <span style="display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:4px 7px;white-space:nowrap;color:{{ sel.ink }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24" style="animation:{{ sel.rotate }}"><path d="{{ sel.icon }}"></path></svg>{{ sel.statusLabel }}</span>
+<sc-if value="{{ isPhone }}"><button class="mc-bell" type="button" data-press="btn" onClick="{{ openNotices }}" aria-label="{{ noticeTitle }}" aria-haspopup="dialog" aria-expanded="{{ noticeExpanded }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ bellIcon }}"></path></svg><sc-if value="{{ hasNotices }}"><span data-urgent="{{ noticeUrgent }}">{{ noticeBadge }}</span></sc-if></button></sc-if>
 <button data-press="btn" onClick="{{ openMenu }}" title="세션 관리" style="all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;color:var(--fg2)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
 </div>
 <sc-if value="{{ isPhone }}"><div class="mc-panel-tabs"><sc-for list="{{ ptabs }}" as="t"><button type="button" data-press="btn" onClick="{{ t.onTap }}" aria-pressed="{{ t.active }}">{{ t.label }}<span>{{ t.count }}</span></button></sc-for></div></sc-if>
@@ -482,6 +491,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <button class="mc-option" data-press="row" onClick="{{ clearProjectFilter }}" style="background:{{ allProjBg }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"></path></svg>전체</button>
 <sc-for list="{{ projects }}" as="p"><button class="mc-option" data-press="row" onClick="{{ p.onTap }}" style="background:{{ p.bg }};color:{{ p.fg }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="mc-truncate">{{ p.name }}</span><small>{{ p.count }}</small></button></sc-for>
 <div class="mc-section-label">설정</div>
+<sc-if value="{{ drawerReload }}"><button class="mc-option" type="button" onClick="{{ reloadPage }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5 M20 12a8 8 0 1 0-2.3 5.7M20 7l-2.3-2.7"></path></svg>페이지 새로고침</button></sc-if>
 <sc-if value="{{ isIPad }}"><label class="mc-enter-pref"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 5v10H4m5-5-5 5 5 5"></path></svg>Enter로 전송<small>{{ enterHint }}</small><input type="checkbox" role="switch" aria-label="Enter로 전송" checked="{{ ipadEnterSends }}" onChange="{{ changeEnter }}"></label></sc-if>
 <button class="mc-option" data-press="row" type="button" onClick="{{ openThemePick }}" aria-haspopup="dialog"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 3v18 M15 7v10 M18 10v4"></path></svg>테마<small>{{ themeLabel }}</small><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></svg></button>
 <div class="mc-rule"></div>
@@ -603,6 +613,27 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 </div>
 </sc-if>
 
+<sc-if value="{{ noticesOpen }}">
+<div class="mc-notice-backdrop" onClick="{{ closeNotices }}" style="padding-top:{{ prefsTop }}">
+<section class="mc-notices" role="dialog" aria-modal="true" aria-label="알림 센터" onClick="{{ stop }}">
+<div class="mc-form-head">알림 센터<sc-if value="{{ hasNotices }}"><small>미확인 {{ noticeCount }}건</small></sc-if>
+<button class="mc-dismiss" type="button" aria-label="알림 센터 닫기" onClick="{{ closeNotices }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6 6 18"></path></svg></button></div>
+<div class="mc-notice-list">
+<sc-if value="{{ noticeEmpty }}"><div class="mc-notice-empty" role="status">{{ noticeEmpty }}</div></sc-if>
+<sc-for list="{{ notices }}" as="n">
+<button class="mc-notice" type="button" data-press="row" onClick="{{ n.open }}">
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24" style="color:{{ n.ink }}"><path d="{{ n.icon }}"></path></svg>
+<span class="mc-notice-text">
+<span class="mc-notice-info"><b style="color:{{ n.ink }}">{{ n.label }}</b><span>{{ n.project }}</span><time>{{ n.time }}</time></span>
+<strong>{{ n.name }}</strong><span class="mc-notice-body">{{ n.body }}</span>
+</span>
+</button>
+</sc-for>
+</div>
+</section>
+</div>
+</sc-if>
+
 <sc-if value="{{ prefsOpen }}">
 <div onClick="{{ closePrefs }}" style="position:absolute;inset:0;z-index:45">
 <div class="mc-settings" onClick="{{ stop }}" style="animation:mcPop var(--dur) var(--ease-out);transform-origin:100% 0;position:absolute;top:{{ prefsTop }};max-height:calc(100% - {{ prefsTop }} - 12px);overflow:auto;right:10px;width:304px;padding:6px;box-sizing:border-box;background:var(--bg2);border:1px solid var(--line2);border-radius:13px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column">
@@ -704,6 +735,11 @@ const FOLD_IN = ['m7 20 5-5 5 5', 'm7 4 5 5 5-5'], FOLD_OUT = ['m7 15 5 5 5-5', 
 // for an answer or approval.
 const tabIcon = (wait) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#22271f'/><g transform='rotate(-34 32 32)' fill='none' stroke='#e1f1bf' stroke-width='4.2'><ellipse cx='23' cy='32' rx='10' ry='19.5'/><ellipse cx='32' cy='32' rx='10' ry='19.5'/><ellipse cx='41' cy='32' rx='10' ry='19.5'/></g>${wait ? "<circle cx='50' cy='14' r='9' fill='#f2c46a' stroke='#22271f' stroke-width='3'/>" : ''}</svg>`)}`;
 const TAB_ICON = { ok: tabIcon(false), wait: tabIcon(true) };
+// Simplified from Simple Icons 13.21.0 (claude.svg and openai.svg); no remote icon requests.
+const PLAN_LOGOS = {
+  claude: 'M4.7 16 9.4 13.3 9.4 13 1.1 12.6 .5 12.5 0 11.8 .1 11.4 .5 11.1 9.1 11.8 9.5 11.8 9.6 11.6 2.4 6.7 2 6.2 1.8 5.2 2.5 4.5 3.6 4.6 9.3 8.9 9.4 8.8 5.8 2.5 5.6 1.9 5.5 1.1 6.3 .1 6.7 0 7.7 .1 8.1 .5 9.7 4.1 11.7 8.1 12.1 9.2 12.2 9.2 12.9 1.8 13.3 .8 14 .4 14.6 .6 15.1 1.3 13.8 8.5 14 8.5 14.3 8.2 16.9 4.8 18.5 3.1 19 2.7 20.1 2.7 20.8 3.8 20.5 5 17.3 9.2 16.5 10.5 16.8 10.6 23 9.4 23.8 9.8 23.9 10.2 23.6 11 15.8 12.8 17.4 13 22.7 13.3 23.5 13.8 24 14.4 23.9 14.9 22.7 15.5 15.7 13.9 16.8 15.1 21.3 19.2 21.5 19.8 21.1 20.3 20.8 20.2 15.7 16.2 15.7 16.4 18.5 20.5 18.6 21.6 18.4 22 17.8 22.2 17.2 22.1 14.4 18 13.2 16 13.1 16.1 12.4 23.4 12.1 23.7 11.4 24 10.8 23.5 10.5 22.8 11.9 15.3 11.8 15.3 8.2 20.2 6.4 22.1 6 22.2 5.3 21.9 5.4 21.2 10.5 14.6 10.5 14.4 4.1 18.6 3 18.7 2.5 18.3 2.6 17.5 4.7 15.9Z',
+  chatgpt: 'M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.49zm-9.66-4.13a4.47 4.47 0 0 1-.53-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.87zm16.6 3.86L13.1 8.36 15.12 7.2a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.41-.67zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08L8.7 5.46a.79.79 0 0 0-.39.68zm1.1-2.37l2.6-1.5 2.61 1.5v3l-2.6 1.5-2.61-1.5Z',
+};
 const ICONS = {
   rename: 'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
   fork: 'M6 3v18 M6 15c0-7 12-1 12-9 M15 6l3-3 3 3',
@@ -758,7 +794,7 @@ const SAVED_THEME = (() => {
 class Component extends DCLogic {
   state = { v: 0, now: Date.now(), w: window.innerWidth, view: 'board', selId: null, backTo: 'board', drawer: false, drawerMounted: false,
     theme: SAVED_THEME.scheme || null, themeName: SAVED_THEME.name || 'omonitor', themeMode: SAVED_THEME.mode || 'dark', themeVivid: !!SAVED_THEME.vivid, themePick: false,
-    ipadEnterSends: false,
+    ipadEnterSends: false, notices: false,
     pal: null, sheet: null, dialog: null, viewer: null, menu: false, umenu: null, selMode: false, sel: {}, multiText: '', grouped: false, groupOpen: {}, bgC: {}, far: {}, lg: true, lgC: {}, lgOpen: {}, lgWt: {}, panels: { left: false, right: false }, colC: {}, secC: { archived: true },
     exp: {}, agentOpen: {}, stepsOpen: {}, doneOpen: null, runFold: false, escArmed: null, allC: false, rtab: 'todo', ptab: 'tl', q: '', lf: 'all', focus: -1, pf: null, speedIdx: 0,
     asideOpen: {}, asideCopied: null, composeFocus: false,
@@ -1722,7 +1758,7 @@ class Component extends DCLogic {
     this.focusComposer(focus);
     // Back (button or edge swipe) returns to where the session was opened: the board, or the session list (the session
     // view with nothing selected). Moving between sessions keeps the original origin.
-    const update = (s) => ({ view: 'session', selId: id, backTo: s.view !== 'session' ? s.view : s.selId ? s.backTo : 'session', ptab: 'tl', pal: null, umenu: null, drawer: false });
+    const update = (s) => ({ view: 'session', selId: id, backTo: s.view !== 'session' ? s.view : s.selId ? s.backTo : 'session', ptab: 'tl', pal: null, umenu: null, drawer: false, notices: false });
     // Desktop cross-fades into the session screen; phone and tablet push the conversation in over the screen it was
     // opened from. Moving between sessions inside the session screen just switches.
     const s = this.state, desk = this.layout() === 'desktop';
@@ -1814,6 +1850,18 @@ class Component extends DCLogic {
   // button reached with Tab keeps its own Enter, and a held Enter does not confirm. Esc closes the image viewer the same
   // way, and no other key reaches the screen behind it.
   modalKey(e) {
+    if (this.state.notices) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.closeNotices(); }
+      if (e.key === 'Tab') {
+        const buttons = [...document.querySelectorAll('.mc-notices button')];
+        const at = buttons.indexOf(document.activeElement);
+        if (at < 0 || (e.shiftKey ? at === 0 : at === buttons.length - 1)) {
+          e.preventDefault();
+          buttons.at(e.shiftKey ? -1 : 0)?.focus();
+        }
+      }
+      return;
+    }
     // The 구독 계정 dialog takes its own Esc and Enter (its keys arrive retargeted to the mc-usage-login host).
     if (this.state.acct) return;
     if (this.state.agentChat) {
@@ -1832,7 +1880,7 @@ class Component extends DCLogic {
     if (!e.repeat) this.dlgOk();
   }
   key(e) {
-    if (this.state.agentChat || this.state.acct) return;
+    if (this.state.notices || this.state.agentChat || this.state.acct) return;
     if (e.composedPath().some((el) => el.tagName === 'MC-TERMINAL')) return;
     if (this.state.themePick) return this.themeKey(e);
     const tag = document.activeElement?.tagName;
@@ -1900,6 +1948,48 @@ class Component extends DCLogic {
     if (s.view === 'session') this.openSession(ids[n], focus);
   }
 
+  closeNotices() {
+    this.setState({ notices: false }, () => document.querySelector('.mc-bell')?.focus({ preventScroll: true }));
+  }
+  noticeVals(views, requests, now) {
+    const st = this.store, shared = st.s.unread;
+    const waiting = requests.filter((r) => {
+      const T = st.T(r.params?.threadId);
+      return T && !T.archived;
+    });
+    const results = views.filter((v) => v.unseen && !v.archived);
+    const count = waiting.length + results.length;
+    const open = this.state.notices;
+    const vals = {
+      noticesOpen: open, noticeExpanded: String(open), bellIcon: ICONS.bell,
+      noticeTitle: count ? `알림 센터 · 미확인 ${count}건` : '알림 센터',
+      noticeCount: count, noticeBadge: count > 99 ? '99+' : String(count), hasNotices: count > 0, noticeUrgent: String(waiting.length > 0),
+      openNotices: () => this.setState({ notices: true }, () => document.querySelector('.mc-notices .mc-dismiss')?.focus({ preventScroll: true })),
+      closeNotices: () => this.closeNotices(),
+    };
+    if (!open) return vals;
+    const rows = [];
+    const add = (v, label, icon, ink, body, at) => rows.push({
+      name: v.name, project: v.projectName, label, icon, ink, body: body.slice(0, 200),
+      time: at ? this.S.clock(at, now) : '', open: () => this.openSession(v.id, false),
+    });
+    const byId = new Map(views.map((v) => [v.id, v]));
+    for (const r of waiting) {
+      const p = r.params, ask = r.method === 'item/tool/requestUserInput';
+      const body = ask ? p.questions?.[0]?.question || p.questions?.[0]?.header || '답변을 기다립니다'
+        : p.command || p.reason || p.changes?.[0]?.path || '승인을 기다립니다';
+      add(byId.get(p.threadId), ask ? '질문' : '승인 요청', ask ? ICONS.input : 'M12 3 4 6v6q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-5',
+        'var(--warn)', p.subagent?.name ? `${p.subagent.name} · ${body}` : body, r.receivedAt);
+    }
+    const order = (v) => shared?.unread[v.id] ?? st.T(v.id).updatedAt;
+    for (const v of results.sort((a, b) => order(b) - order(a))) {
+      const preview = shared?.previews?.[v.id];
+      const failed = preview ? preview.kind === 'error' : v.col === 'error';
+      add(v, failed ? '오류' : '완료', failed ? ICONS.error : 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M8 12l3 3 5-6',
+        failed ? 'var(--err-fg)' : 'var(--acc-fg)', preview?.body || (failed ? v.error || '오류로 멈췄습니다' : v.replyPreview || '작업을 마쳤습니다'), preview?.at || st.T(v.id).updatedAt);
+    }
+    return { ...vals, notices: rows, noticeEmpty: count ? '' : st.s.loading ? '알림을 불러오는 중입니다' : st.s.conn.state !== 'open' ? '다시 연결되면 알림을 확인합니다' : '확인할 알림이 없습니다' };
+  }
   approvalInfo(p) {
     const source = p.subagent ? `요청: ${p.subagent.agent} · ${p.subagent.name}` : '';
     const scope = '승인은 이번 한 번만 적용됩니다. 세션 허용 시 같은 권한은 다시 묻지 않을 수 있습니다.';
@@ -2156,6 +2246,7 @@ class Component extends DCLogic {
 
     const connState = conn.state;
     const vals = {
+      ...this.noticeVals(allViews, reqsAll, now),
       ...base, loading: loading && connState !== 'closed' || loading,
       connBanner: connState === 'reconnecting', connText: conn.firstConnect ? `opencode 서버에 연결하지 못했습니다${conn.reason ? ` (${conn.reason})` : ''}. \`opencode2 service status\`로 서버 상태를 확인하세요 · ${Math.ceil((conn.retryInMs || 3000) / 1000)}초 후 다시 시도 (${conn.attempt || 1}회째)` : `opencode 서버 연결이 끊겼습니다 · ${Math.ceil((conn.retryInMs || 3000) / 1000)}초 후 다시 연결 (${conn.attempt || 1}회째). 연결되면 구독을 복구합니다.`,
       reconnectNow: () => this.client.reconnectNow(),
@@ -2169,7 +2260,6 @@ class Component extends DCLogic {
       columns, cardGap: '10px', termIcon: ICONS.terminals,
       phoneTop: isPhone && s.view !== 'session', phoneTabBar: isPhone && s.view !== 'session',
       phoneTitle: s.view === 'terminals' ? '터미널' : '보드', phoneCount: `${s.view === 'terminals' ? s.terms.length : views.filter((v) => v.col !== 'archived').length}개`,
-      phoneCountColor: 'var(--fg3)',
       toggleAllC: () => this.setState((x) => ({ allC: !x.allC, exp: {} })), allCLabel: s.allC ? '모두 펼치기' : '모두 접기',
       allCIcon: s.allC ? 'M6 9l6-6 6 6 M6 15l6 6 6-6' : 'M6 4l6 6 6-6 M6 20l6-6 6 6',
       toggleGroup: () => this.setBoardPrefs((x) => ({ grouped: !x.grouped })), groupFg: s.grouped ? 'var(--acc-fg)' : 'var(--fg2)', groupBg: s.grouped ? 'var(--acc-tint)' : 'transparent', groupPressed: s.grouped ? 'true' : 'false',
@@ -2285,16 +2375,16 @@ class Component extends DCLogic {
     const boardOpenAny = boardGroups.some((g) => !g.folded);
     const boardTopBtn = !!s.far.board && vals.boardStacked && !vals.multiBar, listTopBtn = !!s.far.list;
     Object.assign(vals, {
-      headConn: s.w < 800 && connState === 'open' ? '' : vals.connLabel,
+      headConn: s.w < 1150 ? '' : vals.connLabel,
       // Toasts share the bottom-right corner with a 맨 위로 button, so they stack above it (the desktop
       // session list keeps its button on the left, away from them).
       toastBottom: boardTopBtn || (listTopBtn && !isDesk) ? `calc(${vals.toastBottom} + 56px)` : vals.toastBottom,
       projChips, hasChips, allChip: { ...chip(!s.pf), onTap: () => this.pickProject(null) }, chipH: COARSE ? '36px' : '28px',
       // A mouse wheel scrolls the chip row sideways; the row itself never scrolls up and down.
       chipWheel: (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY; },
-      boardChips: (!isPhone || hasChips) && vals.vBoard && !loading,
+      boardChips: vals.vBoard && !loading,
       projectFilter: s.pf || '', changeProject: (e) => this.pickProject(e.target.value || null),
-      boardFoldable: s.grouped && boardGroups.length > 0, boardFoldLabel: boardOpenAny ? '프로젝트 접기' : '프로젝트 펼치기',
+      boardFoldable: s.grouped && boardGroups.length > 0, boardFoldLabel: isPhone ? (boardOpenAny ? '접기' : '펼치기') : (boardOpenAny ? '프로젝트 접기' : '프로젝트 펼치기'),
       boardFoldTitle: boardOpenAny ? '보드의 프로젝트를 모두 접어 이름만 남깁니다' : '접은 프로젝트를 모두 펼칩니다',
       boardFoldIcon1: (boardOpenAny ? FOLD_IN : FOLD_OUT)[0], boardFoldIcon2: (boardOpenAny ? FOLD_IN : FOLD_OUT)[1],
       boardFoldAll: () => this.setBoardPrefs((x) => {
@@ -2401,7 +2491,7 @@ class Component extends DCLogic {
     const backPatch = (x) => (isPhone ? { view: x.backTo || 'board', selId: null } : { selId: null });
     const goBack = () => this.setState(backPatch);
     // The left-edge swipe (onTouchStart) does the back button's job, unless something is open over the conversation.
-    this.swipeBack = T && !isDesk && !(s.pal || s.sheet || s.dialog || s.menu || s.viewer || s.agentChat || s.acct || s.themePick) ? goBack : null;
+    this.swipeBack = T && !isDesk && !(s.notices || s.pal || s.sheet || s.dialog || s.menu || s.viewer || s.agentChat || s.acct || s.themePick) ? goBack : null;
     if (!isDesk && !T) { vals.showList = true; vals.listW = '100%'; }
     if (!isDesk && T) vals.showList = false;
     // The session list only folds on desktop with a session open, where it sits beside the conversation.
@@ -2410,7 +2500,7 @@ class Component extends DCLogic {
     if (canFoldList && s.panels.left) Object.assign(vals, { showList: false, showListRail: true });
     // Keyboard hints stay on screen: under the session list, or in the session header while the list is hidden.
     Object.assign(vals, { listKeys: !COARSE, headKeys: !!T && !isPhone && !COARSE && !vals.showList });
-    if (isPhone && s.view === 'session' && !T) Object.assign(vals, { phoneTop: true, phoneTabBar: true, phoneTitle: '세션', phoneCount: `${listed.length}개`, phoneCountColor: 'var(--fg3)' });
+    if (isPhone && s.view === 'session' && !T) Object.assign(vals, { phoneTop: true, phoneTabBar: true, phoneTitle: '세션', phoneCount: `${listed.length}개` });
     if (T) {
       const sel = allViews.find((v) => v.id === T.id) || this.sessionView(T, now, lay, null);
       const running = this.running(T.id);
@@ -2762,28 +2852,38 @@ class Component extends DCLogic {
     });
 
     // ── plan usage (Claude / ChatGPT) ──
-    // The meters show the first two windows plus any filling up. Details add reset times; tooltips list all windows.
-    // Minutes round up so a window never reads 0 before it resets.
-    const left = (at) => {
-      const m = Math.ceil((at - (now || Date.now())) / 60000);
-      return m <= 0 ? '곧' : m < 60 ? `${m}분` : m < 1440 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${Math.floor(m / 1440)}일 ${Math.floor((m % 1440) / 60)}시간`;
+    // Round minutes up so the last minute never reads zero.
+    const left = (at, brief = false) => {
+      if (!at) return '미정';
+      const m = Math.ceil((at - now) / 60000);
+      if (m <= 0) return '곧';
+      if (m < 60) return `${m}분`;
+      const days = Math.floor(m / 1440), hours = Math.floor(m / 60) % 24;
+      if (brief && !days) return `${hours}h`;
+      if (brief && s.w < 370) return hours ? `${days}일${hours}h` : `${days}일`;
+      return [days && `${days}일`, hours && `${hours}시간`, !brief && m % 60 && `${m % 60}분`].filter(Boolean).join(' ');
     };
-    const resetIn = (at) => { const t = left(at); return t === '곧' ? t : `${t} 후`; };
-    const usageAccts = (s.usage?.accounts || []).map((a) => ({
-      name: a.name, hasError: !!a.error, errShort: ({ authentication: '인증 거절', credentials: '로그인 확인' })[a.errorCode] || (a.expired ? '갱신 대기' : '확인 불가'),
-      title: [`${a.name}${a.plan ? ` · ${a.plan}` : ''}`, ...(a.error ? [a.error] : a.windows.map((w) => `${w.label} ${Math.round(w.percent)}%${w.resetsAt ? ` · ${resetIn(w.resetsAt)} 초기화` : ''}`))].join('\n'),
-      wins: a.windows.filter((w, i) => i < 2 || w.percent >= 70).map((w) => ({
-        label: w.label, pct: `${Math.round(w.percent)}%`, frac: String(w.percent / 100), hasLeft: !!w.resetsAt, left: w.resetsAt ? left(w.resetsAt) : '',
-        color: w.percent >= 90 ? 'var(--err)' : w.percent >= 70 ? 'var(--warn)' : 'var(--acc)',
-      })),
-    }));
-    const usageW = usageAccts.reduce((n, a) => n + 90 + Math.max(1, a.wins.length) * 72, 0);
-    const usageInline = !isPhone && usageAccts.length > 0 && s.w >= 870 + usageW;
+    const usageAccts = (s.usage?.accounts || []).map((a) => {
+      const planLabel = a.plan ? `${a.name} · ${a.plan}` : a.name;
+      const details = a.windows.map((w) => ({
+        label: w.label, short: w.label.replace('시간', 'h'), pct: `${Math.round(w.percent)}%`, left: left(w.resetsAt), remaining: left(w.resetsAt, true),
+        reset: !w.resetsAt ? '초기화 시각 미정' : w.resetsAt <= now ? '곧 초기화' : `${S.clock(w.resetsAt, now)} 초기화 · ${left(w.resetsAt)} 남음`,
+        ink: w.percent >= 90 ? 'var(--err-fg)' : w.percent >= 70 ? 'var(--warn)' : 'var(--fg)',
+      }));
+      return {
+        name: a.name, provider: a.provider, logo: PLAN_LOGOS[a.provider], planLabel, plan: a.plan || '', hasError: !!a.error, error: a.error,
+        errShort: ({ authentication: '인증 거절', credentials: '로그인 확인' })[a.errorCode] || (a.expired ? '갱신 대기' : '확인 불가'),
+        title: [planLabel, ...(a.error ? [a.error] : details.map((w) => `${w.label} ${w.pct} 사용 · 초기화까지 ${w.left}`))].join('\n'),
+        wins: details.slice(0, 2), details,
+      };
+    });
+    const showNav = !isPhone || vals.phoneTop;
+    const drawerReload = isPhone && s.w < 430 && usageAccts.length > 0;
     Object.assign(vals, {
-      usageAccts, usageInline, usageRow: !isPhone && usageAccts.length > 0 && (!usageInline || s.usageOpen),
-      phoneUsage: usageAccts.length > 0, hasUsage: usageAccts.length > 0 && !!s.usageOpen,
+      showNav, navClass: isPhone ? 'mc-phone-head' : 'mc-head', drawerReload, navReload: !drawerReload,
+      usageAccts, hasLimits: usageAccts.length > 0, usageDetails: showNav && usageAccts.length > 0 && !!s.usageOpen,
       usageHint: `사용량 상세 · ${usageAccts.map((a) => a.title).join(' · ')}`,
-      usageExpanded: s.usageOpen ? 'true' : 'false', usageRot: s.usageOpen ? '180deg' : '0deg',
+      usageExpanded: s.usageOpen ? 'true' : 'false',
       toggleUsage: () => this.setState((x) => ({ usageOpen: !x.usageOpen })),
     });
     // The 구독 계정 row in settings names the logins the usage reads with (app/usage-login.js manages them).

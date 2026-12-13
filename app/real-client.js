@@ -68,7 +68,7 @@ export class RealClient {
         if (!r.ok) throw new Error(await r.text());
         return r.json();
       },
-      // Unread notifications shared by every device → { revision, unread: { threadId: notificationId } }.
+      // Shared unread ids and the latest short done/error preview per unread session.
       unread: async () => {
         const r = await fetch(api('api/push/unread'), { headers: hdr(), cache: 'no-store' });
         if (!r.ok) throw new Error(await r.text());

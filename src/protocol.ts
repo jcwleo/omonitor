@@ -96,6 +96,7 @@ export interface AgentTask {
 
 // ── notifications ──
 export interface NotificationMap {
+  'push/unread': import('../unread').UnreadSnapshot;
   'thread/started': { thread: Thread };
   'thread/status/changed': { threadId: string; status: ThreadStatus };
   'thread/name/updated': { threadId: string; threadName: string };

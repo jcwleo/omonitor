@@ -26,7 +26,6 @@ type Subscription = z.infer<typeof subscription> & { addedAt: number };
 type PushFile = { vapid: { publicKey: string; privateKey: string }; subscriptions: Subscription[] };
 export type PushMessage = { kind: 'done' | 'error' | 'question' | 'approval' | 'test'; title: string; body: string; threadId?: string };
 export type PushPayload = PushMessage & { revision: number; badgeCount: number; notificationId?: number };
-const UNREAD_KINDS = new Set<PushMessage['kind']>(['done', 'error']);
 
 export class PushError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -123,8 +122,8 @@ export class PushService {
 
   // A session's finished or failed work is marked unread, then pushed to the devices if there are any.
   async notify(message: PushMessage) {
-    if (!message.threadId || !UNREAD_KINDS.has(message.kind)) return this.send(message);
-    const mark = await this.marks.add(message.threadId);
+    if (!message.threadId || (message.kind !== 'done' && message.kind !== 'error')) return this.send(message);
+    const mark = await this.marks.add(message.threadId, message.kind, message.body);
     return { ...(await this.#deliver({ ...message, ...mark })), notificationId: mark.notificationId };
   }
 

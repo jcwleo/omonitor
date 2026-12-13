@@ -609,7 +609,7 @@ export class Store {
   // Snapshots carry a revision, so one read late over the socket never undoes a newer one.
   setUnread(snap) {
     if (!snap || typeof snap.revision !== 'number' || !snap.unread) return;
-    if (!this.s.unread || snap.revision > this.s.unread.revision) { this.s.unread = { revision: snap.revision, unread: snap.unread }; this.emit(); }
+    if (!this.s.unread || snap.revision > this.s.unread.revision) { this.s.unread = snap; this.emit(); }
   }
   loadUnread() {
     this.c.backend?.unread?.().then((u) => this.setUnread(u)).catch((e) => console.warn('[omonitor] 읽지 않은 알림을 읽지 못했습니다:', e?.message || e));

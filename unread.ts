@@ -6,11 +6,15 @@ import { mkdir, open, readFile, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { z } from 'zod';
 
-export type UnreadSnapshot = { revision: number; unread: Record<string, number> };
+type Preview = { kind: 'done' | 'error'; body: string; at: number };
+export type UnreadSnapshot = { revision: number; unread: Record<string, number>; previews?: Record<string, Preview> };
 
 const stored = z.object({
   revision: z.number().int().nonnegative(),
   unread: z.record(z.string().min(1), z.number().int().positive()),
+  previews: z.record(z.string().min(1), z.object({
+    kind: z.enum(['done', 'error']), body: z.string().max(160), at: z.number().int().nonnegative(),
+  })).optional(),
 });
 
 export class UnreadStore {
@@ -28,24 +32,25 @@ export class UnreadStore {
 
   snapshot() { return this.#run(async () => copy(await this.#load())); }
 
-  add(threadId: string) {
-    return this.#change((unread, revision) => { unread[threadId] = revision; return true; })
+  add(threadId: string, kind: Preview['kind'], body: string) {
+    return this.#change(({ unread, revision, previews }) => {
+      unread[threadId] = revision;
+      previews[threadId] = { kind, body: body.slice(0, 160), at: Date.now() };
+      return true;
+    })
       .then((s) => ({ notificationId: s.revision, revision: s.revision, badgeCount: Object.keys(s.unread).length }));
   }
 
   // Reading a notification clears it only while it is still the session's latest, so a newer one stays unread.
   read(threadId: string, notificationId: number) {
-    return this.#change((unread) => {
-      if (unread[threadId] !== notificationId) return false;
-      delete unread[threadId];
-      return true;
-    });
+    return this.forget(threadId, notificationId);
   }
 
-  forget(threadId: string) {
-    return this.#change((unread) => {
-      if (!(threadId in unread)) return false;
+  forget(threadId: string, notificationId?: number) {
+    return this.#change(({ unread, previews }) => {
+      if (!Object.hasOwn(unread, threadId) || (notificationId !== undefined && unread[threadId] !== notificationId)) return false;
       delete unread[threadId];
+      delete previews[threadId];
       return true;
     });
   }
@@ -58,11 +63,11 @@ export class UnreadStore {
 
   // The edit works on a copy that becomes the state only once it is on disk; an edit that changes nothing keeps the
   // revision.
-  #change(edit: (unread: Record<string, number>, revision: number) => boolean) {
+  #change(edit: (next: Required<UnreadSnapshot>) => boolean) {
     return this.#run(async () => {
       const cur = await this.#load();
-      const next = { revision: cur.revision + 1, unread: { ...cur.unread } };
-      if (!edit(next.unread, next.revision)) return copy(cur);
+      const next = { revision: cur.revision + 1, unread: { ...cur.unread }, previews: { ...cur.previews } };
+      if (!edit(next)) return copy(cur);
       await this.#save(next);
       this.#state = next;
       for (const fn of this.#listeners) {
@@ -102,4 +107,4 @@ export class UnreadStore {
   }
 }
 
-const copy = (s: UnreadSnapshot): UnreadSnapshot => ({ revision: s.revision, unread: { ...s.unread } });
+const copy = (s: UnreadSnapshot): UnreadSnapshot => ({ revision: s.revision, unread: { ...s.unread }, previews: { ...s.previews } });
