@@ -702,11 +702,14 @@ export class OpencodeBridge extends EventEmitter {
     const id = botOf(this.#rootOf(s));
     return id !== undefined && this.#hiddenBots.has(id);
   }
+  #hasBotWork(sessions: Sess[]) {
+    const belongs = (threadId: string) => sessions.some((s) => s.id === threadId);
+    return sessions.some((s) => working(s) || s.turn || s.shells.size || s.compacting || s.inbox.size || s.results.size)
+      || [...this.#reqs.values()].some((r) => belongs(r.threadId)) || [...this.#asides.values()].some((a) => a.status === 'running' && belongs(a.threadId));
+  }
   #deleteBot(id: string) {
     const sessions = [...this.#byId.values()].filter((s) => botOf(this.#rootOf(s)) === id);
-    const belongs = (threadId: string) => sessions.some((s) => s.id === threadId);
-    if ([...this.#botCalls.values()].includes(id) || sessions.some((s) => working(s) || s.turn || s.shells.size || s.compacting || s.inbox.size || s.results.size)
-      || [...this.#reqs.values()].some((r) => belongs(r.threadId)) || [...this.#asides.values()].some((a) => a.status === 'running' && belongs(a.threadId))) {
+    if ([...this.#botCalls.values()].includes(id) || this.#hasBotWork(sessions)) {
       throw new OpencodeError('진행 중인 작업이나 응답 대기 중인 요청이 있는 Agent는 삭제할 수 없습니다');
     }
     hideBot(id);
@@ -938,12 +941,13 @@ export class OpencodeBridge extends EventEmitter {
   }
   #drop(s: Sess) {
     this.#byId.delete(s.id);
+    for (const c of this.#clients) c.subs.delete(s.id);
     for (const id of s.shells.keys()) this.#shellOwner.delete(id);
     for (const r of [...this.#reqs.values()]) if (r.sessionId === s.id || r.threadId === s.id) this.#resolve(r);
     if (s.parentID) { this.#tasksChanged(s.parentID); return; }
     if (s.turn) this.#endTurn(s, 'interrupted');
     for (const a of [...this.#asides.values()]) if (a.threadId === s.id) this.#asides.delete(a.id);
-    this.#notifyAll('thread/deleted', { threadId: s.id });
+    this.#notifyAll('thread/deleted', { threadId: s.id, botId: botOf(s) });
   }
 
   // A side question: opencode answers it from the session's context and current model without adding it to the session
@@ -1389,6 +1393,10 @@ export class OpencodeBridge extends EventEmitter {
       }
       case 'thread/delete': {
         const s = this.#sess(id);
+        if (p.botId !== botOf(s)) throw new OpencodeError('삭제할 대화의 봇을 다시 확인하세요');
+        if (personal(s) && this.#hasBotWork([...this.#byId.values()].filter((x) => this.#rootOf(x) === s))) {
+          throw new OpencodeError('작업이나 응답 대기가 끝난 뒤 대화를 삭제하세요');
+        }
         if (s.running) throw new OpencodeError('작업 중인 세션은 삭제할 수 없습니다');
         await this.#api('DELETE', `/api/session/${enc(id)}`);
         if (this.#byId.get(id) === s) this.#drop(s);

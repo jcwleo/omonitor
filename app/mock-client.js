@@ -772,7 +772,20 @@ export class MockClient {
     },
     'thread/archive'({ threadId }) { const t = this._th(threadId); t.archived = true; this.subs.delete(threadId); return {}; },
     'thread/unarchive'({ threadId }) { const t = this._th(threadId); t.archived = false; this._notify('thread/unarchived', { threadId }, false); return { thread: this._pub(t) }; },
-    'thread/delete'({ threadId }) { this._th(threadId); this.threads.delete(threadId); this.subs.delete(threadId); return {}; },
+    'thread/delete'({ threadId, botId }) {
+      const t = this._th(threadId);
+      if (t.botId !== botId) throw new Error('삭제할 대화의 봇을 다시 확인하세요');
+      if (t.status.type === 'active' || t.commands?.length || t.tasks?.some((a) => a.state === 'running')
+        || [...this.pending.values()].some((r) => r.params.threadId === threadId)
+        || [...this.asides.values()].some((a) => a.threadId === threadId && a.status === 'running')) {
+        throw new Error('작업이나 응답 대기가 끝난 뒤 대화를 삭제하세요');
+      }
+      this.threads.delete(threadId);
+      this.subs.delete(threadId);
+      for (const a of this.asides.values()) if (a.threadId === threadId) this.asides.delete(a.id);
+      this._notify('thread/deleted', { threadId, botId }, false);
+      return {};
+    },
     'thread/compact/start'({ threadId }) {
       const t = this._th(threadId);
       const turn = this._curTurn(t) || t.turns.at(-1); if (!turn) throw { code: -32602, message: '압축할 기록이 없습니다' };

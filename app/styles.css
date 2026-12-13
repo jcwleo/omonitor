@@ -541,6 +541,11 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-bot-name strong,.mc .mc-bot-chat span,.mc .mc-bot-title>* { overflow:hidden; text-overflow:ellipsis }
 .mc .mc-bot-action { flex:none; justify-content:center; width:34px; color:var(--fg2) }
 .mc .mc-bot-action:disabled { opacity:.5; cursor:default }
+.mc .mc-bot-chat-row { display:flex; align-items:center; gap:2px }
+.mc .mc-bot-chat-row .mc-bot-chat { flex:1 }
+.mc .mc-chat-delete { color:var(--fg3) }
+.mc .mc-chat-delete .mc-symbol { width:15px; height:15px }
+.mc .mc-chat-delete:enabled:hover { color:var(--err-fg); background:var(--err-tint) }
 .mc .mc-bot-chat,.mc .mc-bot-first { width:100%; padding:0 9px 0 16px; color:var(--fg2) }
 .mc .mc-bot-first { padding-left:38px; color:var(--acc-fg) }
 .mc .mc-bot-chat .mc-symbol { width:14px; height:14px }
@@ -626,6 +631,9 @@ textarea.input { min-height: 90px; resize: vertical; }
 @media (max-width:699px) {
   .mc .mc-bot-editor { margin:0; top:auto; width:100%; max-width:none; border-radius:var(--r-lg) var(--r-lg) 0 0 }
   .mc .mc-bot-editor .mc-form-actions { padding-bottom:max(8px,env(safe-area-inset-bottom)) }
+}
+@media (max-width:429px) {
+  .mc .mc-personal-head ~ .mc-chat-status>span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
 }
 @media (max-width:369px) {
   .mc .mc-personal-head>span[aria-hidden] { display:none }
@@ -869,7 +877,7 @@ textarea.input { min-height: 90px; resize: vertical; }
   gap:0; border-radius:13px; overflow-wrap:anywhere;
 }
 .mc .dialog-title { font-size:16px; padding:16px 16px 10px; border:0 }
-.mc .dialog-body { padding:0 16px 17px; opacity:1; font-size:13.5px; color:var(--fg2); word-break:keep-all }
+.mc .dialog-body { padding:0 16px 17px; opacity:1; font-size:13.5px; color:var(--fg2); word-break:keep-all; overflow-wrap:anywhere }
 .mc .dialog .input { width:calc(100% - 32px); margin:0 16px 16px; flex:none }
 .mc .dialog-actions { margin:0; flex-wrap:wrap }
 .mc .dialog-actions .btn-primary { max-width:100%; white-space:normal; word-break:keep-all }

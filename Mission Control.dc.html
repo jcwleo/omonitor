@@ -343,10 +343,13 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 </div>
 <sc-if value="{{ b.empty }}"><button type="button" class="mc-bot-first" onClick="{{ b.open }}">첫 대화 시작</button></sc-if>
 <sc-for list="{{ b.chats }}" as="chat">
+<div class="mc-bot-chat-row">
 <button type="button" class="mc-bot-chat" aria-current="{{ chat.current }}" title="{{ chat.title }}" data-unseen="{{ chat.unseen }}" onClick="{{ chat.open }}">
 <svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24" style="color:{{ chat.color }};animation:{{ chat.rotate }}"><path d="{{ chat.icon }}"></path></svg>
 <span>{{ chat.name }}</span><small style="color:{{ chat.color }}">{{ chat.note }}</small>
 </button>
+<button type="button" class="mc-bot-action mc-chat-delete" title="{{ chat.deleteTitle }}" aria-label="{{ chat.deleteTitle }}" onClick="{{ chat.remove }}" disabled="{{ chat.busy }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ deleteChatIcon }}"></path></svg></button>
+</div>
 </sc-for>
 </section>
 </sc-for>
@@ -407,6 +410,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <button type="button" class="mc-bot-title" onClick="{{ renameChat }}" aria-label="{{ renameChatTitle }}" title="{{ renameChatTitle }}">
 <strong>{{ botName }}</strong><small>{{ chatName }} <svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ renameIcon }}"></path></svg></small></button>
 <button type="button" class="mc-bot-action" title="새 대화" aria-label="새 대화" onClick="{{ addChat }}" disabled="{{ creatingChat }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"></path></svg></button>
+<sc-if value="{{ showBack }}"><button type="button" class="mc-bot-action mc-chat-delete" aria-label="{{ activeChat.deleteTitle }}" title="{{ activeChat.deleteTitle }}" onClick="{{ activeChat.remove }}" disabled="{{ activeChat.busy }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ deleteChatIcon }}"></path></svg></button></sc-if>
 </div></sc-if>
 <sc-if value="{{ projectChat }}">
 <div style="display:flex;flex-direction:column;min-width:0;flex:1">
@@ -416,7 +420,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 </sc-if>
 <sc-if value="{{ headKeys }}"><span title="이전·다음 세션" style="font:12px var(--mono);color:var(--fg3);white-space:nowrap;padding:0 4px">⌥↑ ⌥↓ 세션</span></sc-if>
 <sc-if value="{{ selNotSub }}"><span style="font-size:12px;color:var(--fg3);border-radius:999px;background:var(--tint);padding:3px 9px;white-space:nowrap">구독 안 함</span></sc-if>
-<span style="display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:4px 7px;white-space:nowrap;color:{{ sel.ink }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24" style="animation:{{ sel.rotate }}"><path d="{{ sel.icon }}"></path></svg>{{ sel.statusLabel }}</span>
+<span class="mc-chat-status" title="{{ sel.statusLabel }}" style="display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;padding:4px 7px;white-space:nowrap;color:{{ sel.ink }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24" style="animation:{{ sel.rotate }}"><path d="{{ sel.icon }}"></path></svg><span>{{ sel.statusLabel }}</span></span>
 <sc-if value="{{ isPhone }}"><button class="mc-bell" type="button" data-press="btn" onClick="{{ openNotices }}" aria-label="{{ noticeTitle }}" aria-haspopup="dialog" aria-expanded="{{ noticeExpanded }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ bellIcon }}"></path></svg><sc-if value="{{ hasNotices }}"><span data-urgent="{{ noticeUrgent }}">{{ noticeBadge }}</span></sc-if></button></sc-if>
 <sc-if value="{{ projectChat }}"><button data-press="btn" onClick="{{ openMenu }}" title="세션 관리" style="all:unset;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;color:var(--fg2)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button></sc-if>
 </div>
@@ -1173,6 +1177,7 @@ class Component extends DCLogic {
     store.subscribe((v) => this.onStore(v));
     store.shown = () => this.shownId();
     client.on('notification', (m) => {
+      if (m.method === 'thread/deleted' && m.params.botId) this.chatDeleted(m.params.threadId);
       // Plan usage after each finished turn (the backend caches Claude for 3 minutes, ChatGPT for 30s).
       if (m.method === 'turn/completed') this.checkUsage();
       if (m.method !== 'turn/completed' && m.method !== 'thread/started') return;
@@ -1477,7 +1482,13 @@ class Component extends DCLogic {
         if (previous?.personal && !previous.archived && st.s.bots.some((b) => b.id === previous.botId)) {
           botId = previous.botId;
           threadId = previous.id;
-        } else botId = 'default';
+        } else {
+          botId = 'default';
+          if (![...st.s.threads.values()].some((t) => t.botId === botId && !t.archived)) {
+            this.setState({ agentLoading: false });
+            return;
+          }
+        }
       }
       if (!st.s.bots.some((b) => b.id === botId)) throw new Error('봇을 찾지 못했습니다.');
       const T = st.T(threadId);
@@ -1506,6 +1517,19 @@ class Component extends DCLogic {
     } catch (e) { this.store.toast(`봇 설정을 열지 못했습니다: ${e?.message || e}`); }
     finally { this.botEditing = false; }
   }
+  chatDeleted(id) {
+    this.dropSheetImages(this.drafts.get(id));
+    this.drafts.delete(id);
+    this.draftRevs.delete(id);
+    this.deliveries.delete(id);
+    try { localStorage.removeItem(`mc.draft.${id}`); } catch {}
+    if (this.lastAgentId === id) this.lastAgentId = null;
+    if (this.state.agentId === id || this.agentRequest?.threadId === id) {
+      this.agentRequest = null;
+      this.setState({ agentId: null, agentLoading: false, agentError: '' });
+    }
+    if (this.state.dialog?.id === id) this.setState({ dialog: null });
+  }
   botVals(chats, T, isDesk, isPhone) {
     const s = this.state, st = this.store;
     const bots = st.s.bots || [];
@@ -1516,6 +1540,7 @@ class Component extends DCLogic {
       if (t.personal && !t.archived) byBot.get(t.botId)?.push(v);
     }
     const title = (t) => t.name || t.preview?.slice(0, 60) || '새 대화';
+    let activeChat;
     const botGroups = bots.map((b) => {
       const rows = byBot.get(b.id).sort((a, b) => st.T(b.id).updatedAt - st.T(a.id).updatedAt);
       return {
@@ -1524,7 +1549,15 @@ class Component extends DCLogic {
         add: () => this.openPersonal({ botId: b.id, create: true }), empty: !rows.length,
         chats: rows.map((v) => {
           const name = title(st.T(v.id)), idle = v.col === 'idle';
+          const busy = v.col === 'working' || v.col === 'input' || !!this.deliveries.get(v.id)?.sending || st.asidesFor(v.id).some((a) => a.status === 'running');
+          const action = {
+            busy: busy || st.s.conn.state !== 'open',
+            deleteTitle: `${name} · ${busy ? '작업이 끝난 뒤 삭제할 수 있습니다' : '대화 삭제'}`,
+            remove: () => this.confirm('deleteChat', v.id, { text: `${b.name} · ${name}` }),
+          };
+          if (v.id === T?.id) activeChat = action;
           return { name, title: `${name} · ${v.statusLabel}`, current: v.id === T?.id ? 'page' : 'false', unseen: String(v.unseen),
+            ...action,
             icon: idle ? ICONS.session : v.icon, rotate: v.rotate, color: idle ? 'var(--fg3)' : v.ink,
             note: idle ? v.updatedAgo : v.statusLabel, open: () => this.openPersonal({ botId: b.id, threadId: v.id }) };
         }),
@@ -1539,6 +1572,7 @@ class Component extends DCLogic {
       agentPending: !T && !!st.s.bots && isDesk, agentRetry: !!s.agentError, retryAgent,
       agentMessage: s.agentError || (s.agentLoading ? '대화를 여는 중…' : '왼쪽에서 봇이나 대화를 선택하세요.'),
       botName: active?.name, botIcon: active?.icon, chatName: T && title(T), renameIcon: ICONS.rename,
+      activeChat, deleteChatIcon: ICONS.remove,
       renameChatTitle: T && `${title(T)} · 대화 이름 변경`, renameChat: () => this.confirm('rename', T.id, { input: T.name || T.preview?.slice(0, 60) || '' }),
       addChat: () => this.openPersonal({ botId: T.botId, create: true }),
     };
@@ -2847,6 +2881,7 @@ class Component extends DCLogic {
     const monOpenTerms = terms.filter((t) => t.status === 'running').length;
     const ocActive = [...st.s.threads.values()].filter((x) => x.status?.type === 'active').length;
     const DLG = {
+      deleteChat: dT?.personal ? ['대화를 삭제할까요?', `“${d.text}” 대화 기록이 영구 삭제됩니다. 되돌릴 수 없습니다.\n봇과 장기 기억, 다른 대화는 그대로 남습니다.`, '대화 삭제', 'var(--err)', () => st.remove(d.id, dT.botId)] : null,
       delete: ['세션을 삭제할까요?', `“${dT?.name || ''}” 세션과 기록이 모두 지워집니다.${termOf.has(d?.id) ? ' 이 세션의 터미널도 함께 종료됩니다.' : ''} 되돌릴 수 없습니다.`, '삭제', 'var(--err)', async () => { await st.remove(d.id); this.setState({ selId: null, view: s.view === 'session' ? (isPhone ? 'board' : 'session') : s.view }); this.termAction(() => this.TM.closeSessionTerminal(d.id), '세션 터미널을 종료하지 못했습니다'); }],
       termClose: dTerm ? ['터미널을 종료할까요?', `“${termName(dTerm)}” 세션의 셸을 종료합니다.${dTermProgs.length ? ` 실행 중인 ${dTermProgs.join(', ')}도 함께 종료됩니다.` : ''} 화면 기록도 사라집니다.`, '종료', 'var(--err)', () => this.termAction(() => this.TM.closeTerminal(dTerm.id), '터미널을 종료하지 못했습니다')] : null,
       termCloseIdle: ['빈 셸을 모두 닫을까요?', `실행 중인 프로그램이 없고 아무도 보고 있지 않은 터미널 ${idleTerms.length}개를 닫습니다. 끝난 셸의 화면 기록도 정리합니다.`, '모두 닫기', 'var(--err)', () => this.termAction(async () => { const r = await this.TM.closeIdleTerminals(); st.toast(`터미널 ${r.closed}개를 닫았습니다`, 'info'); }, '터미널을 닫지 못했습니다')],

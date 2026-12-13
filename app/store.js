@@ -1125,7 +1125,7 @@ export class Store {
     for (const r of this.reqsFor(id)) this.s.requests.delete(r.id);
     this.emit();
   }
-  async remove(id) { await this.guard(this.c.request('thread/delete', { threadId: id }), '삭제 실패'); this.s.threads.delete(id); this.emit(); }
+  async remove(id, botId) { await this.guard(this.c.request('thread/delete', { threadId: id, botId }), '삭제 실패'); this.s.threads.delete(id); this.emit(); }
   async compact(id) { await this.guard(this.c.request('thread/compact/start', { threadId: id }), '압축 실패'); }
   async setSettings(id, patch) {
     await this.guard(this.c.request('thread/settings/update', { threadId: id, ...patch }), '설정을 바꾸지 못했습니다');

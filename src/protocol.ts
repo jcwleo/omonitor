@@ -36,6 +36,8 @@ export interface Page<T> { data: T[]; nextCursor: string | null }
 
 export interface ThreadListParams { cursor?: string | null; limit?: number; archived?: boolean }
 export interface ThreadReadParams { threadId: string; includeTurns?: boolean }
+/** botId must match the owner when deleting a personal chat. */
+export interface ThreadDeleteParams { threadId: string; botId?: string }
 /** thread/diff: newest turn, or the last visible prompt before a staged revert. */
 export interface ThreadDiffParams { threadId: string; from?: string }
 export interface ThreadDiffResult { files: (FileChange & { add?: number; del?: number; more?: boolean })[] }
@@ -121,6 +123,7 @@ export interface NotificationMap {
   'agent/changed': { botId: string };
   'agent/proactive': { threadId: string; turn: Turn };
   'thread/started': { thread: Thread };
+  'thread/deleted': { threadId: string; botId?: string };
   'thread/status/changed': { threadId: string; status: ThreadStatus };
   'thread/name/updated': { threadId: string; threadName: string };
   'thread/unarchived': { threadId: string };
