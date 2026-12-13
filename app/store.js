@@ -427,6 +427,13 @@ function turnRows(u, ti, open, now, day) {
   turnRowsMemo.set(u, rows);
   return rows;
 }
+// A subagent's result coming back to the session (opencode.ts subagentResult) stands on its own between the steps, as
+// the TUI's "↳ Agent finished · task" row does, and names how the subagent ended.
+const RESULT_STATE = {
+  completed: ['완료', 'var(--acc-fg)', 'var(--acc-tint)'],
+  error: ['실패', 'var(--err-fg)', 'var(--err-tint)'],
+  cancelled: ['취소됨', 'var(--warn)', 'var(--warn-tint)'],
+};
 export function viewItems(T, now = Date.now(), open = {}) {
   const out = [];
   const live = liveStatus(T, now);
@@ -476,6 +483,10 @@ function viewItem(i) {
     case 'mcpToolCall': return { ...base, isTool: true, text: `${i.server}.${i.tool}`, result: (i.result?.content || []).map((c) => c.text).join('\n') };
     case 'webSearch': return { ...base, isTool: true, text: `웹 검색 · ${i.query || ''}` };
     case 'contextCompaction': return { ...base, isCompact: true, text: base.live ? '컨텍스트 압축 중…' : '컨텍스트를 압축했습니다' };
+    case 'subagentResult': {
+      const [label, fg, bg] = RESULT_STATE[i.state] || RESULT_STATE.completed;
+      return { ...base, isResult: true, agent: i.agent || '서브에이전트', text: i.description || '', hasDesc: !!i.description, childId: i.childId || '', resultLabel: label, resultFg: fg, resultBg: bg };
+    }
     default: return { ...base, isTool: true, text: i.type || 'item' };
   }
 }

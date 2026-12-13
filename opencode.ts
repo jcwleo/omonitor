@@ -112,9 +112,23 @@ function toolItem(id: string, name: string, input: any, state: any, cwd: string,
   return { type: 'dynamicToolCall', id, tool: name, arguments: summary ? { ...args, summary } : args, status, success: !failed, contentItems: [{ type: 'inputText', text: out }, ...images] };
 }
 
+// A subagent's result handed back to its parent (a synthetic message, an inbox item until it is delivered): which
+// subagent, its task and how it ended, for the row the TUI draws as "↳ Agent finished · task". The omo-opencode2
+// plugin's agy subagents send theirs without an agent or child id in the metadata; the child id is in the tag, and
+// agentOf names the child session's agent. Other synthetic messages (shell results, loaded instructions) are not shown.
+const RESULT_TAG = /^<background-result kind="subagent" sessionID="([^"]*)" state="([^"]*)"/;
+function subagentResult(id: string, p: any, agentOf: (childId: string) => string) {
+  const meta = p?.metadata || {};
+  if (meta.source !== 'subagent' && meta.source !== 'omo-agy-subagent') return null;
+  const tag = String(p.text || '').match(RESULT_TAG);
+  const childId = String(meta.childID || tag?.[1] || '');
+  return { type: 'subagentResult', id, status: 'completed', childId, agent: String(meta.agent || (childId && agentOf(childId)) || ''),
+    description: String(p.description || ''), state: String(meta.state || tag?.[2] || 'completed') };
+}
+
 // Saved messages → turns, one per user message. Item ids match the live ones (message id plus the part's place among
 // the message's text or reasoning parts, tool call ids), so a running turn read from both places merges.
-export function historyTurns(msgs: any[], cwd: string, threadId: string) {
+export function historyTurns(msgs: any[], cwd: string, threadId: string, agentOf: (childId: string) => string = () => '') {
   const turns: any[] = [];
   let cur: any = null;
   const open = (id: string, at: number) => (cur = turns[turns.push({ id: `file-${id}`, status: 'completed', items: [], askedAt: at, lastAt: at }) - 1]);
@@ -138,13 +152,14 @@ export function historyTurns(msgs: any[], cwd: string, threadId: string) {
         break;
       case 'compaction': push(m, { type: 'contextCompaction', id: m.id, status: m.status === 'running' ? 'inProgress' : m.status === 'failed' ? 'failed' : 'completed' }); break;
       case 'skill': push(m, { type: 'dynamicToolCall', id: m.id, tool: 'skill', arguments: { summary: m.name || m.skill }, status: 'completed', success: true, contentItems: [] }); break;
+      case 'synthetic': { const it = subagentResult(m.id, m, agentOf); if (!it) continue; push(m, it); break; }
       // Each run ends with an idle message carrying its outcome.
       case 'idle':
         if (!cur) continue;
         cur.status = TURN_STATUS[m.outcome] || 'completed';
         if (m.outcome === 'failed' && m.error?.message) cur.error = { message: m.error.message }; else delete cur.error;
         break;
-      default: continue; // system notices, synthetic messages, agent/model/location switches
+      default: continue; // system notices, agent/model/location switches
     }
     const at = m.time?.completed || m.time?.created || 0;
     if (cur && at > (cur.lastAt || 0)) cur.lastAt = at;
@@ -199,7 +214,7 @@ type Revert = { messageID: string; files?: any[]; count?: number };
 type Sess = {
   id: string; parentID: string | null; title: string | null; preview: string; previewRead: boolean; cwd: string; agent: string | null; model: Model | null;
   createdAt: number; updatedAt: number; idleAt: number | null; startedAt: number | null; archived: boolean; outcome: string | null; revert: Revert | null;
-  running: boolean; turn: Turn | null; seq: number; inbox: Map<string, string>; tools: Map<string, { name: string; input: any }>; compacting: { id: string; own: boolean } | null;
+  running: boolean; turn: Turn | null; seq: number; inbox: Map<string, string>; results: Map<string, any>; tools: Map<string, { name: string; input: any }>; compacting: { id: string; own: boolean } | null;
   shells: Map<string, Shell>; settledRun: symbol | null; metadata: Record<string, any> | null;
 };
 // A subagent the omo-opencode2 plugin ran on Antigravity (`agy acp`) never runs in opencode: no execution events, no
@@ -332,7 +347,7 @@ export class OpencodeBridge extends EventEmitter {
     if (agy) return agyTurns(agy, id).slice(-HISTORY_TURNS);
     let msgs = await this.#messages(id);
     if (s?.revert) { const at = msgs.findIndex((m) => m.id === s.revert!.messageID); msgs = at >= 0 ? msgs.slice(0, at) : []; }
-    return historyTurns(msgs, s?.cwd || '', id).slice(-HISTORY_TURNS);
+    return historyTurns(msgs, s?.cwd || '', id, this.#agentOf).slice(-HISTORY_TURNS);
   }
   // An image a tool returned, for server.ts's /tool-images route: key is "<message id>:<call id>".
   async toolImage(threadId: string, key: string, n: number): Promise<{ data: string; mimeType: string } | null> {
@@ -512,7 +527,7 @@ export class OpencodeBridge extends EventEmitter {
     let s = this.#byId.get(info.id);
     if (!s) {
       s = { id: info.id, parentID: null, title: null, preview: '', previewRead: false, cwd: '', agent: null, model: null, createdAt: 0, updatedAt: 0, idleAt: null, startedAt: null,
-        archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null, metadata: null };
+        archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), results: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null, metadata: null };
       this.#byId.set(info.id, s);
     }
     const t = info.time || {};
@@ -652,6 +667,7 @@ export class OpencodeBridge extends EventEmitter {
     });
   }
   #tasksChanged(parentId: string) { this.#notifyAll('thread/agents/updated', { threadId: parentId, agents: this.#agentsOf(parentId) }); }
+  #agentOf = (childId: string) => this.#byId.get(childId)?.agent || '';
 
   #send(c: BridgeClient, msg: unknown) { try { c.send(JSON.stringify(msg)); } catch {} }
   #notifyAll(method: string, params: unknown) { for (const c of this.#clients) this.#send(c, { method, params }); }
@@ -853,13 +869,18 @@ export class OpencodeBridge extends EventEmitter {
     // The rest is the content of a run; a child session's run shows only in its parent's agents tab.
     if (s.parentID) return;
     switch (type) {
-      case 'session.inbox.enqueued': if (d.item?.type === 'user') s.inbox.set(d.inboxID, promptText(d.item.payload)); return;
-      case 'session.inbox.cancelled': s.inbox.delete(d.inboxID); return;
+      case 'session.inbox.enqueued':
+        if (d.item?.type === 'user') s.inbox.set(d.inboxID, promptText(d.item.payload));
+        else if (d.item?.type === 'synthetic') { const it = subagentResult(d.inboxID, d.item.payload, this.#agentOf); if (it) s.results.set(d.inboxID, it); }
+        return;
+      case 'session.inbox.cancelled': s.inbox.delete(d.inboxID); s.results.delete(d.inboxID); return;
       case 'session.revert.staged': s.revert = d.revert || null; void this.#revertChanged(s); return;
       case 'session.revert.cleared': case 'session.revert.committed': s.revert = null; void this.#revertChanged(s); return;
       // A prompt joins the conversation when it is delivered: at once when idle, between steps while running. The
       // message keeps the inbox id, which is how history names it too.
       case 'session.inbox.delivered': {
+        const result = s.results.get(d.inboxID);
+        if (result) { s.results.delete(d.inboxID); this.#item(s, 'item/completed', result); return; }
         const text = s.inbox.get(d.inboxID);
         if (text == null) return;
         s.inbox.delete(d.inboxID);

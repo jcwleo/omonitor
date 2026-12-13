@@ -16,6 +16,7 @@ const dyn = (tool, args, result, success = true) => ({ type: 'dynamicToolCall', 
 // gives single items another status (cancelled).
 const plan = (items, done = 0, set = {}) => ({ todos: items.map((content, i) => ({ content, status: set[content] || (i < done ? 'completed' : i === done ? 'in_progress' : 'pending') })) });
 const todo = (items, done, set) => dyn('todowrite', plan(items, done, set), 'ok');
+const agentResult = (agent, description, childId = '', state = 'completed') => ({ type: 'subagentResult', id: nid('it'), status: 'completed', agent, description, childId, state });
 // The turns before a user message and the ones from it on; a message inside a turn splits that turn.
 function cutAt(turns, id) {
   const at = turns.findIndex((u) => u.items.some((i) => i.id === id));
@@ -170,6 +171,7 @@ function seed(now) {
     cmd('rg -n "PaymentService" src --stats', PAY, 'src/checkout/confirm.ts:14:  const res = await PaymentService.call(gateway, body)\nsrc/payments/toss.ts:1:import { PaymentService } from \'./service\'\nsrc/payments/stripe-legacy.ts:3:import { PaymentService } from \'./service\'\nsrc/subscriptions/renew.ts:41:    await PaymentService.call(\'stripe\', payload)\n\n4 matches\n4 matched lines\n4 files contained matches', 0, 380),
     todo(PAY_PLAN, 1),
     todo(PAY_PLAN, 2),
+    agentResult('general', 'PaymentIntent 문서 조사'),
     cmd('bun test --coverage src/payments', PAY, 'src/payments/__tests__/service.test.ts:\n✓ PaymentService › toss confirm [3.12ms]\n✓ PaymentService › stripe charge [2.87ms]\n\n 2 pass\n 0 fail\n---------------------|---------|---------|\nFile                 | % Funcs | % Lines |\n---------------------|---------|---------|\nsrc/payments/service |   66.67 |   58.33 |\n---------------------|---------|---------|', 0, 2100),
     todo(PAY_PLAN, 3),
     fc('src/payments/adapter.ts', DIFF_IFACE, 'add'),
@@ -567,7 +569,7 @@ export class MockClient {
       [1800, () => this._item(t, turn, think('서브에이전트 결과: idempotencyKey는 요청 옵션으로 전달.', 'manual capture로 authorize/capture를 분리하면 Toss와 의미가 맞는다.'), true)],
       [1400, () => this._startItem(t, turn, fStripe)],
       [2200, () => { this._doneItem(t, turn, fStripe); pushDiff(DIFF_STRIPE); }],
-      [1200, () => task('bg_7f2a', { live_progress: undefined, final_response: 'stripe.* 호출은 3곳, 모두 v14 API. charges.create는 subscriptions/renew.ts 한 곳뿐.', run_stats: { tool_calls: 19, tokens: 44100, duration_ms: 260000 } })],
+      [1200, () => { task('bg_7f2a', { live_progress: undefined, final_response: 'stripe.* 호출은 3곳, 모두 v14 API. charges.create는 subscriptions/renew.ts 한 곳뿐.', run_stats: { tool_calls: 19, tokens: 44100, duration_ms: 260000 } }); this._doneItem(t, turn, agentResult('explore', 'Stripe SDK 사용처 탐색')); }],
       [1000, () => this._todo(t, turn, PAY_PLAN, 6)],
       [1600, () => task('bg_7f2c', { live_progress: { activity: '부분 capture 처리 방식 검토', started_at: Date.now() - 150000, current_tool: 'think' }, run_stats: { tool_calls: 6 } })],
       [1400, () => this._startItem(t, turn, fSvc)],
@@ -578,7 +580,7 @@ export class MockClient {
         else this._doneItem(t, turn, { ...rmLegacy, status: 'declined' });
       }],
       [1000, () => this._todo(t, turn, PAY_PLAN, 7)],
-      [1200, () => task('bg_7f2c', { live_progress: undefined, final_response: '경계는 적절합니다. 부분 capture는 Stripe 전용이므로 `capture(amount?)`를 선택 인자로 두고 Toss에서는 전체 금액만 허용하세요.', run_stats: { tool_calls: 8, tokens: 92000, duration_ms: 310000 } })],
+      [1200, () => { task('bg_7f2c', { live_progress: undefined, final_response: '경계는 적절합니다. 부분 capture는 Stripe 전용이므로 `capture(amount?)`를 선택 인자로 두고 Toss에서는 전체 금액만 허용하세요.', run_stats: { tool_calls: 8, tokens: 92000, duration_ms: 310000 } }); this._doneItem(t, turn, agentResult('general', '어댑터 경계 설계 리뷰', 'th_review')); }],
       [1400, () => this._todo(t, turn, PAY_PLAN2, 7)],
       [1500, () => this._startItem(t, turn, test)],
       [3000, () => this._doneItem(t, turn, test, { exitCode: 0, durationMs: 2410, aggregatedOutput: long })],

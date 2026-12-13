@@ -58,7 +58,10 @@ export interface McpToolCallItem extends ItemBase { type: 'mcpToolCall'; server:
 export interface DynamicToolCallItem extends ItemBase { type: 'dynamicToolCall'; tool: string; arguments?: unknown; success?: boolean; contentItems?: { type: string; text?: string; imageUrl?: string }[] }
 export interface WebSearchItem extends ItemBase { type: 'webSearch'; query?: string }
 export interface ContextCompactionItem extends ItemBase { type: 'contextCompaction' }
-export type Item = UserMessageItem | AgentMessageItem | ReasoningItem | CommandExecutionItem | FileChangeItem | McpToolCallItem | DynamicToolCallItem | WebSearchItem | ContextCompactionItem;
+/** opencode2 only: a subagent's result handed back to this session (a background result). childId is the subagent's
+ * session ('' when unknown); state is how its run ended. The id is the message's, the same live and in saved history. */
+export interface SubagentResultItem extends ItemBase { type: 'subagentResult'; agent: string; description: string; childId: string; state: 'completed' | 'error' | 'cancelled' | (string & {}) }
+export type Item = UserMessageItem | AgentMessageItem | ReasoningItem | CommandExecutionItem | FileChangeItem | McpToolCallItem | DynamicToolCallItem | WebSearchItem | ContextCompactionItem | SubagentResultItem;
 
 export interface TurnStartParams { threadId: string; input: TextInput[] }
 export interface TurnSteerParams { threadId: string; expectedTurnId: string; input: TextInput[] }
