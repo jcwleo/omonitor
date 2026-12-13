@@ -91,6 +91,19 @@ export function replayTodos(items) {
   }
   return phases && { phases };
 }
+// A write replaces the entire list (including an explicit clear). Store updates replace u.items,
+// so a token in the current turn never requires replaying tools from earlier turns.
+const turnTodos = new WeakMap();
+export function sessionTodos(T) {
+  for (let i = (T.turns?.length || 0) - 1; i >= 0; i--) {
+    const items = T.turns[i].items;
+    if (!items?.length) continue;
+    if (!turnTodos.has(items)) turnTodos.set(items, replayTodos(items));
+    const todo = turnTodos.get(items);
+    if (todo) return todo;
+  }
+  return null;
+}
 export function todoSummary(todo) {
   if (!todo || !todo.phases.length) return null;
   const tasks = todo.phases.flatMap((p) => p.tasks).filter((t) => t.status !== 'abandoned');
@@ -256,7 +269,7 @@ export function viewSession(T, reqs, now) {
   const col = columnOf(T, reqs);
   const c = COL[col];
   const [actLabel, actCode] = activity(T);
-  const todo = replayTodos(allItems(T));
+  const todo = sessionTodos(T);
   const sum = todoSummary(todo);
   const failed = col === 'error';
   const lastErr = T.lastError || (T.turns || []).at(-1)?.error?.message || '';

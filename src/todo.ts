@@ -1,6 +1,6 @@
 // Rebuild a session's todo list from its latest todowrite call.
 // Mirrors replayTodos in app/store.js (the prototype's runtime copy).
-import type { Item, TodoState, TodoStatus } from './protocol';
+import type { Item, Thread, TodoState, TodoStatus } from './protocol';
 
 type Phase = TodoState['phases'][number];
 
@@ -21,6 +21,19 @@ export function replayTodos(items: Item[]): TodoState | null {
     if (a && typeof a === 'object' && Array.isArray((a as Written).todos)) phases = writtenTodos(a as Written);
   }
   return phases && { phases };
+}
+
+const turnTodos = new WeakMap<Item[], TodoState | null>();
+export function sessionTodos(thread: Pick<Thread, 'turns'>): TodoState | null {
+  const turns = thread.turns ?? [];
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const items = turns[i].items;
+    if (!items.length) continue;
+    if (!turnTodos.has(items)) turnTodos.set(items, replayTodos(items));
+    const todo = turnTodos.get(items);
+    if (todo) return todo;
+  }
+  return null;
 }
 
 export function todoProgress(t: TodoState | null) {

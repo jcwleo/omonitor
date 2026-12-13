@@ -781,8 +781,9 @@ class Component extends DCLogic {
     // values are right, and 100vh (still the whole screen) pushed the bottom tab bar off it. A nonzero top inset, read
     // from a probe, marks the page as under the bar; an app installed before the switch keeps black-translucent.
     const vv = window.visualViewport;
+    let rest = { w: 0, h: 0 };
+    let interruptedKeyboard = false;
     if (vv) {
-      let rest = { w: 0, h: 0 };
       const inset = document.createElement('div');
       inset.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top)';
       document.body.append(inset);
@@ -792,11 +793,18 @@ class Component extends DCLogic {
         if (window.scrollY) window.scrollTo(0, 0);
         if (vv.width !== rest.w) rest = { w: vv.width, h: 0 };
         rest.h = Math.max(rest.h, vv.height);
-        if (navigator.standalone === true && parseFloat(getComputedStyle(inset).paddingTop) > 0 && vv.height >= rest.h - 1) {
+        // After an app switch WebKit can keep reporting the old keyboard height and pan until the next edit.
+        const useLayout = interruptedKeyboard && vv.scale >= 0.99;
+        if (navigator.standalone === true && parseFloat(getComputedStyle(inset).paddingTop) > 0 && (useLayout || vv.height >= rest.h - 1)) {
           root.style.setProperty('--app-h', '100vh'); root.style.setProperty('--root-h', '100vh'); root.style.removeProperty('--app-shift');
           return;
         }
         root.style.removeProperty('--root-h');
+        if (useLayout) {
+          root.style.removeProperty('--app-h'); // fall back to 100dvh, including any toolbar or orientation change
+          root.style.removeProperty('--app-shift');
+          return;
+        }
         root.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
         const y = Math.round(vv.pageTop);
         if (y > 0) root.style.setProperty('--app-shift', `translateY(${y}px)`); else root.style.removeProperty('--app-shift');
@@ -859,15 +867,43 @@ class Component extends DCLogic {
       this.refreshTerms();
     };
     document.addEventListener('mc-terminal-live', this.onTermLive);
-    // Times and countdowns move once a second while the page is visible; a hidden page catches up on its next tick.
-    this.tick = setInterval(() => { if (document.visibilityState === 'visible') this.setState({ now: Date.now() }); }, 1000);
-    this.onVisibility = () => this.trackShown();
+    this.tick = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (this.clockChanged(now)) this.setState({ now });
+    }, 1000);
+    this.onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        this.setState({ now: Date.now() });
+        this.client?.wake?.();
+        if (this.usageDue) this.checkUsage();
+        if (this.gitDue) this.refreshVisibleGit();
+      }
+      this.trackShown();
+      if (!vv || !(COARSE || IPAD)) return;
+      if (document.visibilityState === 'hidden' && vv.scale <= 1.01 && (vv.height < rest.h - 1 || vv.pageTop > 0)) {
+        interruptedKeyboard = true;
+        let el = document.activeElement;
+        while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+        if (el?.matches('input, textarea') || el?.isContentEditable) el.blur();
+      }
+      // A keyboard dismissed in the background need not deliver a resize on return.
+      this.fitViewport();
+    };
     document.addEventListener('visibilitychange', this.onVisibility);
-    // Another dashboard tab saw a session: its mark clears here too (on the next tick).
-    this.onStorage = (e) => { if (e.key === 'mc.viewed') this.viewed = loadViewed(); };
+    this.onStorage = (e) => {
+      if (e.key === 'mc.viewed') { this.viewed = loadViewed(); this.setState({ now: Date.now() }); }
+    };
     window.addEventListener('storage', this.onStorage);
     // A phone's keyboard leaves little room: /btw cards fold to their question while the message box has the focus.
     this.onComposeFocus = (e) => {
+      if (interruptedKeyboard && e.type === 'focusin') {
+        const el = e.composedPath()[0];
+        if (el.matches('input, textarea') || el.isContentEditable) {
+          interruptedKeyboard = false;
+          this.fitViewport();
+        }
+      }
       const on = e.type === 'focusin' && !!e.target?.classList?.contains('mc-compose-ta');
       if (on !== this.state.composeFocus) this.setState({ composeFocus: on });
     };
@@ -923,8 +959,8 @@ class Component extends DCLogic {
       this.checkAccounts();
       this.usageTick = setInterval(() => { if (document.visibilityState === 'visible') { this.checkUsage(); this.checkAccounts(); } }, 60 * 1000);
       // Branches and worktrees: every 20s while the page is visible, and shortly after a turn ends or a session starts.
-      this.store.refreshGit();
-      this.gitTick = setInterval(() => { if (document.visibilityState === 'visible') this.store.refreshGit(); }, 20 * 1000);
+      this.refreshVisibleGit();
+      this.gitTick = setInterval(() => this.refreshVisibleGit(), 20 * 1000);
     } catch (e) { console.error(e); this.setState({ fatal: String(e?.message || e) }); }
   }
   // The client (the backend's opencode2 relay, or the simulator) and the store behind the screen.
@@ -940,7 +976,7 @@ class Component extends DCLogic {
       if (m.method === 'turn/completed') this.checkUsage();
       if (m.method !== 'turn/completed' && m.method !== 'thread/started') return;
       clearTimeout(this.gitSoon);
-      this.gitSoon = setTimeout(() => this.store.refreshGit(), 1500);
+      this.gitSoon = setTimeout(() => this.refreshVisibleGit(), 1500);
     });
     const rt = { client, store, info: '', ready: null };
     rt.ready = store.init().then(() => {
@@ -1345,9 +1381,29 @@ class Component extends DCLogic {
       location.reload();
     } catch (e) { st.toast(`omonitor 업데이트 실패: ${e?.message || e}`, 'error'); this.setState({ omonitorUpdating: false }); this.checkOmonitorVersion(); }
   }
+  // Staggered session ages otherwise redraw the entire conversation every second. Group minute labels in 15s ticks.
+  clockChanged(now) {
+    const s = this.state, prev = s.now, data = this.store?.s;
+    if (!data || data.loading) return false;
+    if (data.requests.size || s.agentChat || s.view === 'terminals' || Math.floor(now / 15000) !== Math.floor(prev / 15000)) return true;
+    const seconds = (at) => at && prev - at < 60000;
+    for (const T of data.threads.values()) {
+      if (seconds(T.updatedAt) || seconds(T.createdAt) || T.status?.type === 'active' || T.commands?.length || T.tasks?.some((t) => t.state === 'running')) return true;
+    }
+    for (const a of data.asides.values()) if (a.status === 'running') return true;
+    return false;
+  }
+  refreshVisibleGit() {
+    this.gitDue = document.visibilityState !== 'visible';
+    if (!this.gitDue) this.store.refreshGit();
+  }
   async checkUsage() {
+    this.usageDue = document.visibilityState !== 'visible';
+    if (this.usageDue || this.usageBusy) return;
+    this.usageBusy = true;
     try { const usage = await this.client?.backend?.usage?.(); if (usage) this.setState({ usage }); }
     catch (e) { console.warn('[omonitor] 요금제 사용량을 읽지 못했습니다:', e?.message || e); }
+    finally { this.usageBusy = false; }
   }
   // 구독 계정: the dialog module (app/usage-login.js) loads on first open, so a failed load only costs this dialog.
   async openAccounts() {
@@ -1829,7 +1885,7 @@ class Component extends DCLogic {
     const st = this.store, S = this.S, s = this.state;
     const lay = this.layout(), isPhone = lay === 'phone', isDesk = lay === 'desktop';
     const theme = s.theme || this.props.theme || 'dark';
-    const now = s.now;
+    const now = Date.now();
     const base = {
       theme, isPhone, notPhone: !isPhone, fatal: s.fatal, stop: (e) => e.stopPropagation(),
       reloadPage: () => window.location.reload(),
@@ -2165,7 +2221,7 @@ class Component extends DCLogic {
       const running = this.running(T.id);
       const items = this.freshItems(T, S.viewItems(T, now, s.stepsOpen));
       const live = S.liveStatus(T, now);
-      const todo = S.replayTodos(S.allItems(T));
+      const todo = S.sessionTodos(T);
       // The latest user message is what the agent is working on now; the Todo panel shows it above the list.
       const ask = items.findLast((x) => x.isUser);
       const { files: diff, items: diffItems } = this.diffView(T.diff || '');
