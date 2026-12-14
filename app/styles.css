@@ -460,14 +460,29 @@ textarea.input { min-height: 90px; resize: vertical; }
   .mc .mc-filters select { padding-inline:1px; font-size:12px }
 }
 .mc [data-scroll="list"] { --card:var(--side) }
+.mc [data-scroll="list"] button:has(>.mc-project-name)>svg:first-child { order:1; margin-left:auto }
+.mc [data-scroll="list"] svg:has(+.mc-project-name) { fill:currentColor }
 .mc .mc-project-name {
-  flex:0 1 auto; min-width:0; max-width:62%; font:600 12px var(--font-ui); letter-spacing:-.012em;
-  color:var(--fg2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  flex:0 1 auto; min-width:0; max-width:74%; font:700 12px var(--font-ui); letter-spacing:-.012em;
+  color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 .mc .mc-project-count { flex:none; font-size:11px; color:var(--fg3) }
+.mc [data-session-tree="true"] {
+  padding-left:24px; --tree-line:color-mix(in oklab,var(--acc-fg) 32%,transparent);
+}
+.mc [data-session-tree="true"]>button {
+  position:relative;
+}
+.mc [data-session-tree="true"]>button::before {
+  content:""; position:absolute; pointer-events:none; left:-12px; top:-1px; width:8px; height:13px;
+  border-left:1px solid var(--tree-line); border-bottom:1px solid var(--tree-line); border-bottom-left-radius:5px;
+}
+.mc [data-session-tree="true"]>button:not(:last-child)::after {
+  content:""; position:absolute; pointer-events:none; left:-12px; top:7px; bottom:0; width:1px; background:var(--tree-line);
+}
 .mc .mc-session-row {
-  all:unset; cursor:pointer; display:flex; flex-direction:column; gap:4px;
-  width:100%; min-width:0; box-sizing:border-box; padding:7px 9px;
+  all:unset; cursor:pointer; display:flex; flex-direction:column; gap:1px;
+  width:100%; min-width:0; box-sizing:border-box; padding:3px 9px;
   border-radius:7px; outline-offset:-2px; transition:background-color var(--dur-fast) ease;
 }
 .mc .mc-session-row:hover { background:var(--hover) }
