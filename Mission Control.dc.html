@@ -35,21 +35,14 @@
 /* The app is one fixed screen; only its panels scroll. Without this, iOS (home-screen web app) drags and rubber-bands
    the whole page, header and composer included, whenever a panel is pushed past its end. */
 html,body{margin:0;height:var(--root-h, 100%);background:#161618;overflow:hidden;overscroll-behavior:none}
-.mc *{overscroll-behavior:contain}
+/* Contain the panel, not every descendant. Even a clipped row title can trap a new wheel gesture. */
+.mc :is([data-scroll],[data-tl],[data-theme-list],[data-cwdlist],.mc-scroll-panel,.mc-bot-scroll,.mc-actions,.dialog,.mc-model-picker,.mc-model-list){overscroll-behavior:contain}
+.mc :is([data-chips],.mc-panel-tabs,.mc-it-diff-flat,[style*="overflow-x:auto"],[style*="overflow-x: auto"]){overscroll-behavior-x:contain}
+.mc .mc-scroll-panel .mc-it-diff-virt{overscroll-behavior-y:auto}
 .mc .pane-resizer{position:absolute;top:0;bottom:0;width:10px;z-index:5;display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;user-select:none}
 .mc .pane-resizer span{width:2px;height:32px;background:var(--line2);pointer-events:none}
 .mc .pane-resizer:hover span,.mc .pane-resizer:active span{background:var(--fg3)}
 .mc .pane-resizer:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-/* Except the overflow:hidden boxes that clip ellipsis text: the browser counts them as scroll containers, so a wheel or
-   swipe over a row's label stopped there and never scrolled the list around it (the model picker over its rows).
-   Matched on text-overflow because React serializes inline styles ("overflow: hidden") and no scroller carries it. */
-.mc [style*="text-overflow"]{overscroll-behavior:auto}
-/* The same for the other boxes that never scroll up and down: the overflow:hidden cards and image frames (a command, a
-   file change, a request, a picture) and the sideways scrollers of tables, code blocks and diffs. A wheel over any of
-   them in the conversation stopped there instead of scrolling it. The browser writes a list that scrolls only up and
-   down as "overflow: hidden auto;", which the semicolon keeps out; markdown HTML keeps its "overflow-x:auto" as written. */
-.mc [style*="overflow: hidden;"]{overscroll-behavior:auto}
-.mc [style*="overflow-x:auto"],.mc [style*="overflow-x: auto"]{overscroll-behavior-y:auto}
 /* UI text uses the system sans (SF, Apple SD Gothic Neo for Hangul). Code, paths, diffs and the terminal keep the terminal
    font of iTerm2's default profile (MesloLGS NF); Menlo and JetBrains Mono stand in where it is not installed. */
 :root{--term:"MesloLGS NF",Menlo,"JetBrains Mono",ui-monospace,monospace;--font-ui:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",system-ui,sans-serif;--font-body:var(--font-ui);--font-heading:var(--font-ui);--font-heading-weight:500}
@@ -298,7 +291,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-if value="{{ boardTopBtn }}"><button data-press="btn" type="button" onClick="{{ boardToTop }}" style="all:unset;cursor:pointer;position:absolute;right:14px;bottom:14px;z-index:14;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 13px;box-sizing:border-box;border-radius:999px;border:1px solid var(--line2);background:var(--bg2);box-shadow:var(--shadow-lg);font-size:13.5px;font-weight:500;color:var(--fg);animation:mcRise var(--dur) var(--ease-out)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>맨 위로</button></sc-if>
 
 <sc-if value="{{ vTerminals }}">
-<div style="flex:1;min-height:0;overflow:auto;padding:{{ termPad }}">
+<div class="mc-scroll-panel" style="flex:1;min-height:0;overflow:auto;padding:{{ termPad }}">
 <div class="mc-shells">
 <div class="mc-shell-heading"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ terminalIcon }}"></path></svg><strong>열린 터미널</strong><small>{{ termSummary }}</small>
 <button type="button" class="btn btn-secondary" onClick="{{ closeIdleTerms }}" disabled="{{ noIdleTerms }}" title="실행 중인 프로그램이 없고 아무도 보고 있지 않은 셸과 끝난 셸을 닫습니다">빈 셸 모두 닫기</button>
@@ -446,7 +439,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <button class="mc-to-bottom" type="button" data-press="btn" aria-label="맨 아래로" title="맨 아래로" onMouseDown="{{ keepComposerFocus }}" onClick="{{ toBottom }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"></path></svg></button>
 </div>
 </sc-if>
-<sc-if value="{{ phonePanel }}"><div style="flex:1;overflow:auto;min-height:0;padding:7px 10px">
+<sc-if value="{{ phonePanel }}"><div class="mc-scroll-panel" style="flex:1;overflow:auto;min-height:0;padding:7px 10px">
 <sc-if value="{{ rGit }}"><mc-git-graph cwd="{{ gitCwd }}" style="display:block;height:100%;min-height:0"></mc-git-graph></sc-if>
 <sc-if value="{{ rTerminal }}"><mc-terminal session-id="{{ terminalSessionId }}" cwd="{{ terminalCwd }}" style="display:block;height:100%;min-height:0"></mc-terminal></sc-if>
 <sc-if value="{{ rTodo }}"><div style="display:contents">
@@ -485,7 +478,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <div data-pane="right" style="position:relative;width:{{ rightW }};flex:none;border-left:1px solid var(--line-soft);display:flex;flex-direction:column;min-height:0">
 <div class="pane-resizer" role="separator" tabindex="0" aria-label="보조 패널 너비 조절" aria-orientation="vertical" aria-valuemin="260" aria-valuemax="{{ rightMax }}" aria-valuenow="{{ rightSize }}" title="드래그로 너비 조절 · 더블클릭 초기화 · ← →" onPointerDown="{{ dragRight }}" onPointerMove="{{ dragPane }}" onPointerUp="{{ endPane }}" onPointerCancel="{{ endPane }}" onLostPointerCapture="{{ endPane }}" onDoubleClick="{{ resetRight }}" onKeyDown="{{ keyRight }}" style="left:-5px"><span></span></div>
 <div class="mc-panel-tabs"><sc-for list="{{ rtabs }}" as="t"><button type="button" data-press="btn" onClick="{{ t.onTap }}" aria-pressed="{{ t.active }}">{{ t.label }}<span>{{ t.count }}</span></button></sc-for><button type="button" onClick="{{ toggleRight }}" aria-label="패널 접기" title="패널 접기" style="flex:none;width:28px"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></svg></button></div>
-<div style="flex:1;min-height:0;overflow:auto;padding:9px 10px">
+<div class="mc-scroll-panel" style="flex:1;min-height:0;overflow:auto;padding:9px 10px">
 <sc-if value="{{ rGit }}"><mc-git-graph cwd="{{ gitCwd }}" style="display:block;height:100%;min-height:0"></mc-git-graph></sc-if>
 <sc-if value="{{ rTerminal }}"><mc-terminal session-id="{{ terminalSessionId }}" cwd="{{ terminalCwd }}" style="display:block;height:100%;min-height:0"></mc-terminal></sc-if>
 <sc-if value="{{ rTodo }}"><div style="display:contents">
@@ -605,7 +598,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <div data-exit="{{ sheetExit }}" onClick="{{ closeSheet }}" style="animation:mcFade var(--dur-fast) ease-out;position:absolute;inset:0;z-index:50;background:rgba(0,0,0,.5);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;justify-content:center;align-items:{{ sheetAlign }};padding:{{ sheetOuterPad }};box-sizing:border-box">
 <div class="mc-new-session" data-surface="1" onClick="{{ stop }}" style="animation:{{ sheetAnim }};width:min(520px,100%);max-height:100%;min-height:0;background:var(--bg2);border:1px solid var(--line2);border-radius:{{ sheetRadius }};overflow:hidden;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;box-sizing:border-box">
 <div class="mc-form-head"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14 M5 12h14"></path></svg>새 세션<button class="mc-dismiss" aria-label="닫기" onClick="{{ closeSheet }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12 M6 18 18 6"></path></svg></button></div>
-<div style="flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:10px 13px">
+<div class="mc-scroll-panel" style="flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:10px 13px">
 <div style="display:flex;flex-direction:column;gap:4px">
 <label class="mc-model-caption" for="mc-folder">작업 폴더</label>
 <div style="display:flex;gap:4px">
