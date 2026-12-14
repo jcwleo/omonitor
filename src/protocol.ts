@@ -46,7 +46,8 @@ export interface ThreadStartResult { thread: Thread; model?: string; reasoningEf
 export interface ThreadResumeResult { thread: Thread; model?: string; reasoningEffort?: string }
 // ── personal Agent bots (opencode2) ──
 /** `model` is provider/id, `effort` is its variant. Empty strings use the defaults for new chats. */
-export interface Bot { id: string; name: string; icon: string; model: string; effort: string }
+export type BotPermissionMode = 'ask' | 'yolo';
+export interface Bot { id: string; name: string; icon: string; model: string; effort: string; permissionMode: BotPermissionMode }
 export interface Proactive {
   mode?: 'assistant' | 'conversation';
   enabled: boolean; start: string; end: string; intervalMinutes: number; dailyLimit: number;
@@ -58,7 +59,9 @@ export interface AgentDraftRoleParams { brief: string; model: string; effort: st
 export interface AgentDraftRoleResult { role: string }
 export interface AgentGetParams { botId: string }
 export interface AgentGetResult { bot: Bot & { role: string; memory: string; revision: string; proactive?: Proactive } }
-export interface AgentCreateParams extends Omit<Bot, 'id'> { role: string; memory?: string; proactive?: Proactive }
+export interface AgentCreateParams extends Omit<Bot, 'id' | 'permissionMode'> {
+  role: string; memory?: string; proactive?: Proactive; permissionMode?: BotPermissionMode;
+}
 export interface AgentUpdateParams extends AgentCreateParams { botId: string; memory: string; revision: string }
 export interface AgentSaveResult { bot: Bot }
 /** Hide a bot without removing its files or chats. Returns {}. */

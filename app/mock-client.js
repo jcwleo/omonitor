@@ -26,6 +26,10 @@ function cutAt(turns, id) {
 }
 const mcp = (server, tool, args, result) => ({ type: 'mcpToolCall', id: nid('it'), server, tool, arguments: args, status: 'completed', result: { content: [{ type: 'text', text: result }] } });
 const PROACTIVE_INTERVALS = new Set([30, 60, 180, 360]);
+function permissionMode(value = 'ask') {
+  if (value !== 'ask' && value !== 'yolo') throw new Error('봇의 실행 권한을 확인하세요');
+  return value;
+}
 const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 function parseProactive(raw, botId, threads) {
   if (raw === undefined) return undefined;
@@ -293,7 +297,7 @@ export class MockClient {
     this.ls = { notification: new Set(), serverRequest: new Set(), connection: new Set() };
     this.connState = 'closed';
     this.subs = new Set();
-    this.bots = new Map([['default', { id: 'default', name: 'Agent', icon: '🤖', model: '', effort: '', role: '이 컴퓨터의 개인 비서입니다.', memory: '', revision: '1' }]]);
+    this.bots = new Map([['default', { id: 'default', name: 'Agent', icon: '🤖', model: '', effort: '', permissionMode: 'ask', role: '이 컴퓨터의 개인 비서입니다.', memory: '', revision: '1' }]]);
     this.pending = new Map();
     this.runners = new Map();
     this.reqSeq = 700;
@@ -443,6 +447,11 @@ export class MockClient {
   }
   _serverRequest(method, params, onResult) {
     const id = ++this.reqSeq;
+    const t = this.threads.get(params.threadId);
+    if (method.endsWith('/requestApproval') && t?.personal && !t.archived && this.bots.get(t.botId)?.permissionMode === 'yolo') {
+      onResult?.({ decision: 'accept' });
+      return id;
+    }
     const req = { id, method, params, onResult, emitted: false };
     this.pending.set(id, req);
     if (this.subs.has(params.threadId)) this._emitReq(req);
@@ -684,7 +693,7 @@ export class MockClient {
       return { thread: this._pub(t, true), model: t.settings.model, reasoningEffort: t.settings.effort };
     },
     'agent/list'() {
-      return { data: [...this.bots.values()].map(({ id, name, icon, model, effort }) => ({ id, name, icon, model, effort })) };
+      return { data: [...this.bots.values()].map(({ id, name, icon, model, effort, permissionMode }) => ({ id, name, icon, model, effort, permissionMode })) };
     },
     'agent/get'({ botId }) {
       const bot = this.bots.get(botId);
@@ -698,23 +707,25 @@ export class MockClient {
         : '요청의 목표와 제약을 먼저 파악하고, 필요한 자료를 모아 서로 다른 근거로 결과를 검증하세요.';
       return { role: `## 역할\n${brief.trim()} 업무를 맡는 개인 비서입니다.\n\n## 작업 기준\n${focus}\n\n## 답변 형식\n핵심 결론부터 설명하고 근거와 출처, 불확실한 점과 다음 단계를 구분하세요.` };
     },
-    'agent/create'({ name, icon, role, model, effort = '', proactive, memory = '' }) {
+    'agent/create'({ name, icon, role, model, effort = '', proactive, memory = '', permissionMode: mode }) {
       const id = nid('bot');
+      const bot = { id, name, icon, model, effort, permissionMode: permissionMode(mode) };
       const nextProactive = parseProactive(proactive, null, this.threads);
-      this.bots.set(id, { id, name, icon, role, model, effort, memory, revision: '1', ...(nextProactive && { proactive: nextProactive }) });
+      this.bots.set(id, { ...bot, role, memory, revision: '1', ...(nextProactive && { proactive: nextProactive }) });
       this._notify('agent/changed', { botId: id }, false);
-      return { bot: { id, name, icon, model, effort } };
+      return { bot };
     },
-    'agent/update'({ botId, name, icon, model, effort = '', role, memory, revision, proactive }) {
+    'agent/update'({ botId, name, icon, model, effort = '', role, memory, revision, proactive, permissionMode: mode }) {
       const { bot } = this.h['agent/get'].call(this, { botId });
       if (bot.revision !== revision) throw new Error('봇 설정이 변경됐습니다. 다시 열어 확인하세요.');
+      const next = { id: botId, name, icon, model, effort, permissionMode: permissionMode(mode === undefined ? bot.permissionMode : mode) };
       const nextProactive = proactive === undefined ? bot.proactive : parseProactive(proactive, botId, this.threads);
       this.bots.set(botId, {
-        id: botId, name, icon, model, effort, role, memory, revision: String(Number(revision) + 1),
+        ...next, role, memory, revision: String(Number(revision) + 1),
         ...(nextProactive && { proactive: nextProactive }),
       });
       this._notify('agent/changed', { botId }, false);
-      return { bot: { id: botId, name, icon, model, effort } };
+      return { bot: next };
     },
     'agent/delete'({ botId }) {
       if (botId === 'default') throw new Error('기본 봇은 삭제할 수 없습니다');

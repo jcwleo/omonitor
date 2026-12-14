@@ -537,6 +537,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc :is(.mc-bots,.mc-personal-head,.mc-bot-editor) button:focus-visible { outline:2px solid var(--acc); outline-offset:-2px }
 .mc .mc-bot-name { flex:1; padding:0 7px }
 .mc .mc-bot-name strong { font:600 13px var(--font-ui) }
+.mc .mc-bot-name[data-yolo="true"]::after { content:"YOLO"; color:color-mix(in oklab,var(--warn) 72%,var(--fg)); font:600 10.5px var(--mono) }
 .mc .mc-bot-name>span[aria-hidden],.mc .mc-personal-head>span[aria-hidden] { flex:none; width:23px; text-align:center; font-size:18px; overflow:hidden }
 .mc .mc-bot-name strong,.mc .mc-bot-chat span,.mc .mc-bot-title>* { overflow:hidden; text-overflow:ellipsis }
 .mc .mc-bot-action { flex:none; justify-content:center; width:34px; color:var(--fg2) }
@@ -582,6 +583,10 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-bot-model { display:grid; grid-template-columns:minmax(0,1fr) minmax(116px,30%); gap:10px }
 .mc .mc-bot-model select { text-overflow:ellipsis }
 .mc .mc-bot-model select:disabled { color:var(--fg3); opacity:1 }
+.mc .mc-bot-permission { display:grid; gap:5px }
+.mc .mc-bot-permission label { grid-template-columns:1fr minmax(170px,50%); align-items:center }
+.mc .mc-bot-permission small { line-height:1.5 }
+.mc .mc-bot-permission .mc-warn { color:color-mix(in oklab,var(--warn) 72%,var(--fg)) }
 .mc .mc-bot-identity [name=icon] { font-size:18px; text-align:center; padding:5px }
 .mc .mc-bot-proactive {
   display:grid; min-width:0; border-radius:var(--r); background:var(--tint);

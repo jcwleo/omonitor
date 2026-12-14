@@ -337,7 +337,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-for list="{{ botGroups }}" as="b">
 <section class="mc-bot-group">
 <div class="mc-bot-row">
-<button type="button" class="mc-bot-name" title="{{ b.title }}" onClick="{{ b.open }}"><span aria-hidden="true">{{ b.icon }}</span><strong>{{ b.name }}</strong></button>
+<button type="button" class="mc-bot-name" data-yolo="{{ b.yolo }}" title="{{ b.title }}" onClick="{{ b.open }}"><span aria-hidden="true">{{ b.icon }}</span><strong>{{ b.name }}</strong></button>
 <button type="button" class="mc-bot-action" aria-label="{{ b.addTitle }}" title="{{ b.addTitle }}" onClick="{{ b.add }}" disabled="{{ creatingChat }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"></path></svg></button>
 <button type="button" class="mc-bot-action" aria-label="{{ b.editTitle }}" title="{{ b.editTitle }}" onClick="{{ b.edit }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"></path></svg></button>
 </div>
@@ -1544,7 +1544,7 @@ class Component extends DCLogic {
     const botGroups = bots.map((b) => {
       const rows = byBot.get(b.id).sort((a, b) => st.T(b.id).updatedAt - st.T(a.id).updatedAt);
       return {
-        ...b, title: `${b.name} · 최근 대화 열기`, addTitle: `${b.name} 새 대화`, editTitle: `${b.name} 봇 설정`,
+        ...b, yolo: String(b.permissionMode === 'yolo'), title: `${b.name} · 최근 대화 열기`, addTitle: `${b.name} 새 대화`, editTitle: `${b.name} 봇 설정`,
         open: () => this.openPersonal({ botId: b.id, threadId: rows[0]?.id }), edit: () => this.editBot(b.id),
         add: () => this.openPersonal({ botId: b.id, create: true }), empty: !rows.length,
         chats: rows.map((v) => {

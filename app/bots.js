@@ -172,6 +172,15 @@ export async function editBot(store, botId) {
           <label>새 대화의 기본 모델<select class="input" name="model"><option value="">OpenCode 기본 모델</option></select></label>
           <label>추론 강도<select class="input" name="effort"></select></label>
         </div>
+        <div class="mc-bot-permission">
+          <label>실행 권한
+            <select class="input" name="permissionMode" aria-describedby="bot-permission-note">
+              <option value="ask">매번 승인</option>
+              <option value="yolo">자동 실행 (YOLO)</option>
+            </select>
+          </label>
+          <small id="bot-permission-note" aria-live="polite"></small>
+        </div>
         <label data-memory>장기 기억<textarea class="input" name="memory" rows="${botId ? 5 : 3}" placeholder="예: 다음 달 첫 10km 대회를 준비하고 있다."></textarea></label>
         <small>역할과 기억은 이 봇의 모든 대화에서 공유합니다. 대화 기록은 각각 따로 보관합니다.</small>
         <section class="mc-bot-proactive" data-proactive>
@@ -253,6 +262,18 @@ export async function editBot(store, botId) {
   const form = el.querySelector('form');
   const field = (name) => form.elements.namedItem(name);
   const models = field('model'), effort = field('effort');
+  const permission = field('permissionMode');
+  const permissionNote = form.querySelector('#bot-permission-note');
+  permission.value = bot.permissionMode === 'yolo' ? 'yolo' : 'ask';
+  const showPermission = () => {
+    const auto = permission.value === 'yolo';
+    permissionNote.classList.toggle('mc-warn', auto);
+    permissionNote.textContent = auto
+      ? '이 봇의 모든 대화와 하위 에이전트에서 명령 실행, 파일 삭제, 외부 폴더 접근 등을 묻지 않고 승인합니다. 되돌릴 수 없는 변경이 생길 수 있습니다.'
+      : '이 봇의 모든 대화에서 도구가 권한을 요청할 때마다 직접 승인합니다.';
+  };
+  permission.onchange = showPermission;
+  showPermission();
   const proactive = bindProactive(form, store, bot);
   let busy = false, result = null;
   for (const name of ['name', 'icon', 'role', 'memory']) field(name).value = bot[name] || '';
@@ -322,7 +343,7 @@ export async function editBot(store, botId) {
         const name = field('name').value.trim(), icon = field('icon').value.trim(), role = field('role').value;
         if (!name || !icon || !role.trim()) throw new Error('아이콘, 이름과 역할을 입력하세요.');
         const schedule = proactive.read();
-        const saved = await store.saveBot({ name, icon, role, model: models.value, effort: effort.value, proactive: schedule,
+        const saved = await store.saveBot({ name, icon, role, model: models.value, effort: effort.value, permissionMode: permission.value, proactive: schedule,
           ...((botId || (schedule.enabled && schedule.mode === 'conversation')) && { memory: field('memory').value }),
           ...(botId && { botId, revision: bot.revision }) });
         result = botId ? { updated: botId } : { created: saved.id };

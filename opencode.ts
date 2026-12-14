@@ -305,6 +305,7 @@ export class OpencodeBridge extends EventEmitter {
   #fetching = new Map<string, Promise<Sess | null>>();
   #clients = new Set<BridgeClient>();
   #reqs = new Map<string, Req>();
+  #autoApprovals = new Map<string, Sess>();
   // Running shell id → the top-level session that shows it.
   #shellOwner = new Map<string, string>();
   // Events that arrive while the session list is read are applied after it.
@@ -513,6 +514,7 @@ export class OpencodeBridge extends EventEmitter {
     this.#buffer = null;
     this.#byId.clear();
     this.#reqs.clear();
+    this.#autoApprovals.clear();
     this.#shellOwner.clear();
     this.#models = null;
     this.#commands = null;
@@ -1007,7 +1009,12 @@ export class OpencodeBridge extends EventEmitter {
     const type = String(e?.type || ''), d = e?.data || {};
     switch (type) {
       case 'permission.asked': this.#permission(d, true); return;
-      case 'permission.replied': { const r = this.#reqs.get(d.requestID); if (r) this.#resolve(r); return; }
+      case 'permission.replied': {
+        this.#autoApprovals.delete(d.requestID);
+        const r = this.#reqs.get(d.requestID);
+        if (r) this.#resolve(r);
+        return;
+      }
       case 'form.created': this.#form(d.form, true); return;
       case 'form.replied': case 'form.cancelled': { const r = this.#reqs.get(d.id); if (r) this.#resolve(r); return; }
       case 'model.updated': case 'provider.updated': this.#models = null; this.#catalogChanged(); return;
@@ -1152,9 +1159,24 @@ export class OpencodeBridge extends EventEmitter {
   }
 
   // ── permissions and forms → server requests ──
+  #canAutoApprove(top: Sess) {
+    const id = botOf(top);
+    if (!id || top.archived || this.#hiddenBots.has(id)) return false;
+    try { return prepareAgentHome(id).permissionMode === 'yolo'; }
+    catch { return false; }
+  }
   #permission(p: any, fresh: boolean) {
-    const s = p?.sessionID && this.#byId.get(p.sessionID);
-    if (!s || this.#reqs.has(p.id)) return;
+    if (!p?.sessionID || !p.id || this.#reqs.has(p.id) || this.#autoApprovals.has(p.id)) return;
+    const s = this.#byId.get(p.sessionID);
+    if (!s) {
+      // A new child can ask before session.created finishes loading. It may also be answered in that gap.
+      if (fresh) void this.#fetch(p.sessionID).then(async (child) => {
+        if (!child) return;
+        const r = await this.#api('GET', `/api/session/${enc(child.id)}/permission/${enc(p.id)}`);
+        if (this.#byId.get(child.id) === child) this.#permission(r.data, true);
+      }).catch((e) => { if (e?.status !== 404) console.warn('[opencode] 새 세션의 권한 요청을 확인하지 못했습니다'); });
+      return;
+    }
     const { top, subagent } = this.#askedIn(s);
     const file = FILE_ACTIONS.has(p.action);
     const resources: string[] = (p.resources || []).map(String);
@@ -1163,8 +1185,16 @@ export class OpencodeBridge extends EventEmitter {
       threadId: top.id, turnId: top.turn?.id || '', itemId: p.source?.id || p.id, reason, ...(subagent && { subagent }),
       ...(file ? { changes: resources.map((path) => ({ path, kind: 'update', diff: '' })) } : { command: resources.join('\n') || p.action }),
     };
-    this.#ask({ id: p.id, threadId: top.id, sessionId: s.id, kind: 'permission', msg: { id: p.id, method: file ? 'item/fileChange/requestApproval' : 'item/commandExecution/requestApproval', params } },
+    const ask = () => this.#ask({ id: p.id, threadId: top.id, sessionId: s.id, kind: 'permission', msg: { id: p.id, method: file ? 'item/fileChange/requestApproval' : 'item/commandExecution/requestApproval', params } },
       fresh && { kind: 'approval', text: resources.join(' ') || reason, ...(subagent && { subagent: subagent.name }) });
+    // Never grant a restored request or save a project-wide rule. A failed reply falls back to the approval card.
+    if (!fresh || s.archived || !this.#canAutoApprove(top)) return ask();
+    this.#autoApprovals.set(p.id, s);
+    void this.#api('POST', `/api/session/${enc(s.id)}/permission/${enc(p.id)}/reply`, { decision: 'once' }).catch(() => {
+      if (this.#autoApprovals.get(p.id) !== s || this.#byId.get(s.id) !== s || this.#byId.get(top.id) !== top) return;
+      console.warn('[opencode] 자동 승인에 실패해 직접 승인을 요청합니다');
+      ask();
+    }).finally(() => { if (this.#autoApprovals.get(p.id) === s) this.#autoApprovals.delete(p.id); });
   }
   #form(f: any, fresh: boolean) {
     const s = f?.sessionID && this.#byId.get(f.sessionID);

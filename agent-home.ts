@@ -2,7 +2,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdi
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { AgentCreateParams, AgentUpdateParams, Bot } from './src/protocol';
+import type { AgentCreateParams, AgentUpdateParams, Bot, BotPermissionMode } from './src/protocol';
 import { checkState, proactiveSettings, type CheckState } from './proactive';
 
 const base = join(homedir(), '.omonitor');
@@ -96,7 +96,7 @@ function load(id: string) {
   if (!config || typeof config !== 'object' || Array.isArray(config) || ('hidden' in config && typeof config.hidden !== 'boolean')) {
     throw new Error('Agent의 bot.json 형식을 확인하세요');
   }
-  const bot: Bot = { id, ...fields({ icon: '🤖', model: '', ...config }) };
+  const bot: Bot = { id, ...fields({ icon: '🤖', model: '', ...config }), permissionMode: readPermission(id) };
   return { home, raw, config, bot, hidden: id !== DEFAULT && config.hidden === true };
 }
 export function listBots() {
@@ -122,21 +122,41 @@ export function topicMemory(memory: string) {
   return memory.replace(defaults['MEMORY.md'].trim(), '').trim();
 }
 
-// Independent of bot.json: a background check must not invalidate an open settings editor.
-function ledgerPath(id: string) {
+function privateRecord(id: string, folder: 'proactive' | 'agent-permissions', create = false) {
   if (!isBotId(id)) throw new Error('Agent ID가 올바르지 않습니다');
-  const dir = join(base, 'proactive');
+  const dir = join(base, folder);
   directory(base, true);
-  directory(dir, true);
+  if (create || lstatSync(dir, { throwIfNoEntry: false })) directory(dir, create);
   return { dir, file: `${id}.json` };
 }
+function permissionMode(value: unknown): BotPermissionMode {
+  if (value === 'ask' || value === 'yolo') return value;
+  throw new Error('봇의 실행 권한을 확인하세요');
+}
+// An edit to bot.json inside the bot's own workspace must never grant execution rights.
+function readPermission(id: string): BotPermissionMode {
+  try {
+    const { dir, file } = privateRecord(id, 'agent-permissions');
+    if (!lstatSync(join(dir, file), { throwIfNoEntry: false })) return 'ask';
+    return permissionMode(JSON.parse(read(dir, file, CONFIG_LIMIT)).permissionMode);
+  } catch {
+    console.warn('[omonitor] 봇 실행 권한을 읽지 못해 직접 승인으로 처리합니다:', id);
+    return 'ask';
+  }
+}
+function savePermission(id: string, mode: BotPermissionMode) {
+  const { dir, file } = privateRecord(id, 'agent-permissions', true);
+  save(dir, { [file]: configText({ permissionMode: mode }) });
+}
+
+// Independent of bot.json: a background check must not invalidate an open settings editor.
 export function lastCheck(id: string): CheckState {
-  const { dir, file } = ledgerPath(id);
+  const { dir, file } = privateRecord(id, 'proactive');
   if (!lstatSync(join(dir, file), { throwIfNoEntry: false })) return { checkedAt: 0, sent: [] };
   return checkState(read(dir, file, CONFIG_LIMIT));
 }
 export function saveCheck(id: string, state: CheckState) {
-  const { dir, file } = ledgerPath(id);
+  const { dir, file } = privateRecord(id, 'proactive', true);
   save(dir, { [file]: JSON.stringify(state) });
 }
 
@@ -145,7 +165,7 @@ function snapshot(id: string) {
   const state = active(id);
   const role = read(state.home, 'SOUL.md', ROLE_LIMIT);
   const memory = read(state.home, 'MEMORY.md', MEMORY_LIMIT);
-  const revision = createHash('sha256').update(JSON.stringify([id, state.raw, role, memory])).digest('hex');
+  const revision = createHash('sha256').update(JSON.stringify([id, state.raw, role, memory, state.bot.permissionMode])).digest('hex');
   return { ...state, role, memory, revision };
 }
 export function getBot(id: string) {
@@ -154,6 +174,7 @@ export function getBot(id: string) {
 }
 export function createBot(p: AgentCreateParams): Bot {
   const config = fields(p);
+  const mode = permissionMode(p.permissionMode === undefined ? 'ask' : p.permissionMode);
   const proactive = proactiveSettings(p.proactive);
   const role = roleText(p.role);
   const memory = documentText(p.memory === undefined ? '' : p.memory, MEMORY_LIMIT, 'MEMORY.md');
@@ -163,8 +184,9 @@ export function createBot(p: AgentCreateParams): Bot {
   const staged = join(root, `.${id}.tmp`);
   mkdirSync(staged, { mode: 0o700 });
   ensureFiles(staged, { ...defaults, 'SOUL.md': role, 'MEMORY.md': memory, 'bot.json': configText({ ...config, proactive }) }, true);
+  if (mode === 'yolo') savePermission(id, mode);
   renameSync(staged, home);
-  return { id, ...config };
+  return { id, ...config, permissionMode: mode };
 }
 
 // The bounded local read/check/write runs without yielding between competing dashboard saves.
@@ -191,6 +213,7 @@ export function updateBot(p: AgentUpdateParams): Bot {
   const memory = documentText(p.memory, MEMORY_LIMIT, 'MEMORY.md');
   const old = snapshot(p.botId);
   if (old.revision !== p.revision) throw new Error('Agent 설정이나 기억이 변경되었습니다. 다시 열고 수정하세요');
+  const mode = permissionMode(p.permissionMode === undefined ? old.bot.permissionMode : p.permissionMode);
   const proactive = proactiveSettings(p.proactive === undefined ? old.config.proactive : p.proactive);
   const changes: Record<string, string> = {};
   if (role !== old.role) changes['SOUL.md'] = role;
@@ -199,8 +222,11 @@ export function updateBot(p: AgentUpdateParams): Bot {
     || JSON.stringify(proactive) !== JSON.stringify(old.config.proactive)) {
     changes['bot.json'] = configText({ ...old.config, ...next, proactive });
   }
+  // Revoke first, grant last: a failed multi-file save must not leave a new grant active.
+  if (mode === 'ask' && mode !== old.bot.permissionMode) savePermission(p.botId, mode);
   save(old.home, changes);
-  return { id: p.botId, ...next };
+  if (mode === 'yolo' && mode !== old.bot.permissionMode) savePermission(p.botId, mode);
+  return { id: p.botId, ...next, permissionMode: mode };
 }
 export function hideBot(id: string) {
   if (id === DEFAULT) throw new Error('기본 Agent는 삭제할 수 없습니다');
