@@ -145,7 +145,7 @@ function bindRoleDraft(dialog, editor, store) {
 }
 
 // Keep the editor outside the dashboard's render loop: incoming messages must not reset a form or its selection.
-export async function editBot(store, botId) {
+export async function editBot(store, botId, modelLogo) {
   const bot = botId ? await store.botSettings(botId) : { name: '', icon: '🤖', role: '', model: '', effort: '' };
   const el = document.createElement('dialog');
   el.className = 'mc-bot-editor mc-new-session';
@@ -169,7 +169,10 @@ export async function editBot(store, botId) {
           <textarea id="bot-role" class="input" name="role" rows="5" placeholder="예: 자료를 조사하고, 출처와 함께 핵심만 정리해 줘." required></textarea>
         </div>
         <div class="mc-bot-model">
-          <label>새 대화의 기본 모델<select class="input" name="model"><option value="">OpenCode 기본 모델</option></select></label>
+          <label>새 대화의 기본 모델<span class="mc-bot-model-select">
+            <svg class="mc-model-logo" aria-hidden="true" viewBox="0 0 24 24"><use></use></svg>
+            <select class="input" name="model"><option value="">OpenCode 기본 모델</option></select>
+          </span></label>
           <label>추론 강도<select class="input" name="effort"></select></label>
         </div>
         <div class="mc-bot-permission">
@@ -278,6 +281,7 @@ export async function editBot(store, botId) {
   let busy = false, result = null;
   for (const name of ['name', 'icon', 'role', 'memory']) field(name).value = bot[name] || '';
   const showEfforts = (value) => {
+    form.querySelector('.mc-model-logo use').setAttribute('href', modelLogo(models.value));
     const model = store.s.models.find((m) => m.id === models.value);
     const levels = (model?.supportedReasoningEfforts || []).map((e) => typeof e === 'string' ? e : e?.reasoningEffort).filter(Boolean);
     // Keep saved settings intact while OpenCode is still loading the model catalog.

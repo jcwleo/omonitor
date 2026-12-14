@@ -155,6 +155,16 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 </helmet>
 <div class="mc" data-theme="{{ theme }}" style="display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:var(--font-body);overflow:hidden;position:relative;padding-top:{{ safeTop }}">
 <div class="ios-status-color" aria-hidden="true"></div>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none"><defs>
+<path id="mc-logo-claude" fill="#d97757" d="{{ planLogos.claude }}"></path>
+<path id="mc-logo-openai" d="{{ planLogos.chatgpt }}"></path>
+<g id="mc-logo-opencode"><path opacity=".4" d="M8.4 10.2h7.2v7.2H8.4z"></path><path d="M15.6 6.6H8.4V17.4H15.6V6.6ZM19.2 21H4.8V3H19.2V21Z"></path></g>
+<path id="mc-logo-zai" d="M12.1 3 10 5.7H1.6L3.6 3ZM22.4 18.3 20.4 21H12L14 18.3ZM23 3 9.6 21H1L14.4 3Z"></path>
+<path id="mc-logo-gemini" d="M24 12C17.56 12.39 12.39 17.56 12 24 11.61 17.56 6.44 12.39 0 12 6.44 11.61 11.61 6.44 12 0 12.39 6.44 17.56 11.61 24 12Z"></path>
+<path id="mc-logo-kimi" d="M21.85 0a1.92 1.92 0 1 1 0 3.84h-1.92V1.92A1.92 1.92 0 0 1 21.85 0ZM3 3.6h3.1v8l8-8h4.6l-7.8 7.8 5.8 4.1q1.2.8 2.3.8V20q-2-.1-3.7-1.3l-6.6-4.8-2.6 2.6V20H3Z"></path>
+<path id="mc-logo-xai" transform="translate(-2 -2) scale(.7)" d="M12.46 15.6 26.15 35h-6.08L6.37 15.6ZM12.45 26.38 15.5 30.69 12.46 35H6.36ZM33.64 7.16V35h-5V14.22ZM33.64 5 20.07 24.22 17.02 19.91 27.55 5Z"></path>
+<path id="mc-logo-default" d="M10 3Q11.5 12.5 20 14 11.5 15.5 10 24 8.5 15.5 0 14 8.5 12.5 10 3ZM19 0Q20 4 24 5 20 6 19 10 18 6 14 5 18 4 19 0Z"></path>
+</defs></svg>
 
 <sc-if value="{{ connBanner }}"><div style="animation:mcDrop var(--dur) var(--ease-out);flex:none;display:flex;align-items:center;gap:7px;padding:6px 10px;background:var(--warn-tint);border-bottom:1px solid var(--warn-line);font-size:12.5px;color:var(--fg)"><span style="width:7px;height:7px;border-radius:50%;background:var(--warn);animation:mcPulse 1.2s infinite"></span><span style="flex:1;min-width:0">{{ connText }}</span><button class="btn btn-secondary" onClick="{{ reconnectNow }}" style="font-size:12.5px;padding:3px 7px;min-height:32px;color:var(--fg)">지금 다시 연결</button></div></sc-if>
 
@@ -638,7 +648,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <div style="display:flex;flex-direction:column;gap:4px">
 <div class="mc-model-caption">모델<sc-if value="{{ sheetModelToggle }}"><button type="button" class="mc-model-toggle" onClick="{{ onSheetModelToggle }}">{{ sheetModelToggleLabel }}</button></sc-if></div>
 <div class="mc-model-select">
-<svg class="mc-symbol mc-model-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"></path></svg>
+<svg class="mc-model-logo" aria-hidden="true" viewBox="0 0 24 24"><use href="{{ sheetModelLogo }}"></use></svg>
 <select aria-label="새 세션 모델" value="{{ sheetModel }}" onChange="{{ onSheetModel }}">
 <option value="">기본 (opencode2 설정)</option>
 <sc-for list="{{ sheetModelGroups }}" as="g"><optgroup label="{{ g.label }}"><sc-for list="{{ g.items }}" as="m"><option value="{{ m.id }}">{{ m.label }}</option></sc-for></optgroup></sc-for>
@@ -787,6 +797,41 @@ const PLAN_LOGOS = {
   claude: 'M4.7 16 9.4 13.3 9.4 13 1.1 12.6 .5 12.5 0 11.8 .1 11.4 .5 11.1 9.1 11.8 9.5 11.8 9.6 11.6 2.4 6.7 2 6.2 1.8 5.2 2.5 4.5 3.6 4.6 9.3 8.9 9.4 8.8 5.8 2.5 5.6 1.9 5.5 1.1 6.3 .1 6.7 0 7.7 .1 8.1 .5 9.7 4.1 11.7 8.1 12.1 9.2 12.2 9.2 12.9 1.8 13.3 .8 14 .4 14.6 .6 15.1 1.3 13.8 8.5 14 8.5 14.3 8.2 16.9 4.8 18.5 3.1 19 2.7 20.1 2.7 20.8 3.8 20.5 5 17.3 9.2 16.5 10.5 16.8 10.6 23 9.4 23.8 9.8 23.9 10.2 23.6 11 15.8 12.8 17.4 13 22.7 13.3 23.5 13.8 24 14.4 23.9 14.9 22.7 15.5 15.7 13.9 16.8 15.1 21.3 19.2 21.5 19.8 21.1 20.3 20.8 20.2 15.7 16.2 15.7 16.4 18.5 20.5 18.6 21.6 18.4 22 17.8 22.2 17.2 22.1 14.4 18 13.2 16 13.1 16.1 12.4 23.4 12.1 23.7 11.4 24 10.8 23.5 10.5 22.8 11.9 15.3 11.8 15.3 8.2 20.2 6.4 22.1 6 22.2 5.3 21.9 5.4 21.2 10.5 14.6 10.5 14.4 4.1 18.6 3 18.7 2.5 18.3 2.6 17.5 4.7 15.9Z',
   chatgpt: 'M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07zm-9.02 12.61a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.79.79 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.49zm-9.66-4.13a4.47 4.47 0 0 1-.53-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65zM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.87zm16.6 3.86L13.1 8.36 15.12 7.2a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.41-.67zm2.01-3.02l-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.66zM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08L8.7 5.46a.79.79 0 0 0-.39.68zm1.1-2.37l2.6-1.5 2.61 1.5v3l-2.6 1.5-2.61-1.5Z',
 };
+// Local marks adapted from models.dev (OpenCode, Z.ai, Gemini, xAI) and Lobe Icons (Kimi).
+const MODEL_PROVIDERS = new Map([
+  ['anthropic-subscription', ['Claude 구독', 'claude']], ['anthropic', ['Anthropic', 'claude']],
+  ['chatgpt-subscription', ['ChatGPT 구독', 'openai']], ['openai', ['OpenAI', 'openai']],
+  ['opencode', ['OpenCode', 'opencode']], ['opencode-go', ['OpenCode Go', 'opencode']],
+  ['zai', ['Z.ai', 'zai']], ['zai-coding-plan', ['Z.ai Coding Plan', 'zai']],
+  ['google', ['Google', 'gemini']], ['xai', ['xAI', 'xai']],
+  ['moonshotai', ['Moonshot AI', 'kimi']], ['kimi-for-coding', ['Kimi For Coding', 'kimi']],
+]);
+function modelProvider(id) {
+  // Only infer a brand for bare ids. A routed model belongs to its actual provider.
+  if (!id) return '';
+  if (id.includes('/')) return id.split('/', 1)[0];
+  if (/^claude-/i.test(id)) return 'anthropic';
+  if (/^(gpt-|o[134](-|$))/i.test(id)) return 'openai';
+  if (/^glm-/i.test(id)) return 'zai';
+  if (/^gemini-/i.test(id)) return 'google';
+  if (/^grok-/i.test(id)) return 'xai';
+  if (/^kimi-/i.test(id)) return 'moonshotai';
+  return '';
+}
+function modelLogo(id) {
+  return '#mc-logo-' + (MODEL_PROVIDERS.get(modelProvider(id))?.[1] || 'default');
+}
+function groupModels(models) {
+  const groups = new Map();
+  for (const m of models) {
+    const p = modelProvider(m.id);
+    if (!groups.has(p)) groups.set(p, { label: MODEL_PROVIDERS.get(p)?.[0] || p || '모델', logo: modelLogo(m.id), items: [] });
+    groups.get(p).items.push(m);
+  }
+  const order = ['anthropic-subscription', 'anthropic', 'chatgpt-subscription', 'openai'];
+  const rank = (p) => order.includes(p) ? order.indexOf(p) : order.length;
+  return [...groups].sort(([a], [b]) => rank(a) - rank(b)).map(([, group]) => group);
+}
 const ICONS = {
   rename: 'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4',
   fork: 'M6 3v18 M6 15c0-7 12-1 12-9 M15 6l3-3 3 3',
@@ -1535,7 +1580,7 @@ class Component extends DCLogic {
     this.botEditing = true;
     try {
       const { editBot } = await import(new URL('app/bots.js', location.href).href);
-      const result = await editBot(this.store, botId);
+      const result = await editBot(this.store, botId, modelLogo);
       if (result?.created) this.openPersonal({ botId: result.created });
       if (result?.deleted && selected === result.deleted) this.openPersonal();
     } catch (e) { this.store.toast(`봇 설정을 열지 못했습니다: ${e?.message || e}`); }
@@ -2377,6 +2422,7 @@ class Component extends DCLogic {
     const theme = s.theme || this.props.theme || 'dark';
     const now = Date.now();
     const base = {
+      planLogos: PLAN_LOGOS,
       theme, isPhone, notPhone: !isPhone, fatal: s.fatal, stop: (e) => e.stopPropagation(),
       reloadPage: () => window.location.reload(),
       // With the default status bar style iOS keeps the home-screen app below the bar and the top inset is 0; the insets
@@ -2817,6 +2863,7 @@ class Component extends DCLogic {
         diffNote: watch?.error || (diff.length ? '' : connState !== 'open' ? '연결을 기다리는 중…' : !watch || watch.loading ? '변경 내역을 읽는 중…' : '이번 턴에 변경 사항이 없습니다.'),
         diffError: !!watch?.error, retryDiff: () => st.refreshDiff(T.id),
         composer: {
+          modelLogo, groupModels,
           enterSends: IPAD ? s.ipadEnterSends : !COARSE,
           running, activity: live ? [live.label, live.elapsed].filter(Boolean).join(' · ') : sel.col === 'working' ? sel.actLabel : '', model: T.settings?.model, effort: T.settings?.effort, models: st.s.models, favModels: s.favModels || [], onFavModel: (id) => this.toggleFavModel(id), skills: st.s.skills, usage: T.usage || null,
           padBottom: isPhone ? 'max(10px, env(safe-area-inset-bottom))' : '10px',
@@ -2999,21 +3046,14 @@ class Component extends DCLogic {
     const shModel = sh?.model && shModels.some((m) => m.id === sh.model) ? sh.model : '';
     const shEfforts = (shModels.find((m) => m.id === shModel)?.supportedReasoningEfforts || []).map((e) => (typeof e === 'string' ? e : e?.reasoningEffort)).filter(Boolean);
     const shEffort = shEfforts.includes(sh?.effort) ? sh.effort : '';
-    const PROV = { 'anthropic-subscription': 'Claude 구독', anthropic: 'Anthropic', 'chatgpt-subscription': 'ChatGPT 구독', openai: 'OpenAI' };
     // Starred models only (and the chosen one), until the switch beside the label lists every model.
     const shFavs = (s.favModels || []).filter((id) => shModels.some((m) => m.id === id));
     const shAll = !shFavs.length || !!sh?.allModels;
-    const shGroups = new Map();
-    for (const m of shModels) {
-      if (!shAll && !shFavs.includes(m.id) && m.id !== shModel) continue;
-      const p = m.id.includes('/') ? m.id.slice(0, m.id.indexOf('/')) : '';
-      if (!shGroups.has(p)) shGroups.set(p, []);
-      shGroups.get(p).push({ id: m.id, label: m.displayName || m.id });
-    }
-    const provRank = (p) => (p in PROV ? Object.keys(PROV).indexOf(p) : 99);
+    const shGroups = groupModels(shModels.filter((m) => shAll || shFavs.includes(m.id) || m.id === shModel));
     Object.assign(vals, cw, {
+      sheetModelLogo: modelLogo(shModel),
       sheetModel: shModel, onSheetModel: (e) => this.setState({ sheet: { ...sh, model: e.target.value } }),
-      sheetModelGroups: [...shGroups].sort((a, b) => provRank(a[0]) - provRank(b[0])).map(([p, items]) => ({ label: PROV[p] || p || '모델', items })),
+      sheetModelGroups: shGroups.map(({ label, items }) => ({ label, items: items.map((m) => ({ id: m.id, label: m.displayName || m.id })) })),
       sheetModelToggle: shFavs.length > 0, sheetModelToggleLabel: shAll ? '즐겨찾기만 보기' : `모든 모델 보기 (${shModels.length})`,
       onSheetModelToggle: () => this.setState({ sheet: { ...sh, allModels: !shAll } }),
       sheetHasEfforts: shEfforts.length > 0,

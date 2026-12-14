@@ -21,7 +21,7 @@
 .mc-compose-model[aria-expanded="true"] .mc-model-down{rotate:180deg}
 .mc-compose-model .mc-model-name{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .mc-compose-model .mc-model-level{flex:none;color:var(--mc-muted);font:500 11.5px var(--font-ui);max-width:40%;overflow:hidden;text-overflow:ellipsis}
-@container (max-width:420px){.mc-compose-model .mc-model-symbol{display:none}.mc-compose-dock .mc-compose-model{gap:4px;padding:0 4px;max-width:42cqi}}
+@container (max-width:420px){.mc-compose-model .mc-model-logo{width:15px;height:15px}.mc-compose-dock .mc-compose-model{gap:4px;padding:0 4px;max-width:46cqi}}
 /* Keep the transparent border: fit() adds two pixels to the measured scrollHeight. */
 .mc-compose-ta{font:inherit;background:transparent;border:1px solid transparent;outline:none;caret-color:var(--acc)}
 /* One line of hint: a wrapped placeholder would spill past the one-line box on narrow screens. */
@@ -123,7 +123,7 @@
 <div class="mc-model-picker" role="dialog" aria-label="모델 선택" onKeyDown="{{ modelKey }}">
 <div class="mc-model-header">
 <div class="mc-model-heading">
-<svg class="mc-symbol mc-model-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"></path></svg>
+<svg class="mc-model-logo" aria-hidden="true" viewBox="0 0 24 24"><use href="{{ modelLogo }}"></use></svg>
 <strong title="{{ modelTitle }}">{{ effortFor }}</strong>
 <sc-if value="{{ hasEfforts }}"><small>추론 강도</small></sc-if>
 <button type="button" class="mc-model-icon-button" onClick="{{ closeModel }}" aria-label="모델 선택 닫기"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12 M6 18 18 6"></path></svg></button>
@@ -135,7 +135,7 @@
 </div>
 <div class="mc-model-list" ref="{{ modelListRef }}">
 <sc-for list="{{ modelGroups }}" as="g">
-<div class="mc-provider"><span>{{ g.label }}</span><small>{{ g.count }}</small></div>
+<div class="mc-provider"><svg class="mc-model-logo" aria-hidden="true" viewBox="0 0 24 24"><use href="{{ g.logo }}"></use></svg><span>{{ g.label }}</span><small>{{ g.count }}</small></div>
 <sc-for list="{{ g.items }}" as="m">
 <div class="mc-model-row" data-current="{{ m.cur }}">
 <button type="button" class="mc-model-choice" data-cur="{{ m.cur }}" aria-pressed="{{ m.cur }}" onClick="{{ m.onTap }}" title="{{ m.id }}">
@@ -169,7 +169,7 @@
 <sc-if value="{{ sendError }}"><div role="alert" style="display:flex;align-items:center;gap:8px;color:var(--warn);font-size:13px;line-height:1.45"><span style="overflow-wrap:anywhere;max-height:15vh;overflow:auto">{{ sendError }}</span><sc-if value="{{ uncertain }}"><button type="button" class="btn btn-secondary" disabled="{{ c.offline }}" onClick="{{ c.onChecked }}" style="flex:none;margin-left:auto;min-height:44px;padding:0 8px">기록 확인함</button></sc-if></div></sc-if>
 <div class="mc-compose-dock" style="grid-template-areas:{{ areas }}">
 <button class="btn mc-compose-model" type="button" ref="{{ modelButtonRef }}" onClick="{{ toggleModel }}" onKeyDown="{{ modelKey }}" title="{{ modelTitle }}" aria-label="{{ modelButtonLabel }}" aria-haspopup="dialog" aria-expanded="{{ modelOpen }}">
-<svg class="mc-symbol mc-model-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5"></path></svg>
+<svg class="mc-model-logo" aria-hidden="true" viewBox="0 0 24 24"><use href="{{ modelLogo }}"></use></svg>
 <span class="mc-model-name">{{ modelShort }}</span>
 <sc-if value="{{ hasEffortLabel }}"><span class="mc-model-level">{{ effortLabel }}</span></sc-if>
 <svg class="mc-symbol mc-model-down" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg>
@@ -184,7 +184,6 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:400,&quot;height&quot;:200},&quot;c&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;ComposerProps&quot;}}">
 const GROUP = { command: '명령', skill: '스킬', keyword: '키워드' };
-const PROVIDER = { 'anthropic-subscription': 'Claude 구독', anthropic: 'Anthropic', 'chatgpt-subscription': 'ChatGPT 구독', openai: 'OpenAI' };
 // Touch devices default to newline; virtual keyboards can emit the same codes as physical keyboards.
 const TOUCH_KEYBOARD = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const INLINE = '"model input send stop"';
@@ -335,16 +334,9 @@ class Component extends DCLogic {
     // Once any model is starred the menu lists the starred ones (and the current model) until "모든 모델 보기".
     const favs = (c.favModels || []).filter((id) => models.some((m) => m.id === id));
     const allModels = !favs.length || this.state.allModels;
-    const groups2 = new Map();
-    for (const m of models) {
-      if (!allModels && !favs.includes(m.id) && m !== cur) continue;
-      const p = m.id.includes('/') ? m.id.slice(0, m.id.indexOf('/')) : '';
-      if (!groups2.has(p)) groups2.set(p, []);
-      groups2.get(p).push(m);
-    }
-    const rank = (p) => (p in PROVIDER ? Object.keys(PROVIDER).indexOf(p) : 99);
-    const modelGroups = [...groups2].sort((a, b) => rank(a[0]) - rank(b[0])).map(([p, ms]) => ({
-      label: PROVIDER[p] || p || '모델', count: String(ms.length),
+    const visibleModels = models.filter((m) => allModels || favs.includes(m.id) || m === cur);
+    const modelGroups = c.groupModels(visibleModels).map(({ label, logo, items: ms }) => ({
+      label, logo, count: String(ms.length),
       items: ms.map((m) => {
         const on = m === cur, fav = favs.includes(m.id);
         return {
@@ -416,6 +408,7 @@ class Component extends DCLogic {
       usageLabel: u?.window ? `${fmtK(u.used)} / ${fmtK(u.window)}` : '',
       usageTitle: u?.window ? `컨텍스트 ${Math.round(pct * 100)}% 사용 · ${u.used.toLocaleString()} / ${u.window.toLocaleString()} 토큰` : '',
       modelShort: cur ? (cur.displayName || cur.id).replace(/^Claude /, '') : c.model ? c.model.replace(/^.*\//, '') : '모델',
+      modelLogo: c.modelLogo(cur?.id || c.model),
       modelTitle, modelButtonLabel: modelTitle ? `모델 선택 · ${modelTitle}` : '모델 선택',
       effortLabel, hasEffortLabel: !!effortLabel,
       modelOpen: this.state.modelOpen,

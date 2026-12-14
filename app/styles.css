@@ -597,6 +597,9 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-bot-identity { display:grid; grid-template-columns:60px minmax(0,1fr); gap:10px }
 .mc .mc-bot-model { display:grid; grid-template-columns:minmax(0,1fr) minmax(116px,30%); gap:10px }
 .mc .mc-bot-model select { text-overflow:ellipsis }
+.mc .mc-bot-model-select { display:flex; align-items:center; position:relative; min-width:0 }
+.mc .mc-bot-model-select .mc-model-logo { position:absolute; left:10px; pointer-events:none }
+.mc .mc-bot-fields .mc-bot-model-select select { padding-left:34px }
 .mc .mc-bot-model select:disabled { color:var(--fg3); opacity:1 }
 .mc .mc-bot-permission { display:grid; gap:5px }
 .mc .mc-bot-permission label { grid-template-columns:1fr minmax(170px,50%); align-items:center }
@@ -963,7 +966,8 @@ textarea.input { min-height: 90px; resize: vertical; }
 }
 
 /* Model settings share the same controls in the conversation and the new session sheet. */
-.mc .mc-model-symbol { width:17px; height:17px; color:var(--acc-fg); stroke-width:1.65 }
+.mc .mc-model-logo { width:17px; height:17px; flex:none; fill:var(--fg) }
+.mc .mc-provider .mc-model-logo { width:15px; height:15px; fill:var(--fg2) }
 .mc .mc-model-select {
   display:flex; align-items:center; min-width:0; position:relative; border-radius:var(--r-md);
   color:var(--fg2); background:var(--bg); box-shadow:inset 0 0 0 1px var(--line2);
