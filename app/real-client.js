@@ -31,10 +31,21 @@ export class RealClient {
         return r.json();
       },
       // Saved history (the latest turns) read from the opencode2 server by the backend.
-      history: async (threadId) => {
-        const r = await fetch(api(`api/threads/${encodeURIComponent(threadId)}/history`), { headers: hdr() });
-        if (!r.ok) throw new Error(await r.text());
-        return r.json();
+      history: async (threadId, onRecent) => {
+        const path = `api/threads/${encodeURIComponent(threadId)}/history`;
+        const read = async (suffix) => {
+          const r = await fetch(api(path + suffix), { headers: hdr() });
+          if (!r.ok) throw new Error(await r.text());
+          return r.json();
+        };
+        if (onRecent) {
+          const page = await read('?recent=1');
+          // Static assets can update before the running server knows about recent pages.
+          if (Array.isArray(page)) return page;
+          if (!page.more) return page.turns;
+          onRecent(page.turns);
+        }
+        return read('');
       },
       // Thread id → last activity time (ms) of each top-level session.
       activity: async () => {

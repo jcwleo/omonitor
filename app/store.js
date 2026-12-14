@@ -527,6 +527,7 @@ export class Store {
     this.modelsSeq = 0; // model/list reads, see readModels
     this.s.bots = null; // Bot settings stay on the server until the editor opens.
     this.syncSeq = 0;
+    this.resuming = new Map();
     this.historyReads = new Map();
     this.metaReads = new Map();
     client.on('notification', (n) => this.onNote(n));
@@ -677,10 +678,20 @@ export class Store {
     }
     this.merge(thread);
   }
+  // A tap can arrive while startup or reconnect is already opening this session.
+  sessionPending(id) { return this.resuming.has(id) || this.historyReads.has(id); }
   async resume(id, silent, reloadHistory) {
     const seq = this.syncSeq, before = this.T(id) && { ...this.T(id) };
     const p = this.c.request('thread/resume', { threadId: id });
-    const r = await (silent ? p : this.guard(p, '세션을 불러오지 못했습니다'));
+    this.resuming.set(id, p);
+    let r;
+    try { r = await (silent ? p : this.guard(p, '세션을 불러오지 못했습니다')); }
+    finally {
+      if (this.resuming.get(id) === p) {
+        this.resuming.delete(id);
+        if (this.shown() === id) this.emit();
+      }
+    }
     if (seq !== this.syncSeq || (before && !this.T(id)) || (!before?.archived && this.T(id)?.archived)) throw new Error('세션 연결이 변경되었습니다');
     // thread/resume never carries history (turns: []); keep what is already here and fetch history separately.
     const { turns, ...thread } = r.thread || {};
@@ -737,12 +748,24 @@ export class Store {
     const token = { settled: false };
     this.historyReads.set(id, token);
     try { await this.readHistory(id, token); }
-    finally { if (this.historyReads.get(id) === token) this.historyReads.delete(id); }
+    finally {
+      if (this.historyReads.get(id) === token) {
+        this.historyReads.delete(id);
+        if (!this.T(id)?.historyLoaded && this.shown() === id) this.emit();
+      }
+    }
   }
   async readHistory(id, token) {
     const read = async () => (await this.c.request('thread/read', { threadId: id, includeTurns: true })).thread?.turns || [];
     const fromFile = !!this.c.backend?.history;
-    let turns = fromFile ? await this.c.backend.history(id) : await read();
+    // A page can start halfway through a turn. Never merge that fragment into live items or persisted history.
+    const t = this.T(id);
+    const onRecent = !t.personal && !t.revert && !t.turns.length && this.shown() === id ? (turns) => {
+      if (this.historyReads.get(id) !== token || token.settled) return;
+      token.recent = normTurns(turns);
+      this.emit();
+    } : undefined;
+    let turns = fromFile ? await this.c.backend.history(id, onRecent) : await read();
     if (this.historyReads.get(id) !== token) return;
     let live = null;
     if (fromFile) {
@@ -831,6 +854,7 @@ export class Store {
     }
     if (e.state === 'reconnecting' || e.state === 'closed') {
       this.syncSeq++;
+      this.resuming.clear();
       this.historyReads.clear();
       this.diffWatch = null;
       this.metaReads.clear();

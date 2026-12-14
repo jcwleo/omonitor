@@ -406,7 +406,10 @@ const server = Bun.serve<SocketData>({
         if (url.pathname === '/api/skills' && req.method === 'GET') return Response.json(await opencode.palette());
         if (url.pathname === '/api/threads/activity' && req.method === 'GET') return Response.json(await opencode.activity());
         const h = url.pathname.match(/^\/api\/threads\/([^/]+)\/history$/);
-        if (h && req.method === 'GET') return Response.json(await opencode.history(decodeURIComponent(h[1])));
+        if (h && req.method === 'GET') {
+          const id = decodeURIComponent(h[1]);
+          return Response.json(url.searchParams.get('recent') === '1' ? await opencode.historyPage(id, true) : await opencode.history(id));
+        }
         const mt = url.pathname.match(/^\/api\/threads\/([^/]+)\/meta$/);
         if (mt && req.method === 'GET') return Response.json(await opencode.meta(decodeURIComponent(mt[1])));
         if (url.pathname === '/api/push' && req.method === 'GET') return Response.json(await push.info());

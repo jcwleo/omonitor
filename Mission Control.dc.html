@@ -88,7 +88,7 @@ html,body{margin:0;height:var(--root-h, 100%);background:#161618;overflow:hidden
 .mc [data-press="card"]:active:not(:has(button:active)){scale:.985!important}
 .mc [data-press="row"]:not(:disabled):active{background:var(--sel)!important}
 /* View transitions: a screen change or theme switch cross-fades the page while the header tab's pill travels, and a
-   board card that changes column travels to it. On phone and tablet a conversation pushes in from the right and pops
+   board card that changes column travels to it. On phones a conversation pushes in from the right and pops
    back out (html[data-vt], see navVT). Taps meanwhile reach the live page underneath. */
 ::view-transition{pointer-events:none}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:180ms}
@@ -424,11 +424,18 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <div class="mc-timeline">
 <div data-tl="1" onScroll="{{ onTlScroll }}" style="flex:1;overflow:auto;min-height:0">
 <div class="mc-conversation">
+<sc-if value="{{ hasEarlier }}"><button type="button" class="btn btn-secondary" style="align-self:center;min-height:44px;font-size:13px" onClick="{{ showEarlier }}">이전 대화 보기</button></sc-if>
+<sc-for list="{{ earlierItems }}" as="it"><dc-import name="McItem" it="{{ it }}" agent-name="{{ agentName }}" on-image="{{ openImage }}" on-open="{{ openHere }}" on-user="{{ onUserMsg }}" on-agent="{{ openAgentResult }}" on-steps="{{ toggleSteps }}" hint-size="100%,36px"></dc-import></sc-for>
 <sc-if value="{{ selNotSubNote }}"><div style="border-radius:var(--r);background:var(--tint);padding:8px 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--fg2)"><span style="flex:1">구독하지 않은 세션이라 실시간 알림이 오지 않고, 승인 요청은 자동으로 거절됩니다.</span><button class="btn btn-secondary" onClick="{{ subscribeSel }}" style="min-height:36px;font-size:12.5px;color:var(--fg)">구독</button></div></sc-if>
 <sc-for list="{{ selItems }}" as="it" hint-placeholder-count="6"><dc-import name="McItem" it="{{ it }}" agent-name="{{ agentName }}" on-image="{{ openImage }}" on-open="{{ openHere }}" on-user="{{ onUserMsg }}" on-agent="{{ openAgentResult }}" on-steps="{{ toggleSteps }}" hint-size="100%,36px"></dc-import></sc-for>
 <sc-if value="{{ hasRevert }}"><div role="status" style="border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:9px 12px;display:flex;flex-direction:column;gap:7px;font-family:var(--font-body)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--acc-fg);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg><span style="flex:1 1 180px;font-size:13.5px;font-weight:500;color:var(--fg)">{{ revertTitle }}</span><button class="btn btn-secondary" onClick="{{ unrevertSel }}" disabled="{{ revertBusy }}" style="min-height:36px;font-size:12.5px;color:var(--acc-fg)">되살리기</button></div><sc-if value="{{ revertHasFiles }}"><div style="display:flex;flex-direction:column;gap:2px;padding-left:24px"><sc-for list="{{ revertFiles }}" as="f"><div style="display:flex;align-items:center;gap:6px;min-width:0;font:12px var(--mono)"><span style="flex:none;font:12px var(--font-body);color:var(--fg3)">{{ f.kind }}</span><span title="{{ f.path }}" style="flex:0 1 auto;min-width:0;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.path }}</span><sc-if value="{{ f.hasAdd }}"><span style="flex:none;color:var(--add-fg)">+{{ f.add }}</span></sc-if><sc-if value="{{ f.hasDel }}"><span style="flex:none;color:var(--err-fg)">−{{ f.del }}</span></sc-if></div></sc-for></div></sc-if><span style="padding-left:24px;font-size:12px;line-height:1.45;color:var(--fg3)">다음 메시지를 보내면 확정됩니다. 그 전까지는 되살릴 수 있습니다.</span></div></sc-if>
 <sc-if value="{{ hasSelReqs }}"><div style="display:flex;flex-direction:column;gap:8px;padding:6px 0 4px"><sc-for list="{{ selReqs }}" as="r"><dc-import name="McRequestCard" r="{{ r }}" hint-size="100%,220px"></dc-import></sc-for></div></sc-if>
 <sc-if value="{{ hasCmds }}"><div role="status" aria-label="실행 중인 명령" class="mc-live-command"><button data-press="row" onClick="{{ toggleCmds }}" aria-expanded="{{ cmdExpanded }}" title="{{ cmdHint }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;min-height:{{ cmdHeadH }};padding:0 8px;box-sizing:border-box;border-radius:var(--r-md);min-width:0" style-hover="background:var(--hover)"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ terminalIcon }}"></path></svg><span style="flex:none;font:600 13.5px var(--font-heading);color:var(--fg)">실행 중인 명령</span><span style="flex:none;font:500 12px var(--font-ui);color:var(--mc-muted)">{{ cmdCount }}</span><span style="flex:1;min-width:0;font:12px var(--mono);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ cmdPeek }}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ cmdRot }})"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{ cmdOpen }}"><div style="display:flex;flex-direction:column"><sc-if value="{{ cmdIdleNote }}"><div style="padding:0 8px 4px;font-size:12px;line-height:1.45;color:var(--fg3)">에이전트는 이 명령이 끝나기를 기다립니다. 끝나면 결과를 받아 이어서 작업합니다.</div></sc-if><sc-for list="{{ cmds }}" as="c"><div title="{{ c.command }}" style="display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-top:1px solid var(--line-soft)"><span style="font:12.5px/1.45 var(--mono);color:var(--fg);white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden">{{ c.command }}</span><span style="font-size:11.5px;color:var(--fg3)">{{ c.meta }}</span></div></sc-for></div></sc-if></div></sc-if>
+<sc-if value="{{ waitingForHistory }}"><div class="mc-agent-placeholder" role="status">
+<sc-if value="{{ sessionPending }}"><span aria-hidden="true" style="width:16px;height:16px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--acc);animation:mcSpin .8s linear infinite"></span></sc-if>
+<span>{{ historyMessage }}</span>
+<sc-if value="{{ retryHistory }}"><button type="button" class="btn btn-secondary" onClick="{{ retryHistory }}">다시 시도</button></sc-if>
+</div></sc-if>
 <sc-if value="{{ selItemsEmpty }}"><div style="padding:14px 0;font-size:13px;color:var(--fg3);text-align:center">아직 기록이 없습니다. 아래에서 첫 메시지를 보내세요.</div></sc-if>
 <sc-if value="{{ agentEmpty }}"><div class="mc-agent-placeholder">
 <strong>{{ botName }}에게 무엇을 맡길까요?</strong>
@@ -1270,8 +1277,7 @@ class Component extends DCLogic {
         : { tpTop: top, tpRight: '10px', tpBottom: 'auto', tpLeft: 'auto', tpW: '360px', tpMaxH: `calc(100% - ${top} - 56px)`, tpRadius: '13px', tpAnim: 'mcPop var(--dur) var(--ease-out)', tpOrigin: '100% 0', tpPadBottom: '4px' }),
     };
   }
-  // Phone and tablet show a conversation over the whole screen: it pushes in from the right, and the back button pops it
-  // off the same way (the edge swipe does that by hand, see settleDetail). html[data-vt] picks the animation.
+  // html[data-vt] picks the push/pop animation. The edge swipe moves the detail by hand (see settleDetail).
   navVT(dir, patch) {
     const html = document.documentElement;
     html.dataset.vt = dir;
@@ -1378,6 +1384,28 @@ class Component extends DCLogic {
     }
     return items;
   }
+  // Keep the tail in its own loop: the template keys rows by position, so prepending older messages to
+  // that loop would transfer expanded tools and selection to unrelated rows.
+  timelineRows(T, items) {
+    if (!T.historyLoaded) return { selItems: items, earlierItems: [], hasEarlier: false };
+    const m = this.seen;
+    if (m.first === undefined) {
+      m.first = !T.personal && (IPAD || this.layout() === 'tablet') && T.turns.length > 8 ? `turn-${T.turns.at(-8).id}` : null;
+    }
+    const cut = m.first ? items.findIndex((it) => it.key === m.first) : 0;
+    if (cut <= 0) return { selItems: items, earlierItems: [], hasEarlier: false };
+    return { selItems: items.slice(cut), earlierItems: m.expanded ? items.slice(0, cut) : [], hasEarlier: !m.expanded };
+  }
+  showEarlier = () => {
+    const el = document.querySelector('[data-tl]');
+    if (!el || !this.seen?.first || this.seen.expanded) return;
+    const below = el.scrollHeight - el.scrollTop;
+    this.seen.expanded = true;
+    this.stick = false;
+    this.setState({}, () => {
+      if (el.isConnected) el.scrollTop = el.scrollHeight - below;
+    });
+  };
   // The browser tab names the current screen and shows pending questions/approvals, so a background tab tells when
   // a session is waiting: "(2) 보드 · omonitor" with an amber dot on the icon.
   syncTab() {
@@ -1446,7 +1474,9 @@ class Component extends DCLogic {
     if (away && prev?.el === el && prev.width === el.clientWidth && el.scrollTop < prev.top) this.stick = false;
     if (!pin && !away) this.stick = true;
     if (pin && this.stick) el.scrollTop = el.scrollHeight;
-    this.timelinePosition = { el, width: el.clientWidth, top: el.scrollTop };
+    const preview = !!this.store?.historyReads.get(this.currentId())?.recent;
+    if (pin && !this.stick && prev?.el === el && prev.preview && !preview) el.scrollTop = el.scrollHeight - prev.below;
+    this.timelinePosition = { el, width: el.clientWidth, top: el.scrollTop, below: el.scrollHeight - el.scrollTop, preview };
     el.toggleAttribute('data-away', away && !this.stick);
   }
 
@@ -1693,6 +1723,7 @@ class Component extends DCLogic {
   // The timeline scrolls to a message and lights it up; it stops following new output until scrolled back down.
   jumpTo(key) {
     this.stick = false;
+    if (this.seen) this.seen.expanded = true;
     this.setState({ ptab: 'tl' }, () => requestAnimationFrame(() => {
       const el = document.querySelector(`[data-tl] [data-umsg="${CSS.escape(key)}"]`);
       if (!el) return;
@@ -1917,16 +1948,16 @@ class Component extends DCLogic {
     const st = this.store; const T = st?.T(id);
     if (T?.personal) return this.openPersonal({ botId: T.botId, threadId: id, focus });
     this.agentRequest = null;
+    this.seen = null;
     this.followTimeline();
     this.focusComposer(focus);
     // Back (button or edge swipe) returns to where the session was opened: the board, or the session list (the session
     // view with nothing selected). Moving between sessions keeps the original origin.
     const update = (s) => ({ view: 'session', selId: id, backTo: s.view !== 'session' ? s.view : s.selId ? s.backTo : 'session', ptab: 'tl', pal: null, umenu: null, drawer: false, notices: false });
-    // Desktop cross-fades into the session screen; phone and tablet push the conversation in over the screen it was
-    // opened from. Moving between sessions inside the session screen just switches.
-    const s = this.state, desk = this.layout() === 'desktop';
-    if (desk && s.view !== 'session') this.setStateVT(update);
-    else if (!desk && !(s.view === 'session' && s.selId)) this.navVT('push', update);
+    // A full-screen snapshot can stall the first frame on a tablet, especially with a long cached conversation.
+    const s = this.state, layout = this.layout();
+    if (!IPAD && layout === 'desktop' && s.view !== 'session') this.setStateVT(update);
+    else if (!IPAD && layout === 'phone' && !(s.view === 'session' && s.selId)) this.navVT('push', update);
     else this.setState(update);
     if (!T) {
       st?.resume(id).then((t) => {
@@ -1938,8 +1969,9 @@ class Component extends DCLogic {
       return;
     }
     // The opencode2 server holds every session, so following one has no side effects: opening it subscribes.
+    if (st.sessionPending(id)) return;
     if (!T.subscribed && !T.archived) { st.resume(id, true).catch(() => {}); return; }
-    if (!T.historyLoaded) st.guard(st.loadHistory(id), '세션 기록을 읽지 못했습니다').catch(() => {});
+    if (!T.historyLoaded) st.guard(st.loadHistory(id), '세션 기록을 읽지 못했습니다', T.turns.length ? null : id).catch(() => {});
   }
   // An opened session takes typing right away (not on touch screens, see COARSE). The composer takes the request when
   // it next renders (see takeFocus), since the first open from the board mounts it only after its component file loads.
@@ -2685,7 +2717,11 @@ class Component extends DCLogic {
     if (T) {
       const sel = conversations.find((v) => v.id === T.id);
       const running = this.running(T.id);
-      const items = this.freshItems(T, S.viewItems(T, now, s.stepsOpen));
+      const recent = !T.historyLoaded && !T.turns.length && !T.revert && st.historyReads.get(T.id)?.recent;
+      // The first page doesn't know the turn numbers, and its oldest turn may be incomplete.
+      const items = recent?.length
+        ? S.viewItems({ turns: recent.slice(-8) }, now, s.stepsOpen).filter((it) => !it.isTurn)
+        : this.freshItems(T, S.viewItems(T, now, s.stepsOpen));
       const live = S.liveStatus(T, now);
       const todo = S.sessionTodos(T);
       // The latest user message is what the agent is working on now; the Todo panel shows it above the list.
@@ -2705,8 +2741,15 @@ class Component extends DCLogic {
       const rtab = personal ? null : s.rtab, ptab = personal ? 'tl' : s.ptab;
       const panel = isPhone ? ptab : rtab;
       const mkTab = (cur, set) => ([k, label, count]) => ({ label, count, active: cur === k ? 'true' : 'false', onTap: () => this.setState({ [set]: k }) });
+      const empty = !personal && !items.length && !T.revert;
+      const sessionPending = st.sessionPending(T.id);
+      const waitingForHistory = empty && !T.historyLoaded;
+      const notSubscribed = !T.subscribed && !T.archived && !sessionPending && !waitingForHistory;
       Object.assign(vals, {
-        sel, selItems: items, selItemsEmpty: !personal && !items.length && !T.revert, agentName: personal ? vals.botName : 'opencode', onUserMsg: this.openUserMenu,
+        sel, ...this.timelineRows(T, items), selItemsEmpty: empty && !!T.historyLoaded, agentName: personal ? vals.botName : 'opencode', onUserMsg: this.openUserMenu,
+        waitingForHistory, sessionPending,
+        historyMessage: sessionPending ? '대화 기록을 불러오는 중…' : '대화 기록을 불러오지 못했습니다.',
+        retryHistory: !sessionPending && waitingForHistory ? () => this.openSession(T.id, false) : null,
         agentEmpty: personal && !items.length && !T.revert && !sel.hasReq && !running,
         // A staged revert: what it took back, until the next message commits it or 되살리기 clears it.
         hasRevert: !!T.revert, revertTitle: T.revert?.count ? `메시지 ${T.revert.count}개를 되돌렸습니다` : '메시지를 되돌렸습니다',
@@ -2716,8 +2759,8 @@ class Component extends DCLogic {
         // Questions and approvals for this session are answered right in its timeline.
         selReqs: st.reqsFor(T.id).sort((a, b) => a.receivedAt - b.receivedAt).map((r) => this.requestView(r, now)),
         hasSelReqs: st.reqsFor(T.id).length > 0,
-        selNotSub: !T.subscribed && !T.archived, selNotSubNote: !T.subscribed && !T.archived, subscribeSel: () => st.resume(T.id),
-        goBack: () => this.navVT('pop', backPatch),
+        selNotSub: notSubscribed, selNotSubNote: notSubscribed, subscribeSel: () => st.resume(T.id),
+        goBack: !personal && (IPAD || !isPhone) ? goBack : () => this.navVT('pop', backPatch),
         detailHeadPad: isPhone ? `max(4px, env(safe-area-inset-top)) 4px 0 2px` : '7px 10px 7px 18px', detailTitleSize: isPhone ? '16px' : '18px',
         openMenu: () => this.setState({ menu: true }), renameSel: () => this.confirm('rename', T.id, { input: T.name || '' }),
         rtabs: tabsDef.map(mkTab(rtab, 'rtab')), ptabs: [['tl', '타임라인', ''], ...tabsDef].map(mkTab(ptab, 'ptab')),
@@ -2732,7 +2775,12 @@ class Component extends DCLogic {
         headCwd: !isPhone || !sel.hasGit, headSync: !isPhone,
         keepComposerFocus: (e) => e.preventDefault(),
         toBottom: () => { this.followTimeline(); this.pinTimeline(); },
-        onTlScroll: (e) => this.syncTimeline(e.currentTarget),
+        showEarlier: this.showEarlier,
+        onTlScroll: (e) => {
+          const el = e.currentTarget;
+          this.syncTimeline(el);
+          if (!this.stick && el.scrollTop < 300 && vals.hasEarlier) this.showEarlier();
+        },
         // Each phase is a card: a state ring (done / under way / not started), its name, a done/total pill and a progress bar.
         todoPhases: (todo?.phases || []).map((p) => {
           const done = p.tasks.filter((t) => t.status === 'completed').length, total = p.tasks.filter((t) => t.status !== 'abandoned').length;

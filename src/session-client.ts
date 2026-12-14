@@ -20,7 +20,7 @@ export interface SessionClient {
   backend?: {
     listSkills(): Promise<Skill[]>;
     /** Saved turns read from the opencode2 server. */
-    history(threadId: string): Promise<Turn[]>;
+    history(threadId: string, onRecent?: (turns: Turn[]) => void): Promise<Turn[]>;
     /** Thread id → last activity time in milliseconds. */
     activity(): Promise<Record<string, number>>;
     /** Saves a pasted image; its path goes into the message text because turn input takes no image items. */
@@ -85,10 +85,20 @@ export class RealClient implements SessionClient {
 
   backend = {
     listSkills: async (): Promise<Skill[]> => (await fetch('/api/skills', { headers: this.hdr() })).json(),
-    history: async (threadId: string): Promise<Turn[]> => {
-      const r = await fetch(`/api/threads/${encodeURIComponent(threadId)}/history`, { headers: this.hdr() });
-      if (!r.ok) throw new Error(await r.text());
-      return r.json();
+    history: async (threadId: string, onRecent?: (turns: Turn[]) => void): Promise<Turn[]> => {
+      const path = `/api/threads/${encodeURIComponent(threadId)}/history`;
+      const read = async <T>(suffix: string): Promise<T> => {
+        const r = await fetch(path + suffix, { headers: this.hdr() });
+        if (!r.ok) throw new Error(await r.text());
+        return r.json();
+      };
+      if (onRecent) {
+        const page = await read<Turn[] | { turns: Turn[]; more: boolean }>('?recent=1');
+        if (Array.isArray(page)) return page;
+        if (!page.more) return page.turns;
+        onRecent(page.turns);
+      }
+      return read<Turn[]>('');
     },
     meta: async (threadId: string): Promise<{ agents: AgentTask[]; usage: { used: number; window: number } | null }> => {
       const r = await fetch(`/api/threads/${encodeURIComponent(threadId)}/meta`, { headers: this.hdr() });

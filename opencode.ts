@@ -377,21 +377,25 @@ export class OpencodeBridge extends EventEmitter {
   }
 
   // ── backend REST (server.ts) ──
+  async history(id: string) {
+    return (await this.historyPage(id)).turns;
+  }
   // A staged revert keeps its messages on the server until the next prompt commits it; the conversation ends before
   // them, as in the TUI. A boundary missing from the window is older than all of it.
-  async history(id: string) {
+  async historyPage(id: string, recent = false) {
     await this.ready();
     const s = this.#byId.get(id);
     if (s && this.#hidden(s)) throw new OpencodeError('삭제한 Agent입니다');
     const agy = s && agyOf(s);
-    if (agy) return agyTurns(agy, id).slice(-HISTORY_TURNS);
+    if (agy) return { turns: agyTurns(agy, id).slice(-HISTORY_TURNS), more: false };
     // resume:false messages move from inbox to history on the next user turn. Read in that order
     // and deduplicate across the handoff so a concurrent reply cannot make a message disappear.
     const pending = s && personal(s) && !s.revert ? await this.#pendingNotes(id) : [];
-    let msgs = await this.#messages(id);
+    const page = await this.#messages(id, recent && !!s && !s.revert && !personal(s));
+    let msgs = page.messages;
     for (const m of pending) if (!msgs.some((x) => x.id === m.id)) msgs.push(m);
     if (s?.revert) { const at = msgs.findIndex((m) => m.id === s.revert!.messageID); msgs = at >= 0 ? msgs.slice(0, at) : []; }
-    return historyTurns(msgs, s?.cwd || '', id, this.#agentOf).slice(-HISTORY_TURNS);
+    return { turns: historyTurns(msgs, s?.cwd || '', id, this.#agentOf).slice(-HISTORY_TURNS), more: page.more };
   }
   // An image a tool returned, for server.ts's /tool-images route: key is "<message id>:<call id>".
   async toolImage(threadId: string, key: string, n: number): Promise<{ data: string; mimeType: string } | null> {
@@ -609,17 +613,19 @@ export class OpencodeBridge extends EventEmitter {
 
   // Desc pages until the window holds HISTORY_TURNS user messages, returned oldest first. A cursor carries its own
   // order, and the server refuses one sent with `order` as well.
-  async #messages(id: string) {
+  async #messages(id: string, recent: boolean) {
+    // A single turn can span hundreds of tool calls. Bound the first paint by messages, not turns.
+    const limit = recent ? 48 : 200;
     const out: any[] = [];
     let cursor: string | null = null, users = 0;
     do {
-      const r = await this.#api('GET', `/api/session/${enc(id)}/message?limit=200&${cursor ? `cursor=${enc(cursor)}` : 'order=desc'}`);
+      const r = await this.#api('GET', `/api/session/${enc(id)}/message?limit=${limit}&${cursor ? `cursor=${enc(cursor)}` : 'order=desc'}`);
       const data = r.data || [];
       out.push(...data);
       users += data.filter((m: any) => m.type === 'user').length;
-      cursor = data.length === 200 ? r.cursor?.next || null : null;
-    } while (cursor && users <= HISTORY_TURNS);
-    return out.reverse();
+      cursor = data.length === limit ? r.cursor?.next || null : null;
+    } while (!recent && cursor && users <= HISTORY_TURNS);
+    return { messages: out.reverse(), more: recent && !!cursor };
   }
 
   #modelList() {
