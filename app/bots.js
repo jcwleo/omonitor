@@ -60,6 +60,90 @@ function bindProactive(form, store, bot) {
   return { read, sync, showChats };
 }
 
+function bindRoleDraft(dialog, editor, store) {
+  const open = editor.querySelector('[data-write-role]');
+  const form = dialog.querySelector('.mc-role-draft');
+  const { brief, preview } = form.elements;
+  const { role, model, effort } = editor.elements;
+  const generate = form.querySelector('[type=submit]');
+  const apply = form.querySelector('[data-apply]');
+  const note = form.querySelector('[role=status]');
+  const error = form.querySelector('[role=alert]');
+  let pending = null;
+  const refresh = () => {
+    const ready = !!preview.value;
+    preview.parentElement.hidden = apply.hidden = !ready;
+    brief.readOnly = apply.disabled = !!pending;
+    generate.disabled = !!pending || !brief.value.trim();
+    generate.textContent = pending ? '작성 중…' : ready ? '다시 작성' : '초안 작성';
+    generate.className = ready ? 'btn btn-secondary' : 'btn btn-primary';
+    note.textContent = pending ? '역할과 지침을 작성하고 있습니다.' : ready
+      ? (role.value.trim() ? '적용하면 기존 지침을 대체합니다. 저장 전까지 수정할 수 있습니다.' : '적용한 뒤 내용을 수정할 수 있습니다.')
+      : '입력한 설명만 모델에 보냅니다. 대화 기록과 장기 기억은 포함하지 않습니다.';
+  };
+  open.onclick = () => {
+    editor.hidden = true;
+    form.hidden = false;
+    dialog.setAttribute('aria-labelledby', 'role-heading');
+    form.querySelector('[data-draft-model]').textContent = [model.selectedOptions[0].text, effort.value].filter(Boolean).join(' · ');
+    if (!brief.value) brief.value = editor.elements.namedItem('name').value.trim();
+    refresh();
+    brief.focus();
+    brief.select();
+  };
+  const back = () => {
+    pending = null;
+    preview.value = '';
+    error.hidden = true;
+    form.hidden = true;
+    editor.hidden = false;
+    dialog.setAttribute('aria-labelledby', 'bot-heading');
+    open.focus();
+  };
+  form.querySelector('[data-back]').onclick = back;
+  apply.onclick = () => {
+    role.value = preview.value;
+    back();
+    role.focus();
+    role.setSelectionRange(0, 0);
+    role.scrollTop = 0;
+  };
+  brief.oninput = () => {
+    preview.value = '';
+    error.hidden = true;
+    refresh();
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (pending || !brief.value.trim()) return;
+    const request = pending = store.draftBotRole(brief.value.trim(), model.value, effort.value);
+    error.hidden = true;
+    brief.blur();
+    refresh();
+    try {
+      const draft = await request;
+      if (!dialog.open || pending !== request) return;
+      preview.value = draft;
+      preview.scrollTop = 0;
+    } catch (e) {
+      if (!dialog.open || pending !== request) return;
+      error.textContent = e?.message || '초안을 작성하지 못했습니다. 다시 시도하세요.';
+      error.hidden = false;
+    } finally {
+      if (pending === request && dialog.open) {
+        pending = null;
+        refresh();
+        if (error.hidden) preview.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  };
+  return () => {
+    if (form.hidden) return false;
+    back();
+    return true;
+  };
+}
+
 // Keep the editor outside the dashboard's render loop: incoming messages must not reset a form or its selection.
 export async function editBot(store, botId) {
   const bot = botId ? await store.botSettings(botId) : { name: '', icon: '🤖', role: '', model: '', effort: '' };
@@ -76,7 +160,14 @@ export async function editBot(store, botId) {
           <label>아이콘<input class="input" name="icon" maxlength="16" autocomplete="off" required></label>
           <label>봇 이름<input class="input" name="name" placeholder="예: 리서처" maxlength="64" autocomplete="off" required></label>
         </div>
-        <label>역할과 지침<textarea class="input" name="role" rows="5" placeholder="예: 자료를 조사하고, 출처와 함께 핵심만 정리해 줘." required></textarea></label>
+        <div class="mc-role-field">
+          <div><label for="bot-role">역할과 지침</label>
+            <button type="button" class="btn btn-ghost" data-write-role>
+              <svg aria-hidden="true" class="mc-symbol" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5ZM14 6l4 4M3 6h6M6 3v6"/></svg>AI로 작성
+            </button>
+          </div>
+          <textarea id="bot-role" class="input" name="role" rows="5" placeholder="예: 자료를 조사하고, 출처와 함께 핵심만 정리해 줘." required></textarea>
+        </div>
         <div class="mc-bot-model">
           <label>새 대화의 기본 모델<select class="input" name="model"><option value="">OpenCode 기본 모델</option></select></label>
           <label>추론 강도<select class="input" name="effort"></select></label>
@@ -140,6 +231,24 @@ export async function editBot(store, botId) {
         <button type="button" class="btn btn-secondary" data-cancel>취소</button>
         <button type="submit" class="btn btn-primary">${botId ? '저장' : '만들기'}</button>
       </footer>
+    </form>
+    <form class="mc-role-draft" hidden>
+      <header class="mc-form-head"><strong id="role-heading">AI로 역할 작성</strong>
+        <button type="button" class="mc-dismiss" aria-label="봇 설정으로 돌아가기" data-back>×</button>
+      </header>
+      <div class="mc-bot-fields">
+        <label>어떤 일을 맡길까요?
+          <textarea class="input" name="brief" rows="3" maxlength="2000" placeholder="예: 크립토 프로젝트의 온체인 활동과 토큰 언락 위험을 조사해 줘." required></textarea>
+        </label>
+        <small data-draft-model></small>
+        <label hidden>역할과 지침 초안<textarea class="input" name="preview" rows="12" readonly></textarea></label>
+        <small role="status"></small>
+      </div>
+      <div role="alert" hidden></div>
+      <footer class="mc-form-actions">
+        <button type="submit" class="btn btn-primary">초안 작성</button>
+        <button type="button" class="btn btn-primary" data-apply hidden>초안 적용</button>
+      </footer>
     </form>`;
   const form = el.querySelector('form');
   const field = (name) => form.elements.namedItem(name);
@@ -197,7 +306,8 @@ export async function editBot(store, botId) {
   remove.onclick = () => askDelete(true);
   cancel.onclick = () => confirm.hidden ? el.close() : askDelete(false);
   form.querySelector('.mc-dismiss').onclick = () => el.close();
-  el.oncancel = (e) => { if (busy) e.preventDefault(); };
+  const closeDraft = bindRoleDraft(el, form, store);
+  el.oncancel = (e) => { if (busy || closeDraft()) e.preventDefault(); };
   form.onsubmit = async (e) => {
     e.preventDefault();
     if (busy) return;

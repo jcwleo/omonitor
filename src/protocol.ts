@@ -53,6 +53,9 @@ export interface Proactive {
   instructions: string; threadId: string;
 }
 export interface AgentListResult { data: Bot[] }
+/** agent/draftRole uses a standalone model call, without opening or saving a bot. */
+export interface AgentDraftRoleParams { brief: string; model: string; effort: string }
+export interface AgentDraftRoleResult { role: string }
 export interface AgentGetParams { botId: string }
 export interface AgentGetResult { bot: Bot & { role: string; memory: string; revision: string; proactive?: Proactive } }
 export interface AgentCreateParams extends Omit<Bot, 'id'> { role: string; memory?: string; proactive?: Proactive }

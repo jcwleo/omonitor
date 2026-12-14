@@ -571,6 +571,13 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-bot-fields label { display:grid; gap:5px; min-width:0; color:var(--fg2); font:550 12.5px var(--font-ui) }
 .mc .mc-bot-fields .input { width:100%; min-width:0; min-height:38px; font:400 14px/1.45 var(--font-body); resize:vertical; color:var(--fg) }
 .mc .mc-bot-fields small { color:var(--fg2); font-size:12px; word-break:keep-all }
+.mc .mc-role-field { min-width:0 }
+.mc .mc-role-field>div { display:flex; align-items:center; justify-content:space-between; margin-top:-6px }
+.mc .mc-role-field button { color:var(--acc-fg); font:550 12.5px var(--font-ui); gap:5px; min-height:32px; padding:0 6px }
+.mc .mc-role-field .mc-symbol { width:15px; height:15px }
+.mc .mc-role-draft small { line-height:1.5; overflow-wrap:anywhere }
+.mc .mc-role-draft [data-draft-model] { margin-top:-7px; color:var(--mc-muted) }
+.mc .mc-role-draft [name=preview] { line-height:1.6; max-height:38dvh }
 .mc .mc-bot-identity { display:grid; grid-template-columns:60px minmax(0,1fr); gap:10px }
 .mc .mc-bot-model { display:grid; grid-template-columns:minmax(0,1fr) minmax(116px,30%); gap:10px }
 .mc .mc-bot-model select { text-overflow:ellipsis }

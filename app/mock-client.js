@@ -691,6 +691,13 @@ export class MockClient {
       if (!bot) throw new Error('봇을 찾지 못했습니다');
       return { bot: { ...bot, ...(bot.proactive && { proactive: { ...bot.proactive } }) } };
     },
+    'agent/draftRole'({ brief }) {
+      if (!brief?.trim() || brief.length > 2000) throw new Error('봇에게 맡길 일을 1~2,000자로 입력하세요.');
+      const focus = /크립토|암호화폐|코인|crypto/i.test(brief)
+        ? '체인과 컨트랙트 주소를 먼저 확인하고, 유통량·언락 일정과 온체인 활동을 공식 문서 및 탐색기에서 대조하세요.'
+        : '요청의 목표와 제약을 먼저 파악하고, 필요한 자료를 모아 서로 다른 근거로 결과를 검증하세요.';
+      return { role: `## 역할\n${brief.trim()} 업무를 맡는 개인 비서입니다.\n\n## 작업 기준\n${focus}\n\n## 답변 형식\n핵심 결론부터 설명하고 근거와 출처, 불확실한 점과 다음 단계를 구분하세요.` };
+    },
     'agent/create'({ name, icon, role, model, effort = '', proactive, memory = '' }) {
       const id = nid('bot');
       const nextProactive = parseProactive(proactive, null, this.threads);

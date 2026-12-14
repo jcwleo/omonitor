@@ -1076,6 +1076,10 @@ export class Store {
     return read;
   }
   async botSettings(botId) { return (await this.c.request('agent/get', { botId })).bot; }
+  async draftBotRole(brief, model, effort) {
+    const { role } = await this.c.request('agent/draftRole', { brief, model, effort });
+    return role;
+  }
   async saveBot(params) {
     const { bot } = await this.c.request(params.botId ? 'agent/update' : 'agent/create', params);
     // The change notification can arrive before the reply, or after a newer edit on another device.
