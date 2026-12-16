@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./vendor/markdown-it.js"></script>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -72,9 +73,18 @@
 .mc-it-more{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:0 10px;box-sizing:border-box;border-top:1px solid var(--line-soft);font:500 12px/1.3 var(--font-ui);color:var(--acc-fg);transition:background-color var(--dur-fast) ease}
 .mc-it-more:hover{background:var(--hover)}
 .mc-it-more:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc-it-code{margin:4px 0 10px;border:1px solid var(--md-codeblock-border);border-radius:var(--r-md);background:var(--md-codeblock-bg);font:12.5px/1.5 var(--mono);color:var(--md-codeblock)}
+.mc-it-code-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 5px 0 12px;color:var(--mc-muted);user-select:none}
+.mc-it-code pre{margin:0;padding:3px 12px 9px;overflow-x:auto;white-space:pre;font:inherit}
+.mc-it-code code{font:inherit}
+.mc-it-copy{all:unset;cursor:pointer;display:flex;align-items:center;gap:5px;flex:none;min-height:30px;padding:0 8px;border-radius:var(--r-sm);font:500 12px/1.4 var(--font-ui);color:var(--fg2)}
+.mc-it-copy:hover{background:var(--hover);color:var(--fg)}
+.mc-it-copy:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc-it-copy[data-result="ok"]{color:var(--add-fg)}
+.mc-it-copy[data-result="error"]{color:var(--err-fg)}
 .mc .mc-it-card,.mc .mc-it-preview,.mc .mc-it-mono,.mc .mc-it-cmd-text,.mc .mc-it-cwd,.mc .mc-it-file-path,.mc .mc-it-file-dir,.mc .mc-it-file-name,.mc .mc-it-img-link{overscroll-behavior:auto}
 .mc .mc-it-diff-flat{overscroll-behavior-y:auto}
-@media (pointer:coarse){.mc-it-row-btn,.mc-it-cmd-head,.mc-it-more{min-height:44px}}
+@media (pointer:coarse){.mc-it-row-btn,.mc-it-cmd-head,.mc-it-more,.mc-it-copy{min-height:44px}}
 </style>
 </helmet>
 <div class="mc-stream-item" style="display:flex;flex-direction:column;gap:6px;min-width:0;margin-left:{{ nestM }};padding-left:{{ nestP }};border-left:{{ nestB }}">
@@ -175,112 +185,85 @@
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:520,&quot;height&quot;:200},&quot;it&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;ItemView&quot;},&quot;agentName&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;opencode&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-// Agent messages render as markdown in opencode2's terminal colors (--md-* vars from Mission Control).
-// Code spans and links become placeholders first so emphasis rules never reach inside them.
-// On the Mac running omonitor (here), a link and a file path carry data-open and open there through onOpen: a URL in the
-// default browser, a path in its default app. A path is one under ~/, ./, ../ or a home or system folder; a relative one
-// ending in a folder or a file name with an extension (app/store.js:462); or a bare file name with a known extension
-// (server.ts), so code like this.state or console.log stays text.
-// A picture opened as a page of its own leaves an iOS home-screen app no way back to the conversation, so a markdown
-// image shows inline and it, like a link to a picture, carries data-image and opens in the dashboard's viewer (onImage).
+const md = markdownit({ html: false, breaks: true, linkify: true });
+md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
+const esc = md.utils.escapeHtml;
+const rules = md.renderer.rules;
+// File URLs are data for the local opener only. Never put them in href or src.
+const validateLink = md.validateLink;
+md.validateLink = (url) => url.startsWith('file:///') || validateLink(url);
+const WEB = /^https?:\/\//i;
+const LOCAL_IMAGE = /^\/(?:tool-images|uploads)\//;
 const IMAGE_URL = /^(?:https?:\/\/[^/\s]+)?\/(?:tool-images\/|\S*\.(?:png|jpe?g|gif|webp|avif|svg)(?:[?#]\S*)?$)/i;
-const link = (href, text, here) => `<a href="${href}"${IMAGE_URL.test(href) ? ` data-image="${href}"` : here ? ` data-open="${href}"` : ''} target="_blank" rel="noopener" style="color:var(--md-link)">${text}</a>`;
-const picture = (src, alt) => `<a href="${src}" data-image="${src}" target="_blank" rel="noopener" title="크게 보기" style="display:inline-block;vertical-align:top;line-height:0;max-width:100%;margin:2px 0;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--tint)"><img src="${src}" alt="${alt}" loading="lazy" style="display:block;max-width:100%;max-height:240px;object-fit:contain"></a>`;
-const pathLink = (target, html) => `<a data-open="${target}" title="Mac에서 열기" style="color:var(--md-link);cursor:pointer">${html}</a>`;
+const openPath = (target) => `<a data-open="${esc(target)}" title="Mac에서 열기">`;
 const ROOT = '(?:~|/(?:Users|home|tmp|private|var|opt|etc|usr|Applications|Library|System|Volumes))';
-const NAME = '[\\p{L}\\p{N}_.@+~%-]+';
-const LINE = '(?::\\d+(?:[-:]\\d+)*)?';
+const NAME = '[\\p{L}\\p{N}_.@+~%()\\[\\] -]+';
+const LINE = '(?::\\d+(?:[-:]\\d+)*|#L\\d+(?:-L?\\d+)?)?';
 const PATH = new RegExp(`^(?:(?:${ROOT}|\\.{1,2})/(?:${NAME}/)*(?:${NAME})?|(?:${NAME}/)+(?:${NAME}\\.[\\p{L}\\p{N}]{1,10})?|${NAME}\\.(?:[cm]?[jt]sx?|jsonc?|jsonl|mdx?|html?|css|scss|py|rs|go|rb|java|kt|swift|cpp|hpp|cs|php|lua|sh|zsh|bash|ya?ml|toml|ini|lock|txt|csv|sql|xml|plist|svg|png|jpe?g|gif|webp|pdf|vue|svelte|dart|zig|nix|proto|graphql|tf|patch|diff|ipynb))${LINE}$`, 'u');
-const BARE_PATH = new RegExp(`(^|[\\s(;])(${ROOT}/[^\\s<>"'\`)\\]\\u0000]+)`, 'gu');
-const CODE = (c) => `<code style="font-family:var(--mono);font-size:.9em;color:var(--md-code)">${c}</code>`;
-function inline(t, here) {
-  const keep = [];
-  const put = (html) => `\u0000${keep.push(html) - 1}\u0000`;
-  let s = esc(t)
-    .replace(/`([^`]+)`/g, (_, c) => put(here && PATH.test(c) ? pathLink(c, CODE(c)) : CODE(c)))
-    .replace(/!\[([^\]]*)\]\(((?:https?:\/\/|\/(?:uploads|tool-images)\/)[^\s)]+)\)/g, (_, alt, src) => put(picture(src, alt)))
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, text, href) => put(link(href, text, here)));
-  if (here) s = s.replace(/\[([^\]]+)\]\(([^\s)]+)\)/g, (m, text, to) => (to.startsWith('file://') || PATH.test(to) ? put(pathLink(to, text)) : m));
-  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_, pre, href) => pre + put(link(href, href, here)));
-  if (here) s = s.replace(BARE_PATH, (_, pre, p) => { const tail = p.match(/(?:[.,;:!?]|&quot;)+$/)?.[0] || ''; const core = p.slice(0, p.length - tail.length); return pre + put(pathLink(core, core)) + tail; });
-  s = s
-    .replace(/\*\*([^*]+)\*\*/g, '<strong style="font-weight:700;color:var(--md-strong)">$1</strong>')
-    .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, '$1<em style="color:var(--md-emph)">$2</em>')
-    .replace(/~~([^~]+)~~/g, '<del>$1</del>');
-  const restore = (x) => x.replace(/\u0000(\d+)\u0000/g, (_, k) => restore(keep[k]));
-  return restore(s);
-}
-const HEADING_EM = [0, 1.3, 1.2, 1.1, 1, 1, 1];
-const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
-const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
-const cellsOf = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'));
-function table(rows, sep, here) {
-  const align = cellsOf(sep).map((c) => (/^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : 'left'));
-  const cell = (tag, c, k) => `<${tag} style="border:1px solid var(--line2);padding:3px 7px;vertical-align:top;text-align:${align[k] || 'left'}${tag === 'th' ? ';font-weight:700;color:var(--fg)' : ''}">${inline(c, here)}</${tag}>`;
-  const [head, ...body] = rows.map(cellsOf);
-  return `<div style="overflow-x:auto;margin:2px 0 8px"><table style="border-collapse:collapse;font-size:inherit"><thead><tr>${head.map((c, k) => cell('th', c, k)).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c, k) => cell('td', c, k)).join('')}</tr>`).join('')}</tbody></table></div>`;
-}
-// Flat rows indented by nesting level, with the marker in the bullet color, the way a terminal draws lists.
-function list(items, here) {
-  const levels = [...new Set(items.map((x) => x.indent))].sort((a, b) => a - b);
-  return `<div style="margin:0 0 6px">${items.map((x) => `<div style="display:flex;gap:6px;padding-left:${levels.indexOf(x.indent) * 16}px"><span style="flex:none;color:var(--md-bullet)">${/^\d/.test(x.marker) ? esc(x.marker) : '-'}</span><span style="min-width:0">${x.lines.map((l) => inline(l, here)).join('<br>')}</span></div>`).join('')}</div>`;
-}
-function mdToHtml(src, here) {
-  const lines = String(src).replace(/\r\n?/g, '\n').split('\n');
-  const out = [];
-  let para = [];
-  const flush = () => { if (para.length) out.push(`<p style="margin:0 0 6px">${para.map((l) => inline(l, here)).join('<br>')}</p>`); para = []; };
-  for (let i = 0; i < lines.length;) {
-    const line = lines[i];
-    let m;
-    if ((m = line.match(/^\s*(```|~~~)\s*([\w+#.-]*)\s*$/))) {
-      flush();
-      const body = [];
-      for (i++; i < lines.length && !lines[i].trim().startsWith(m[1]); i++) body.push(lines[i]);
-      i++;
-      const lang = m[2] ? `<span style="display:block;color:var(--md-codeblock-border);margin-bottom:3px">${esc(m[2])}</span>` : '';
-      out.push(`<pre style="margin:4px 0 10px;padding:9px 12px;border:1px solid var(--md-codeblock-border);border-radius:var(--r-md);background:var(--md-codeblock-bg);font:12.5px/1.5 var(--mono);color:var(--md-codeblock);overflow-x:auto;white-space:pre">${lang}${esc(body.join('\n'))}</pre>`);
-      continue;
-    }
-    if (!line.trim()) { flush(); i++; continue; }
-    if ((m = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/))) {
-      flush();
-      out.push(`<div style="margin:${m[1].length <= 2 ? 10 : 8}px 0 5px;font-weight:700;font-size:${HEADING_EM[m[1].length]}em;color:var(--md-heading)">${inline(m[2], here)}</div>`);
-      i++; continue;
-    }
-    if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push('<hr style="border:0;border-top:1px solid var(--md-hr);margin:8px 0">'); i++; continue; }
-    if (line.includes('|') && i + 1 < lines.length && TABLE_SEP.test(lines[i + 1])) {
-      flush();
-      const rows = [line], sep = lines[i + 1];
-      for (i += 2; i < lines.length && lines[i].includes('|') && lines[i].trim(); i++) rows.push(lines[i]);
-      out.push(table(rows, sep, here));
-      continue;
-    }
-    if (/^\s*>/.test(line)) {
-      flush();
-      const q = [];
-      for (; i < lines.length && /^\s*>/.test(lines[i]); i++) q.push(lines[i].replace(/^\s*>\s?/, ''));
-      out.push(`<div style="margin:2px 0 8px;padding-left:8px;border-left:2px solid var(--md-quote-border);color:var(--md-quote)">${mdToHtml(q.join('\n'), here)}</div>`);
-      continue;
-    }
-    if (LIST.test(line)) {
-      flush();
-      const items = [];
-      for (; i < lines.length; i++) {
-        const li = lines[i].match(LIST);
-        if (li) items.push({ indent: li[1].length, marker: li[2], lines: [li[3]] });
-        else if (/^\s{2,}\S/.test(lines[i])) items.at(-1).lines.push(lines[i].trim());
-        else break;
-      }
-      out.push(list(items, here));
-      continue;
-    }
-    para.push(line.trim());
-    i++;
+function anchor(href, here) {
+  if (WEB.test(href) || LOCAL_IMAGE.test(href)) {
+    const url = esc(href);
+    const action = IMAGE_URL.test(href) || LOCAL_IMAGE.test(href) ? ` data-image="${url}"` : here ? ` data-open="${url}"` : '';
+    return `<a href="${url}"${action} target="_blank" rel="noopener">`;
   }
-  flush();
-  return out.join('');
+  if (!here) return '';
+  if (href.startsWith('file:///')) return openPath(href);
+  // The parser URL-encodes spaces, brackets and non-ASCII names. The opener expects a filesystem path.
+  try {
+    const path = decodeURIComponent(href);
+    return PATH.test(path) ? openPath(path) : '';
+  } catch { return ''; }
+}
+// Even a label rendered without a link (e.g. a local file on a phone) owns its contents.
+rules.link_open = (tokens, i, options, env) => {
+  env.link = anchor(tokens[i].attrGet('href'), env.here);
+  return env.link;
+};
+rules.link_close = (tokens, i, options, env) => {
+  const close = env.link ? '</a>' : '';
+  env.link = null;
+  return close;
+};
+rules.image = (tokens, i, options, env, renderer) => {
+  const token = tokens[i];
+  const src = token.attrGet('src');
+  const alt = esc(renderer.renderInlineAsText(token.children, options, env));
+  if (!WEB.test(src) && !LOCAL_IMAGE.test(src)) return alt;
+  const img = `<img src="${esc(src)}" alt="${alt}" loading="lazy">`;
+  if (env.link != null) return img;
+  return `<a href="${esc(src)}" data-image="${esc(src)}" target="_blank" rel="noopener" title="크게 보기">${img}</a>`;
+};
+rules.code_inline = (tokens, i, options, env) => {
+  const text = tokens[i].content;
+  const code = `<code>${esc(text)}</code>`;
+  return env.here && env.link == null && PATH.test(text) ? `${openPath(text)}${code}</a>` : code;
+};
+const BARE_PATH = new RegExp(`(^|[\\s(;])(${ROOT}/[^\\s<>"'\`)\\]]+)`, 'gu');
+// Only trim particles at a clear script boundary. Explicit links and code spans keep literal filenames.
+const PARTICLE = /(?<=[a-zA-Z0-9/])(?:에서|으로|부터|까지|에는|에도|을|를|이|가|은|는|와|과|의|에|로|도|만)$/;
+rules.text = (tokens, i, options, env) => {
+  const text = tokens[i].content;
+  if (!env.here || env.link != null || !text.includes('/')) return esc(text);
+  let html = '', start = 0;
+  for (const match of text.matchAll(BARE_PATH)) {
+    const path = match[2].replace(/[.,;:!?]+$/, '').replace(PARTICLE, '');
+    const pos = match.index + match[1].length;
+    html += esc(text.slice(start, pos)) + openPath(path) + esc(path) + '</a>';
+    start = pos + path.length;
+  }
+  return html + esc(text.slice(start));
+};
+const COPY_BUTTON = `<button type="button" class="mc-it-copy" title="코드 복사"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite">복사</span></button>`;
+rules.fence = rules.code_block = (tokens, i) => {
+  const token = tokens[i];
+  const lang = token.info.trim().split(/\s+/, 1)[0];
+  const body = token.content.replace(/\n$/, '');
+  return `<div class="mc-it-code"><div class="mc-it-code-head"><span>${esc(lang)}</span>${COPY_BUTTON}</div><pre><code>${esc(body)}</code></pre></div>`;
+};
+rules.table_open = () => '<div class="mc-it-table"><table>';
+rules.table_close = () => '</table></div>';
+function mdToHtml(src, here) {
+  return md.render(String(src), { here, link: null });
 }
 const ROW = 18;
 // An opened diff longer than DIFF_FLAT_MAX lines scrolls in a box that draws only the lines in view, as command output
@@ -300,9 +283,30 @@ function splitPath(path) {
   const i = s.lastIndexOf('/');
   return i >= 0 ? { dir: s.slice(0, i + 1), name: s.slice(i + 1) } : { dir: '', name: s };
 }
+const copyTimers = new WeakMap();
+async function copyCode(button) {
+  const text = button.closest('.mc-it-code').querySelector('code').textContent;
+  const label = button.querySelector('span');
+  let copied;
+  try {
+    const clip = await import(new URL('app/terminal-clipboard.js', location.href).href);
+    copied = await clip.writeClipboardText(text);
+  } catch {
+    copied = false;
+  }
+  clearTimeout(copyTimers.get(button));
+  button.dataset.result = copied ? 'ok' : 'error';
+  label.textContent = copied ? '복사됨' : '복사 실패';
+  copyTimers.set(button, setTimeout(() => {
+    delete button.dataset.result;
+    label.textContent = '복사';
+  }, 1800));
+}
 class Component extends DCLogic {
   state = { open: null, top: 0, tops: {} };
   onLink = (e) => {
+    const copy = e.target.closest?.('button.mc-it-copy');
+    if (copy) return copyCode(copy);
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const pic = e.target.closest?.('a[data-image]');
     if (pic && this.props.onImage) {

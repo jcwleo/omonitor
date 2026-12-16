@@ -82,13 +82,13 @@ export async function writeClipboardText(text) {
     if (navigator.clipboard?.writeText) {
         try {
             await navigator.clipboard.writeText(text);
-            return;
+            return true;
         }
         catch {
             // Fall back below for non-secure origins or clipboard permission failures.
         }
     }
-    copyViaTemporaryTextArea(text);
+    return copyViaTemporaryTextArea(text);
 }
 function copyViaTemporaryTextArea(text) {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -103,9 +103,7 @@ function copyViaTemporaryTextArea(text) {
     textarea.focus({ preventScroll: true });
     textarea.select();
     try {
-        if (typeof document.execCommand === 'function') {
-            document.execCommand('copy');
-        }
+        return typeof document.execCommand === 'function' && document.execCommand('copy');
     }
     finally {
         textarea.remove();

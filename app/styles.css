@@ -719,7 +719,26 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-agent-label { display:flex; align-items:center; gap:7px; font:600 13px var(--font-ui); color:var(--fg) }
 .mc .mc-agent-label svg { color:var(--acc-fg); width:19px; height:19px }
 .mc .mc-prose { font-size:14px; line-height:1.7; word-break:keep-all; overflow-wrap:anywhere; color:var(--md-text) }
+.mc .mc-prose :is(p,ol,ul) { margin:0 0 6px }
+.mc .mc-prose :is(ol,ul) { padding-inline-start:1.5em }
+.mc .mc-prose li::marker { color:var(--md-bullet) }
+.mc .mc-prose :is(h1,h2,h3,h4,h5,h6) { margin:8px 0 5px; font-size:1em; font-weight:700; color:var(--md-heading) }
+.mc .mc-prose h1 { margin-top:10px; font-size:1.3em }
+.mc .mc-prose h2 { margin-top:10px; font-size:1.2em }
+.mc .mc-prose h3 { font-size:1.1em }
+.mc .mc-prose hr { border:0; border-top:1px solid var(--md-hr); margin:8px 0 }
+.mc .mc-prose blockquote { margin:2px 0 8px; padding-left:8px; border-left:2px solid var(--md-quote-border); color:var(--md-quote) }
+.mc .mc-prose strong { font-weight:700; color:var(--md-strong) }
+.mc .mc-prose em { color:var(--md-emph) }
+.mc .mc-prose a { color:var(--md-link); cursor:pointer }
+.mc .mc-prose img { display:inline-block; vertical-align:top; max-width:100%; max-height:240px; object-fit:contain; margin:2px 0; border:1px solid var(--line); border-radius:var(--r-md); background:var(--tint) }
 .mc .mc-prose code { font-variant-ligatures:none }
+.mc .mc-prose :not(pre) > code { font-family:var(--mono); font-size:.9em; color:var(--md-code) }
+.mc .mc-prose a :is(code,strong,em) { color:inherit }
+.mc .mc-it-table { overflow-x:auto; margin:2px 0 8px }
+.mc .mc-it-table table { border-collapse:collapse; font-size:inherit }
+.mc .mc-it-table :is(th,td) { border:1px solid var(--line2); padding:3px 7px; vertical-align:top; text-align:left }
+.mc .mc-it-table th { font-weight:700; color:var(--fg) }
 
 /* The same row rhythm across command results, preferences and action menus. */
 .mc { --on-err:var(--bg); --mc-target:36px }

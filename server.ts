@@ -165,8 +165,8 @@ async function openHere(target: string, cwd: string): Promise<OpenResult> {
   }
   const raw = target.startsWith('file://') ? fileURLToPath(target) : target.replace(/^~(?=\/|$)/, homedir());
   if (!isAbsolute(raw) && !isAbsolute(cwd)) throw new Error('세션 폴더를 몰라 상대 경로를 열 수 없습니다');
-  // Agents write file:line (app/store.js:462); the line goes when no file carries it in its name.
-  for (const p of new Set([raw, raw.replace(/:\d+(?:[-:]\d+)*$/, '')])) {
+  // Try the literal name first, then remove an editor or GitHub line reference.
+  for (const p of new Set([raw, raw.replace(/(?::\d+(?:[-:]\d+)*|#L\d+(?:-L?\d+)?)$/, '')])) {
     const path = resolve(cwd, p);
     const st = await stat(path).catch(() => null);
     if (!st) continue;
@@ -330,6 +330,7 @@ const STATIC = new Set([
   '/app/usage-login.js', '/app/themes.js', '/app/bots.js',
 ]);
 const VENDOR = new Map([
+  ['/vendor/markdown-it.js', join(ROOT, 'node_modules/markdown-it/dist/browser/markdown-it.umd.min.js')],
   ['/vendor/xterm.js', join(ROOT, 'node_modules/@xterm/xterm/lib/xterm.mjs')],
   ['/vendor/xterm.css', join(ROOT, 'node_modules/@xterm/xterm/css/xterm.css')],
   ['/vendor/addon-fit.js', join(ROOT, 'node_modules/@xterm/addon-fit/lib/addon-fit.mjs')],
