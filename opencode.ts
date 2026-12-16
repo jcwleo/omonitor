@@ -307,7 +307,7 @@ export class OpencodeBridge extends EventEmitter {
   #reqs = new Map<string, Req>();
   #autoApprovals = new Map<string, Sess>();
   // Running shell id → the top-level session that shows it.
-  #shellOwner = new Map<string, string>();
+  #shellOwner = new Map<string, { topID: string; directory: string }>();
   // Events that arrive while the session list is read are applied after it.
   #buffer: any[] | null = null;
   #turnSeq = 0;
@@ -486,6 +486,12 @@ export class OpencodeBridge extends EventEmitter {
     const dec = new TextDecoder();
     let buf = '', last = Date.now();
     const watch = setInterval(() => { if (Date.now() - last > 90_000) ac.abort(); }, 15_000);
+    let checking = false;
+    const shells = setInterval(async () => {
+      if (checking || this.#buffer || !this.#shellOwner.size || ac.signal.aborted) return;
+      checking = true;
+      try { await this.#checkShells(ac); } finally { checking = false; }
+    }, 30_000);
     try {
       for (;;) {
         const { value, done } = await reader.read();
@@ -506,6 +512,7 @@ export class OpencodeBridge extends EventEmitter {
       if (!ac.signal.aborted) console.warn('[opencode] 이벤트 스트림이 끊겼습니다:', e?.message || e);
     } finally {
       clearInterval(watch);
+      clearInterval(shells);
       this.#close(ac);
     }
   }
@@ -985,16 +992,39 @@ export class OpencodeBridge extends EventEmitter {
     this.#notifyAll('thread/aside/removed', { threadId: a.threadId, asideId: a.id });
   }
 
-  #shellStarted(info: any, sessionId: string, startedAt: number) {
+  // Only check shells known before the request. A missed exit must not leave the session active forever,
+  // but foreground shells aren't background jobs: confirm their absence in the original location too.
+  async #checkShells(ac: AbortController) {
+    const snapshot = [...this.#shellOwner];
+    const jobs = await this.#api('GET', '/api/experimental/job?kind=shell&status=running').catch(() => null);
+    if (ac.signal.aborted || !Array.isArray(jobs?.data) || !jobs.data.every((j: any) => typeof j?.shellID === 'string')) return;
+    const running = new Set(jobs.data.map((j: any) => j.shellID));
+    const groups = new Map<string, string[]>();
+    for (const [id, owner] of snapshot) {
+      if (!owner.directory || running.has(id) || this.#shellOwner.get(id) !== owner) continue;
+      const ids = groups.get(owner.directory) || [];
+      ids.push(id);
+      groups.set(owner.directory, ids);
+    }
+    await Promise.all([...groups].map(async ([directory, ids]) => {
+      const result = await this.#api('GET', `/api/shell?location%5Bdirectory%5D=${enc(directory)}`).catch(() => null);
+      if (ac.signal.aborted || result?.location?.directory !== directory || !Array.isArray(result.data)
+        || !result.data.every((s: any) => typeof s?.id === 'string')) return;
+      const live = new Set(result.data.map((s: any) => s.id));
+      for (const id of ids) if (!live.has(id)) this.#shellEnded(id);
+    }));
+  }
+
+  #shellStarted(info: any, sessionId: string, startedAt: number, directory?: string) {
     const s = this.#byId.get(sessionId);
     if (!s || this.#shellOwner.has(info.id)) return;
     const { top, subagent } = this.#askedIn(s);
     top.shells.set(info.id, { id: info.id, command: String(info.command || ''), cwd: String(info.cwd || ''), startedAt, ...(subagent && { by: subagent.name }) });
-    this.#shellOwner.set(info.id, top.id);
+    this.#shellOwner.set(info.id, { topID: top.id, directory: directory || s.cwd });
     this.#shellsChanged(top);
   }
   #shellEnded(id: string) {
-    const top = this.#byId.get(this.#shellOwner.get(id) || '');
+    const top = this.#byId.get(this.#shellOwner.get(id)?.topID || '');
     this.#shellOwner.delete(id);
     if (top?.shells.delete(id)) this.#shellsChanged(top);
   }
@@ -1029,8 +1059,14 @@ export class OpencodeBridge extends EventEmitter {
       case 'shell.created': {
         const info = d.info || {}, sid = info.metadata?.sessionID;
         if (!info.id || info.status !== 'running' || typeof sid !== 'string') return;
-        if (this.#byId.has(sid)) this.#shellStarted(info, sid, info.time?.started || Date.now());
-        else void this.#fetch(sid).then((x) => { if (x) this.#shellStarted(info, sid, info.time?.started || Date.now()); });
+        const start = () => this.#shellStarted(info, sid, info.time?.started || Date.now(), e.location?.directory);
+        if (this.#byId.has(sid)) start();
+        else void this.#fetch(sid).then((x) => { if (x) start(); });
+        return;
+      }
+      case 'experimental.job.updated': {
+        const job = d.info;
+        if (job?.kind === 'shell' && ['completed', 'error', 'cancelled'].includes(job.status)) this.#shellEnded(job.shellID);
         return;
       }
       case 'shell.exited': case 'shell.deleted': this.#shellEnded(String(d.id)); return;
