@@ -41,7 +41,7 @@ export interface ThreadDeleteParams { threadId: string; botId?: string }
 /** thread/diff: newest turn, or the last visible prompt before a staged revert. */
 export interface ThreadDiffParams { threadId: string; from?: string }
 export interface ThreadDiffResult { files: (FileChange & { add?: number; del?: number; more?: boolean })[] }
-export interface ThreadStartParams { cwd: string }
+export interface ThreadStartParams { cwd: string; model?: string; effort?: string }
 export interface ThreadStartResult { thread: Thread; model?: string; reasoningEffort?: string }
 export interface ThreadResumeResult { thread: Thread; model?: string; reasoningEffort?: string }
 // ── personal Agent bots (opencode2) ──
@@ -70,7 +70,7 @@ export interface AgentDeleteParams { botId: string }
 export interface AgentOpenParams { botId?: string; threadId?: string; create?: boolean }
 export interface AgentOpenResult extends ThreadResumeResult { modelProvider?: string }
 
-export interface Model { id: string; displayName?: string; supportedReasoningEfforts?: (string | { reasoningEffort: string; description?: string })[] }
+export interface Model { id: string; displayName?: string; defaultReasoningEffort?: string; supportedReasoningEfforts?: (string | { reasoningEffort: string; description?: string })[] }
 
 // ── turns & items ──
 export type TurnStatus = 'inProgress' | 'completed' | 'failed' | 'interrupted' | (string & {});

@@ -286,7 +286,8 @@ export async function editBot(store, botId, modelLogo) {
     const levels = (model?.supportedReasoningEfforts || []).map((e) => typeof e === 'string' ? e : e?.reasoningEffort).filter(Boolean);
     // Keep saved settings intact while OpenCode is still loading the model catalog.
     if (!model && models.value && value) levels.push(value);
-    const label = levels.length ? '기본' : !models.value ? '모델 선택 후' : model ? '지원 안 함' : '확인 불가';
+    const label = model?.defaultReasoningEffort ? `기본 (${model.defaultReasoningEffort})`
+      : levels.length ? '기본' : !models.value ? '모델 선택 후' : model ? '지원 안 함' : '확인 불가';
     effort.replaceChildren(new Option(label, ''), ...levels.map((level) => new Option(level, level)));
     effort.value = levels.includes(value) ? value : '';
     effort.disabled = busy || !levels.length;

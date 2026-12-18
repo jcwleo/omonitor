@@ -2037,7 +2037,7 @@ class Component extends DCLogic {
     this.setState({ escArmed: id });
     this.escT = setTimeout(() => { this.escFor = null; this.setState({ escArmed: null }); }, ESC_MS);
   }
-  // A new session starts from the model and effort of the last one created here (mc.newSession); '' is opencode2's default.
+  // Remember explicit choices, not the default resolved for the previous model.
   newSheet() { return { cwd: '', text: '', model: this.lastNew?.model || '', effort: this.lastNew?.effort || '' }; }
   confirm(kind, id, extra = {}) { this.setState({ dialog: { kind, id, input: extra.input || '', text: extra.text || '', ids: extra.ids || null }, menu: false }); }
   // The session whose conversation is on screen; it stays seen while it is there.
@@ -3047,7 +3047,9 @@ class Component extends DCLogic {
     // and so does an effort the chosen model does not support.
     const shModels = st?.s.models || [];
     const shModel = sh?.model && shModels.some((m) => m.id === sh.model) ? sh.model : '';
-    const shEfforts = (shModels.find((m) => m.id === shModel)?.supportedReasoningEfforts || []).map((e) => (typeof e === 'string' ? e : e?.reasoningEffort)).filter(Boolean);
+    const shChoice = shModels.find((m) => m.id === shModel);
+    const shEfforts = (shChoice?.supportedReasoningEfforts || []).map((e) => (typeof e === 'string' ? e : e?.reasoningEffort)).filter(Boolean);
+    const shDefault = shChoice?.defaultReasoningEffort || '';
     const shEffort = shEfforts.includes(sh?.effort) ? sh.effort : '';
     // Starred models only (and the chosen one), until the switch beside the label lists every model.
     const shFavs = (s.favModels || []).filter((id) => shModels.some((m) => m.id === id));
@@ -3055,12 +3057,12 @@ class Component extends DCLogic {
     const shGroups = groupModels(shModels.filter((m) => shAll || shFavs.includes(m.id) || m.id === shModel));
     Object.assign(vals, cw, {
       sheetModelLogo: modelLogo(shModel),
-      sheetModel: shModel, onSheetModel: (e) => this.setState({ sheet: { ...sh, model: e.target.value } }),
+      sheetModel: shModel, onSheetModel: (e) => this.setState({ sheet: { ...sh, model: e.target.value, effort: '' } }),
       sheetModelGroups: shGroups.map(({ label, items }) => ({ label, items: items.map((m) => ({ id: m.id, label: m.displayName || m.id })) })),
       sheetModelToggle: shFavs.length > 0, sheetModelToggleLabel: shAll ? '즐겨찾기만 보기' : `모든 모델 보기 (${shModels.length})`,
       onSheetModelToggle: () => this.setState({ sheet: { ...sh, allModels: !shAll } }),
       sheetHasEfforts: shEfforts.length > 0,
-      sheetEfforts: ['', ...shEfforts].map((e) => ({ label: e || '기본', active: e === shEffort ? 'true' : 'false', onTap: () => this.setState({ sheet: { ...sh, effort: e } }) })),
+      sheetEfforts: (shDefault ? shEfforts : ['', ...shEfforts]).map((e) => ({ label: e || '기본', active: e === (shEffort || shDefault) ? 'true' : 'false', onTap: () => this.setState({ sheet: { ...sh, effort: e } }) })),
       canAttachSheet, sheetFileRef: this.sheetFileRef, pickSheetImage: () => this.sheetFileRef.current?.click(),
       sheetPlaceholder: canAttachSheet ? '무엇을 할까요? · 이미지 붙여넣기' : '무엇을 할까요?',
       onSheetPick: (e) => { const files = S.imageFiles(e.target); e.target.value = ''; this.attachSheet(files); },

@@ -305,9 +305,9 @@ export class MockClient {
     this.asides = new Map();
     this.threads = seed(Date.now());
     this.models = [
-      { id: 'claude-opus-5', displayName: 'Claude Opus 5', supportedReasoningEfforts: ['low', 'medium', 'high'] },
-      { id: 'claude-sonnet-5', displayName: 'Claude Sonnet 5', supportedReasoningEfforts: ['low', 'medium', 'high'] },
-      { id: 'gpt-5.6-sol', displayName: 'GPT-5.6 Sol', supportedReasoningEfforts: ['low', 'medium', 'high', 'xhigh'] },
+      { id: 'claude-opus-5', displayName: 'Claude Opus 5', defaultReasoningEffort: 'high', supportedReasoningEfforts: ['low', 'medium', 'high'] },
+      { id: 'claude-sonnet-5', displayName: 'Claude Sonnet 5', defaultReasoningEffort: 'high', supportedReasoningEfforts: ['low', 'medium', 'high'] },
+      { id: 'gpt-5.6-sol', displayName: 'GPT-5.6 Sol', defaultReasoningEffort: 'high', supportedReasoningEfforts: ['low', 'medium', 'high', 'xhigh'] },
       { id: 'kimi-k3', displayName: 'Kimi K3', supportedReasoningEfforts: ['low', 'medium', 'max'] },
     ];
     this.seedRequests();
@@ -751,8 +751,10 @@ export class MockClient {
       this.subs.add(t.id);
       return { thread: this._pub(t), model: t.settings.model, reasoningEffort: t.settings.effort };
     },
-    'thread/start'({ cwd }, bot) {
-      const t = { id: nid('th'), name: null, personal: !!bot, botId: bot?.id, preview: '', cwd, archived: false, loaded: true, hidden: false, tasks: null, settings: { model: bot?.model || 'claude-opus-5', effort: bot ? bot.effort : 'high' }, turns: [], status: { type: 'idle' }, createdAt: Date.now(), updatedAt: Date.now() };
+    'thread/start'({ cwd, model, effort }, bot) {
+      const selected = bot?.model || model || 'claude-opus-5';
+      const settings = { model: selected, effort: bot?.effort || effort || this.models.find((m) => m.id === selected)?.defaultReasoningEffort };
+      const t = { id: nid('th'), name: null, personal: !!bot, botId: bot?.id, preview: '', cwd, archived: false, loaded: true, hidden: false, tasks: null, settings, turns: [], status: { type: 'idle' }, createdAt: Date.now(), updatedAt: Date.now() };
       this.threads.set(t.id, t); this.subs.add(t.id);
       this._notify('thread/started', { thread: this._pub(t) }, false);
       return { thread: this._pub(t), model: t.settings.model, reasoningEffort: t.settings.effort };
@@ -814,7 +816,13 @@ export class MockClient {
       this._startItem(t, turn, it); setTimeout(() => this._doneItem(t, turn, it), 1600);
       return {};
     },
-    'thread/settings/update'({ threadId, model, effort }) { const t = this._th(threadId); if (model) t.settings.model = model; if (effort) t.settings.effort = effort; return {}; },
+    'thread/settings/update'({ threadId, model, effort }) {
+      const t = this._th(threadId);
+      if (model) t.settings = { model, effort: this.models.find((m) => m.id === model)?.defaultReasoningEffort };
+      if (effort) t.settings.effort = effort;
+      this._notify('thread/settings/updated', { threadId, threadSettings: t.settings }, false);
+      return {};
+    },
     'model/list'() { return { data: this.catalogReady ? this.models : [], nextCursor: null }; },
     'agent/message'({ threadId, parentThreadId, text }) {
       const parent = this._th(parentThreadId);

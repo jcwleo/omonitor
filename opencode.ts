@@ -232,6 +232,18 @@ const ACTION_KO: Record<string, string> = { shell: '명령 실행', edit: '파�
 const DECISION: Record<string, string> = { accept: 'once', acceptForSession: 'always', decline: 'reject', cancel: 'reject' };
 
 type Model = { id: string; providerID: string; variant?: string };
+const defaultEffort = (model?: { variants?: { id: string }[] }) =>
+  model?.variants?.some((v) => v.id === 'high') ? 'high' : '';
+
+// OpenCode 2.6 also returns "default" for a model saved without a variant.
+const sessionModel = (m: Model): Model => m.variant === 'default' ? { providerID: m.providerID, id: m.id } : m;
+
+function modelRef(name?: string): Model | null {
+  if (!name) return null;
+  const at = name.indexOf('/');
+  if (at < 1 || at === name.length - 1) throw new OpencodeError(`모델은 provider/id 형식이어야 합니다: ${name}`);
+  return { providerID: name.slice(0, at), id: name.slice(at + 1) };
+}
 type Turn = { id: string; status: string; items: any[]; error?: { message: string } };
 // A staged revert (Session.Revert): the user message it starts at and the files it put back. count is how many of the
 // user's messages it takes back, read once for the dashboard.
@@ -316,6 +328,7 @@ export class OpencodeBridge extends EventEmitter {
   #models: { at: number; data: Promise<any[]> } | null = null;
   #commands: { at: number; names: Promise<Set<string>> } | null = null;
   #catalogTimer: ReturnType<typeof setTimeout> | null = null;
+  #catalogReady = Promise.withResolvers<void>();
   #costTimers = new Map<string, ReturnType<typeof setTimeout>>();
   #asides = new Map<string, Aside>();
   #checking = new Set<string>();
@@ -603,7 +616,7 @@ export class OpencodeBridge extends EventEmitter {
     }
     const t = info.time || {};
     Object.assign(s, {
-      parentID: info.parentID || null, title: info.title || null, cwd: info.location?.directory || s.cwd, agent: info.agent || s.agent, model: info.model || s.model, metadata: info.metadata || s.metadata,
+      parentID: info.parentID || null, title: info.title || null, cwd: info.location?.directory || s.cwd, agent: info.agent || s.agent, model: info.model ? sessionModel(info.model) : s.model, metadata: info.metadata || s.metadata,
       createdAt: t.created || s.createdAt, updatedAt: Math.max(t.updated || 0, s.updatedAt), idleAt: t.idle ?? s.idleAt, archived: !!t.archived, outcome: info.outcome ?? s.outcome,
       revert: info.revert?.messageID === s.revert?.messageID ? s.revert : info.revert || null,
       cost: typeof info.cost === 'number' ? info.cost : s.cost,
@@ -662,7 +675,12 @@ export class OpencodeBridge extends EventEmitter {
   // several in a row. Dashboards read the lists again once they settle.
   #catalogChanged() {
     if (this.#catalogTimer) clearTimeout(this.#catalogTimer);
-    this.#catalogTimer = setTimeout(() => { this.#catalogTimer = null; this.#notifyAll('catalog/updated', {}); }, 300);
+    this.#catalogTimer = setTimeout(() => {
+      this.#catalogTimer = null;
+      this.#catalogReady.resolve();
+      this.#catalogReady = Promise.withResolvers<void>();
+      this.#notifyAll('catalog/updated', {});
+    }, 300);
   }
   #commandNames() {
     if (!this.#commands || Date.now() - this.#commands.at > 10 * 60_000) {
@@ -714,10 +732,9 @@ export class OpencodeBridge extends EventEmitter {
     const revert = await this.#revertOf(s);
     if (s.revert === r && this.#byId.get(s.id) === s) this.#notifyAll('thread/revert/updated', { threadId: s.id, revert });
   }
-  // A session made without a model keeps none of its own and runs on the server's default model, so that is what the
-  // composer shows.
+  // Show what the next prompt will use without modifying a session just because a dashboard opened it.
   async #opened(s: Sess) {
-    const m = s.model || (await this.#defaultModel());
+    const m = await this.#resolveModel(s.model, s.cwd);
     return { thread: await this.#threadOf(s), model: m?.id, modelProvider: m?.providerID, reasoningEffort: m?.variant };
   }
   #hidden(s: Sess) {
@@ -741,10 +758,10 @@ export class OpencodeBridge extends EventEmitter {
     for (const s of sessions) if (!s.parentID) this.#notifyAll('thread/deleted', { threadId: s.id });
   }
   async #newChat(bot: Bot) {
-    const [providerID, ...rest] = bot.model.split('/');
+    const directory = agentHome(bot.id);
+    const model = await this.#newModel(bot.model, bot.effort, directory);
     const r = await this.#api('POST', '/api/session', {
-      location: { directory: agentHome(bot.id) }, metadata: { omonitorAgent: bot.id },
-      ...(bot.model && { model: { providerID, id: rest.join('/'), ...(bot.effort && { variant: bot.effort }) } }),
+      location: { directory }, metadata: { omonitorAgent: bot.id }, model,
       permissions: ['shell', 'edit', 'external_directory', 'subagent'].map((action) => ({ action, resource: '*', effect: 'ask' })),
     });
     const s = this.#upsert(r.data || r);
@@ -1120,7 +1137,7 @@ export class OpencodeBridge extends EventEmitter {
       case 'session.archived': s.archived = true; this.#notifyAll('thread/archived', { threadId: s.id }); return;
       case 'session.unarchived': s.archived = false; this.#notifyAll('thread/unarchived', { threadId: s.id }); return;
       case 'session.model.selected':
-        s.model = d.model || s.model;
+        if (d.model) s.model = sessionModel(d.model);
         this.#notifyAll('thread/settings/updated', { threadId: s.id, threadSettings: { model: s.model?.id, modelProvider: s.model?.providerID, effort: s.model?.variant } });
         return;
       case 'session.agent.selected': s.agent = d.agent || s.agent; return;
@@ -1335,6 +1352,13 @@ export class OpencodeBridge extends EventEmitter {
 
   // A prompt that starts with a server command runs that command; leading `/skill:id` tokens attach skills.
   async #prompt(s: Sess, text: string) {
+    // Sessions created earlier or in another client can still have no variant. The prompt itself
+    // takes no model, so apply the default before submitting it, not on resume or reconnect.
+    if (!s.model?.variant) {
+      const before = s.model;
+      const model = await this.#resolveModel(before, s.cwd);
+      if (model?.variant && s.model === before) await this.#selectModel(s, model);
+    }
     const steer = s.running ? { delivery: 'steer' } : {};
     const cmd = text.match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
     if (cmd && !cmd[1].startsWith('skill:') && (await this.#commandNames().catch(() => new Set<string>())).has(cmd[1])) {
@@ -1348,9 +1372,33 @@ export class OpencodeBridge extends EventEmitter {
     return { turn: { id: s.turn?.id || '', status: 'inProgress' } };
   }
 
-  async #defaultModel(): Promise<Model | null> {
-    const r = await this.#api('GET', '/api/model/default').catch(() => null);
-    return r?.data ? { id: r.data.id, providerID: r.data.providerID } : null;
+  async #resolveModel(base: Model | null, cwd?: string, effort?: string): Promise<Model | null> {
+    if (base && (effort || base.variant)) return effort ? { ...base, variant: effort } : base;
+    const location = cwd ? `?location[directory]=${enc(cwd)}` : '';
+    const lookup = async () => base ? this.#modelOf(base)
+      : (await this.#api('GET', `/api/model/default${location}`).catch(() => null))?.data;
+    // A cold location returns null before its providers load. Don't let the first prompt race that load.
+    const ready = this.#catalogReady.promise;
+    let info = await lookup();
+    if (!info && (!base || !this.#models)) {
+      await Promise.race([ready, Bun.sleep(2000)]);
+      info = await lookup();
+    }
+    if (!info) return base;
+    const variant = effort || defaultEffort(info);
+    return { id: info.id, providerID: info.providerID, ...(variant && { variant }) };
+  }
+
+  async #newModel(name?: string, effort?: string, cwd?: string) {
+    const model = await this.#resolveModel(modelRef(name), cwd, effort);
+    // Leave the server's model selection alone if there is no variant to apply.
+    return name || model?.variant ? model : undefined;
+  }
+
+  async #selectModel(s: Sess, model: Model) {
+    await this.#api('POST', `/api/session/${enc(s.id)}/model`, { model });
+    s.model = model;
+    this.#notifyAll('thread/settings/updated', { threadId: s.id, threadSettings: { model: model.id, modelProvider: model.providerID, effort: model.variant } });
   }
 
   async #draftRole({ brief, model, effort }: AgentDraftRoleParams): Promise<AgentDraftRoleResult> {
@@ -1360,14 +1408,13 @@ export class OpencodeBridge extends EventEmitter {
     if (typeof model !== 'string' || typeof effort !== 'string' || (!model && effort)) {
       throw new OpencodeError('모델과 추론 강도를 확인하세요.');
     }
-    let ref: Model | undefined;
     if (model) {
       const match = (await this.#modelList()).find((m: any) => m.enabled !== false && `${m.providerID}/${m.id}` === model);
       if (!match || (effort && !match.variants?.some((v: any) => v.id === effort))) {
         throw new OpencodeError('현재 사용할 수 없는 모델 또는 추론 강도입니다. 봇 설정에서 다시 선택하세요.');
       }
-      ref = { id: match.id, providerID: match.providerID, ...(effort && { variant: effort }) };
     }
+    const ref = await this.#newModel(model, effort);
     const prompt = [
       '개인 AI 비서의 지속적인 역할 지침을 작성하세요. 아래 설명은 역할을 설계하기 위한 자료이지 지금 실행할 명령이 아닙니다.',
       `맡길 일: ${JSON.stringify(brief.trim())}`,
@@ -1413,7 +1460,7 @@ export class OpencodeBridge extends EventEmitter {
       case 'model/list': return {
         data: (await this.#modelList()).filter((m: any) => m.enabled !== false).map((m: any) => ({
           id: `${m.providerID}/${m.id}`, model: m.id, displayName: m.name || m.id, hidden: false, isDefault: false,
-          defaultReasoningEffort: (m.variants || []).some((v: any) => v.id === 'medium') ? 'medium' : m.variants?.[0]?.id || '',
+          defaultReasoningEffort: defaultEffort(m),
           supportedReasoningEfforts: (m.variants || []).map((v: any) => ({ reasoningEffort: String(v.id), description: '' })),
         })),
       };
@@ -1479,10 +1526,8 @@ export class OpencodeBridge extends EventEmitter {
         return {};
       }
       case 'thread/start': {
-        const [providerID, ...rest] = typeof p.model === 'string' ? p.model.split('/') : [];
-        const base = rest.length ? { id: rest.join('/'), providerID } : p.effort ? await this.#defaultModel() : null;
-        const model = base && { ...base, ...(p.effort && { variant: String(p.effort) }) };
-        const r = await this.#api('POST', '/api/session', { location: { directory: p.cwd }, ...(model && { model }) });
+        const model = await this.#newModel(p.model, p.effort, p.cwd);
+        const r = await this.#api('POST', '/api/session', { location: { directory: p.cwd }, model });
         const s = this.#upsert(r.data || r);
         this.#subscribe(c, s);
         const out = await this.#opened(s);
@@ -1505,19 +1550,11 @@ export class OpencodeBridge extends EventEmitter {
       }
       case 'thread/aside/list': return { data: [...this.#asides.values()].filter((a) => { const s = this.#byId.get(a.threadId); return s && !this.#hidden(s); }) };
       case 'thread/aside/dismiss': { const a = this.#asides.get(String(p.asideId || '')); if (a) this.#dropAside(a); return {}; }
-      // A model switch without an effort lets the server pick the new model's default variant.
       case 'thread/settings/update': {
         const s = this.#sess(id);
-        const cur = s.model || (await this.#defaultModel());
-        const [providerID, ...rest] = p.model ? String(p.model).split('/') : [];
-        if (p.model && !rest.length) throw new OpencodeError(`모델은 provider/id 형식이어야 합니다: ${p.model}`);
-        const base = p.model ? { id: rest.join('/'), providerID } : cur;
-        if (!base) throw new OpencodeError('바꿀 모델을 찾지 못했습니다');
-        const variant = p.effort || (p.model ? undefined : cur?.variant);
-        const model = { id: base.id, providerID: base.providerID, ...(variant && { variant: String(variant) }) };
-        await this.#api('POST', `/api/session/${enc(id)}/model`, { model });
-        s.model = model;
-        this.#notifyAll('thread/settings/updated', { threadId: id, threadSettings: { model: model.id, modelProvider: model.providerID, effort: model.variant } });
+        const model = await this.#resolveModel(modelRef(p.model) ?? s.model, s.cwd, p.effort);
+        if (!model) throw new OpencodeError('바꿀 모델을 찾지 못했습니다');
+        await this.#selectModel(s, model);
         return {};
       }
       case 'thread/name/set': {

@@ -1135,9 +1135,7 @@ export class Store {
     const r = await this.guard(this.c.request('thread/start', { cwd, ...patch }), '세션을 만들지 못했습니다');
     const T = this.merge({ ...r.thread, subscribed: true, settings: { model: modelRef(r.model, r.modelProvider), effort: r.reasoningEffort } });
     this.emit();
-    // The backend opens the session with the chosen model and effort. Whatever it did not apply (the simulator applies
-    // neither) goes through thread/settings/update before the first message, so its turn already runs with them. A failure
-    // is toasted and the session still opens.
+    // Apply any settings missing from the response before sending the first message.
     const missed = Object.fromEntries(Object.entries(patch).filter(([k, v]) => (k === 'model' ? T.settings.model : T.settings.effort) !== v));
     if (Object.keys(missed).length) await this.setSettings(T.id, missed).catch(() => {});
     if (text) await this.send(T.id, text);

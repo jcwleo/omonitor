@@ -335,7 +335,8 @@ class Component extends DCLogic {
     // model/list ids are "provider/model"; tolerate a bare model id as well.
     const cur = models.find((m) => m.id === c.model) || models.find((m) => (m.model || m.id) === c.model);
     const efforts = (cur?.supportedReasoningEfforts || []).map((e) => (typeof e === 'string' ? e : e?.reasoningEffort)).filter(Boolean);
-    const effortLabel = !cur || efforts.includes(c.effort) ? c.effort : '';
+    const effort = c.effort || cur?.defaultReasoningEffort;
+    const effortLabel = !cur || efforts.includes(effort) ? effort : '';
     const modelTitle = [cur?.displayName || c.model, effortLabel].filter(Boolean).join(' · ');
     // Once any model is starred the menu lists the starred ones (and the current model) until "모든 모델 보기".
     const favs = (c.favModels || []).filter((id) => models.some((m) => m.id === id));
@@ -347,7 +348,7 @@ class Component extends DCLogic {
         const on = m === cur, fav = favs.includes(m.id);
         return {
           id: m.id, label: m.displayName || m.id, cur: on ? 'true' : 'false', selected: on,
-          onTap: () => c.onSettings?.({ model: m.id }),
+          onTap: () => { if (!on) c.onSettings?.({ model: m.id }); },
           favorite: fav ? 'true' : 'false', starTitle: fav ? '즐겨찾기 해제' : '즐겨찾기', starLabel: `${m.displayName || m.id} 즐겨찾기`,
           // Starring from the full list keeps it open, so several models can be starred in one go.
           onStar: () => { if (allModels) this.setState({ allModels: true }); c.onFavModel?.(m.id); },
@@ -447,7 +448,7 @@ class Component extends DCLogic {
       effortFor: cur?.displayName || cur?.id || c.model || '모델 선택',
       hasEfforts: efforts.length > 0, noEfforts: efforts.length === 0,
       noEffortText: cur ? '이 모델은 추론 강도를 설정할 수 없습니다' : '모델을 선택하면 지원하는 추론 강도가 표시됩니다',
-      effortItems: efforts.map((e) => ({ label: e, active: e === c.effort ? 'true' : 'false', onTap: () => { c.onSettings?.({ effort: e }); this.closeModel(); } })),
+      effortItems: efforts.map((e) => ({ label: e, active: e === effort ? 'true' : 'false', onTap: () => { c.onSettings?.({ effort: e }); this.closeModel(); } })),
       onChange: (e) => {
         const v = e.target.value;
         if (c.phone) return this.setState({ text: v, idx: 0 }, () => this.fit());

@@ -123,6 +123,67 @@ async function withBridge(sessions: object[], route: (url: URL, init?: RequestIn
   }
 }
 
+test('omonitor applies high to unconfigured prompts only, including the first prompt in a cold directory', async () => {
+  const base = { providerID: 'local', id: 'reasoner' };
+  const high = { ...base, variant: 'high' };
+  const plain = { providerID: 'local', id: 'plain' };
+  const models = [
+    { ...base, variants: ['low', 'medium', 'high', 'persistent'].map(id => ({ id })) },
+    { ...plain, variants: [{ id: 'medium' }, { id: 'max' }] },
+  ];
+  const existing = { id: 'old', title: '기존 세션', model: { ...base, variant: 'default' } };
+  const writes: { path: string; model?: typeof base }[] = [];
+  let loaded = false;
+  const firstRead = Promise.withResolvers<void>();
+  await withBridge([existing], (url, init) => {
+    if (url.pathname === '/api/model') return Response.json({ data: models });
+    if (url.pathname === '/api/model/default') {
+      firstRead.resolve();
+      return Response.json({ data: loaded ? models[0] : null });
+    }
+    if (init?.method !== 'POST') return null;
+    const { model } = JSON.parse(String(init.body));
+    writes.push({ path: url.pathname, model });
+    if (url.pathname === '/api/session') return Response.json({ data: { id: `new${writes.length}`, title: '새 세션', model } });
+    return Response.json({});
+  }, async ({ bridge, client, sent, emit, tick }) => {
+    const call = async (method: string, params: object) => {
+      await bridge.message(client, JSON.stringify({ id: 1, method, params }));
+      expect(sent.at(-1)).toMatchObject({ id: 1, result: expect.anything() });
+    };
+    const start = call('thread/start', { cwd: '/project' });
+    await firstRead.promise;
+    loaded = true;
+    await emit('model.updated', {});
+    await tick(300);
+    await start;
+    await call('thread/start', { cwd: '/project', model: 'local/reasoner' });
+    await call('thread/start', { cwd: '/project', model: 'local/reasoner', effort: 'low' });
+    await call('thread/start', { cwd: '/project', model: 'local/plain' });
+    expect(writes.splice(0).map(w => w.model)).toEqual([high, high, { ...base, variant: 'low' }, plain]);
+
+    const threadId = existing.id;
+    const prompt = { threadId, input: [{ type: 'text', text: 'test' }] };
+    await call('thread/resume', { threadId });
+    expect(writes).toEqual([]);
+    await call('turn/start', prompt);
+    await call('thread/settings/update', { threadId, effort: 'persistent' });
+    await call('turn/start', prompt);
+    await call('thread/settings/update', { threadId, model: 'local/plain' });
+    await call('turn/start', prompt);
+    await call('thread/settings/update', { threadId, model: 'local/reasoner' });
+    expect(writes).toEqual([
+      { path: '/api/session/old/model', model: high },
+      { path: '/api/session/old/prompt', model: undefined },
+      { path: '/api/session/old/model', model: { ...base, variant: 'persistent' } },
+      { path: '/api/session/old/prompt', model: undefined },
+      { path: '/api/session/old/model', model: plain },
+      { path: '/api/session/old/prompt', model: undefined },
+      { path: '/api/session/old/model', model: high },
+    ]);
+  });
+});
+
 test('each subagent shows what it and the subagents it started spent, and the total follows live usage', async () => {
   const { parseTasks, viewSession } = await import('./app/store.js');
   const at = (n: number) => ({ created: n, updated: n });
