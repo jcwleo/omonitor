@@ -212,9 +212,9 @@ function seed(now) {
     tasks: [
       { task_id: 'bg_7f2a', name: 'Stripe SDK 사용처 탐색', task_summary: 'stripe.* 호출부와 버전별 차이 수집', agent_type: 'explore', model: 'gpt-5.6-luna-fast', cost_usd: 0.0412, live_progress: { activity: 'grep 결과 정리 중', started_at: T(4 * M), current_tool: 'grep' }, run_stats: { tool_calls: 14, tokens: 38200 } },
       { task_id: 'bg_7f2b', name: 'PaymentIntent 문서 조사', task_summary: 'manual capture + idempotency 규칙 확인', agent_type: 'general', model: 'gpt-5.6-luna-fast', cost_usd: 0.1837, run_stats: { tool_calls: 9, tokens: 61000, duration_ms: 142000 }, final_response: 'PaymentIntent 생성 시 capture_method=manual을 쓰면 7일 내 capture해야 합니다. idempotencyKey는 요청 옵션으로 넘기며 24시간 유지됩니다.' },
-      { task_id: 'bg_7f2c', name: '어댑터 경계 설계 리뷰', task_summary: '환불·부분취소가 인터페이스에 맞는지 검토', agent_type: 'general', model: 'gpt-5.6-sol', child_session_id: 'th_review', cost_usd: 0.0068, live_progress: { activity: '설계안 검토', started_at: T(2 * M), current_tool: 'read' }, run_stats: { tool_calls: 3 } },
+      { task_id: 'bg_7f2c', name: '어댑터 경계 설계 리뷰', task_summary: '환불·부분취소가 인터페이스에 맞는지 검토', agent_type: 'general', model: 'gpt-6.3-astra', child_session_id: 'th_review', cost_usd: 0, estimated_usd: 0.112, live_progress: { activity: '설계안 검토', started_at: T(2 * M), current_tool: 'read' }, run_stats: { tool_calls: 3, tokens: 38500, cached_tokens: 30000 } },
     ] }));
-  add(base({ id: 'th_review', hidden: true, parentId: 'th_pay', name: 'general · 어댑터 경계 설계 리뷰', cwd: PAY, status: { type: 'active', activeFlags: [] }, createdAt: T(2 * M), updatedAt: T(8000), settings: { model: 'gpt-5.6-sol', effort: 'high' },
+  add(base({ id: 'th_review', hidden: true, parentId: 'th_pay', name: 'general · 어댑터 경계 설계 리뷰', cwd: PAY, status: { type: 'active', activeFlags: [] }, createdAt: T(2 * M), updatedAt: T(8000), settings: { model: 'gpt-6.3-astra', effort: 'high' },
     turns: [{ id: 'tu_or1', status: 'inProgress', startedAt: T(2 * M), items: [user('PaymentAdapter 설계안을 리뷰해 줘. 환불/부분취소가 인터페이스에 맞는지 확인할 것.'), think('refund(paymentId, amount?)는 부분 환불을 표현할 수 있다.', '부분 capture는 Stripe에만 있으므로 선택 기능으로 분리할지 판단 필요.'), dyn('read', { path: 'src/payments/adapter.ts' }, '12 lines')] }] }));
 
   // 2. waiting on command approval
@@ -616,7 +616,7 @@ export class MockClient {
       [2200, () => { this._doneItem(t, turn, fStripe); pushDiff(DIFF_STRIPE); }],
       [1200, () => { task('bg_7f2a', { live_progress: undefined, cost_usd: 0.0526, final_response: 'stripe.* 호출은 3곳, 모두 v14 API. charges.create는 subscriptions/renew.ts 한 곳뿐.', run_stats: { tool_calls: 19, tokens: 44100, duration_ms: 260000 } }); this._doneItem(t, turn, agentResult('explore', 'Stripe SDK 사용처 탐색')); }],
       [1000, () => this._todo(t, turn, PAY_PLAN, 6)],
-      [1600, () => task('bg_7f2c', { cost_usd: 0.0914, live_progress: { activity: '부분 capture 처리 방식 검토', started_at: Date.now() - 150000, current_tool: 'think' }, run_stats: { tool_calls: 6 } })],
+      [1600, () => task('bg_7f2c', { estimated_usd: 0.188, live_progress: { activity: '부분 capture 처리 방식 검토', started_at: Date.now() - 150000, current_tool: 'think' }, run_stats: { tool_calls: 6, tokens: 72500, cached_tokens: 60000 } })],
       [1400, () => this._startItem(t, turn, fSvc)],
       [2400, () => { this._doneItem(t, turn, fSvc); pushDiff(DIFF_SERVICE); }],
       [1200, async () => {
@@ -625,7 +625,7 @@ export class MockClient {
         else this._doneItem(t, turn, { ...rmLegacy, status: 'declined' });
       }],
       [1000, () => this._todo(t, turn, PAY_PLAN, 7)],
-      [1200, () => { task('bg_7f2c', { live_progress: undefined, cost_usd: 0.2731, final_response: '경계는 적절합니다. 부분 capture는 Stripe 전용이므로 `capture(amount?)`를 선택 인자로 두고 Toss에서는 전체 금액만 허용하세요.', run_stats: { tool_calls: 8, tokens: 92000, duration_ms: 310000 } }); this._doneItem(t, turn, agentResult('general', '어댑터 경계 설계 리뷰', 'th_review')); }],
+      [1200, () => { task('bg_7f2c', { live_progress: undefined, estimated_usd: 0.2392, final_response: '경계는 적절합니다. 부분 capture는 Stripe 전용이므로 `capture(amount?)`를 선택 인자로 두고 Toss에서는 전체 금액만 허용하세요.', run_stats: { tool_calls: 8, tokens: 92000, cached_tokens: 78000, duration_ms: 310000 } }); this._doneItem(t, turn, agentResult('general', '어댑터 경계 설계 리뷰', 'th_review')); }],
       [1400, () => this._todo(t, turn, PAY_PLAN2, 7)],
       [1500, () => this._startItem(t, turn, test)],
       [3000, () => this._doneItem(t, turn, test, { exitCode: 0, durationMs: 2410, aggregatedOutput: long })],

@@ -117,12 +117,16 @@ export interface TodoState { phases: { name: string; tasks: { text: string; stat
 export interface AgentMessageParams { readonly threadId: string; readonly parentThreadId: string; readonly text: string }
 export interface AgentTask {
   task_id?: string; name?: string; task_summary?: string; description?: string; agent_type?: string; category?: string; model?: string;
-  child_session_id?: string; run_stats?: Record<string, number | undefined>; live_progress?: { activity?: string; started_at?: number | null; current_tool?: string } | null;
+  child_session_id?: string; live_progress?: { activity?: string; started_at?: number | null; current_tool?: string } | null;
+  /** Cumulative across the subagent tree. cached_tokens (cache reads) is part of tokens, not extra. */
+  run_stats?: Record<string, number | undefined> & { tokens?: number; cached_tokens?: number };
   final_response?: string; error_message?: string;
   // 'agy': the subagent ran on Antigravity through the omo-opencode2 plugin; it takes no messages from the dashboard.
   via?: 'agy';
   /** opencode2 only: USD the subagent spent, the subagents it started included; 0 for agy and subscription models. */
   cost_usd?: number;
+  /** API equivalent of unpriced subscription calls only. Never included in cost_usd. */
+  estimated_usd?: number;
 }
 /** opencode2 only: the prompt cache on the last model call. hit is read / prompt in percent, with one decimal between
  * 99 and 100; cold means nothing came from the cache. Absent when neither the model nor the session uses a cache. */

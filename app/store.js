@@ -125,6 +125,7 @@ export function parseTasks(data) {
       summary: t.task_summary ? String(t.task_summary) : '', type: String(t.agent_type ?? t.category ?? 'agent'), category: t.category ? String(t.category) : '',
       model: t.model ? String(t.model) : '', childId: t.child_session_id ? String(t.child_session_id) : null, via: t.via ? String(t.via) : '',
       cost: Number(t.cost_usd) > 0 ? Number(t.cost_usd) : 0,
+      estimated: Number.isFinite(t.estimated_usd) && t.estimated_usd > 0 ? t.estimated_usd : 0,
       activity: live?.activity ? String(live.activity) : '', tool: live?.current_tool ? String(live.current_tool) : '', startedAt: Number(live?.started_at) || null,
       final: t.final_response ? String(t.final_response) : '', error: t.error_message ? String(t.error_message) : '', stats: t.run_stats && typeof t.run_stats === 'object' ? t.run_stats : {}, state,
     };
@@ -308,7 +309,8 @@ export function viewSession(T, reqs, now) {
     Object.assign(o, { hasTodo: true, todoText: `${sum.done}/${sum.total}`, phaseName: sum.phase, currentTask: sum.current });
   } else Object.assign(o, { hasTodo: false, phases: [] });
   const tasks = T.tasks || [];
-  const agentView = (t) => ({ ...t, ...AG[t.state], stateLabel: AG[t.state].label, hasCost: t.cost > 0, costLabel: t.cost > 0 ? usd(t.cost) : '',
+  const agentView = (t) => ({ ...t, ...AG[t.state], stateLabel: AG[t.state].label,
+    hasCost: t.cost > 0 || t.estimated > 0, costLabel: agentUsd(t.cost, t.estimated),
     act: t.state === 'running' ? [t.activity, t.tool, t.startedAt && dur(now - t.startedAt)].filter(Boolean).join(' · ') : t.state === 'done' ? `완료${t.stats?.duration_ms ? ` · ${dur(t.stats.duration_ms)}` : ''}${t.stats?.tool_calls ? ` · 도구 ${t.stats.tool_calls}회` : ''}` : t.error || '대기 중' });
   // Finished subagents (done or failed) leave the cards; the session's agents tab keeps them behind a toggle.
   const ended = (t) => t.state === 'done' || t.state === 'error';
@@ -317,7 +319,9 @@ export function viewSession(T, reqs, now) {
   o.hasAgents = o.agents.length > 0;
   // As opencode's TUI counts subagent spend: the whole tree under this session, its own calls excluded.
   const agentCost = tasks.reduce((sum, t) => sum + (t.cost || 0), 0);
-  o.agentCost = agentCost > 0 ? usd(agentCost) : '';
+  const estimated = tasks.reduce((sum, t) => sum + (t.estimated || 0), 0);
+  o.agentCost = agentUsd(agentCost, estimated);
+  o.hasEstimates = estimated > 0;
   const n = (s) => tasks.filter((t) => t.state === s).length;
   o.agentSummary = [n('running') && `실행 ${n('running')}`, n('queued') && `대기 ${n('queued')}`].filter(Boolean).join(' · ');
   const r = reqs[0];
@@ -349,6 +353,11 @@ export function countdown(r, now) {
 // opencode's TUI. null: not a /btw message; '': /btw with nothing to ask.
 export const asideQuestion = (text = '') => { const m = text.match(/^\/btw(?:\s+([\s\S]*))?$/); return m ? (m[1] || '').trim() : null; };
 const usd = (n) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
+function agentUsd(cost = 0, estimated = 0) {
+  if (!estimated) return cost > 0 ? usd(cost) : '';
+  const total = cost + estimated;
+  return total < 0.0001 ? '<$0.0001' : `≈${usd(total)}`;
+}
 export function asideView(a, now) {
   const running = a.status === 'running';
   return {

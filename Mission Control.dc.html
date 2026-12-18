@@ -793,6 +793,23 @@ const FOLD_IN = ['m7 20 5-5 5 5', 'm7 4 5 5 5-5'], FOLD_OUT = ['m7 15 5 5 5-5', 
 // for an answer or approval.
 const tabIcon = (wait) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='#22271f'/><g transform='rotate(-34 32 32)' fill='none' stroke='#e1f1bf' stroke-width='4.2'><ellipse cx='23' cy='32' rx='10' ry='19.5'/><ellipse cx='32' cy='32' rx='10' ry='19.5'/><ellipse cx='41' cy='32' rx='10' ry='19.5'/></g>${wait ? "<circle cx='50' cy='14' r='9' fill='#f2c46a' stroke='#22271f' stroke-width='3'/>" : ''}</svg>`)}`;
 const TAB_ICON = { ok: tabIcon(false), wait: tabIcon(true) };
+const compactTokens = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+function agentUsage(a) {
+  const { tokens, cached_tokens: cached } = a.stats;
+  const hasTokens = Number.isSafeInteger(tokens) && tokens > 0;
+  const costLabel = a.costLabel || (hasTokens ? `${compactTokens.format(tokens)} 토큰` : '');
+  const details = [];
+  if (a.estimated) details.push('API 단가 환산 · 실제 청구액 아님');
+  if (hasTokens) {
+    details.push(`누적 ${tokens.toLocaleString('ko-KR')} 토큰`);
+    if (cached > 0) details.push(`그중 캐시 읽기 ${cached.toLocaleString('ko-KR')} 토큰`);
+  }
+  return {
+    hasCost: !!costLabel, costLabel,
+    costTitle: [...details, '하위 에이전트 사용량 포함'].join('\n'),
+    act: [a.act, ...details].filter(Boolean).join('\n'),
+  };
+}
 // Simplified from Simple Icons 13.21.0 (claude.svg and openai.svg); no remote icon requests.
 const PLAN_LOGOS = {
   claude: 'M4.7 16 9.4 13.3 9.4 13 1.1 12.6 .5 12.5 0 11.8 .1 11.4 .5 11.1 9.1 11.8 9.5 11.8 9.6 11.6 2.4 6.7 2 6.2 1.8 5.2 2.5 4.5 3.6 4.6 9.3 8.9 9.4 8.8 5.8 2.5 5.6 1.9 5.5 1.1 6.3 .1 6.7 0 7.7 .1 8.1 .5 9.7 4.1 11.7 8.1 12.1 9.2 12.2 9.2 12.9 1.8 13.3 .8 14 .4 14.6 .6 15.1 1.3 13.8 8.5 14 8.5 14.3 8.2 16.9 4.8 18.5 3.1 19 2.7 20.1 2.7 20.8 3.8 20.5 5 17.3 9.2 16.5 10.5 16.8 10.6 23 9.4 23.8 9.8 23.9 10.2 23.6 11 15.8 12.8 17.4 13 22.7 13.3 23.5 13.8 24 14.4 23.9 14.9 22.7 15.5 15.7 13.9 16.8 15.1 21.3 19.2 21.5 19.8 21.1 20.3 20.8 20.2 15.7 16.2 15.7 16.4 18.5 20.5 18.6 21.6 18.4 22 17.8 22.2 17.2 22.1 14.4 18 13.2 16 13.1 16.1 12.4 23.4 12.1 23.7 11.4 24 10.8 23.5 10.5 22.8 11.9 15.3 11.8 15.3 8.2 20.2 6.4 22.1 6 22.2 5.3 21.9 5.4 21.2 10.5 14.6 10.5 14.4 4.1 18.6 3 18.7 2.5 18.3 2.6 17.5 4.7 15.9Z',
@@ -2845,7 +2862,6 @@ class Component extends DCLogic {
         hasAsk: !!ask, askText: ask ? [...ask.skills.map((k) => `/skill:${k.name}`), ask.text].filter(Boolean).join(' ') || `이미지 ${ask.images.length}장` : '', askClamp: s.askOpen === T.id ? 'none' : '4',
         askHint: s.askOpen === T.id ? '눌러서 접기' : '눌러서 전체 보기', toggleAsk: () => this.setState({ askOpen: s.askOpen === T.id ? null : T.id }),
         // Finished agents stay folded until opened.
-        // A row shows only the subagent's type and task; the details open on tap.
         agentGroups: [
           { run: true, list: sel.agents, open: !s.runFold, onHead: () => this.setState((x) => ({ runFold: !x.runFold })) },
           { run: false, list: sel.doneAgents, open: s.doneOpen === T.id, onHead: () => this.setState({ doneOpen: s.doneOpen === T.id ? null : T.id }) },
@@ -2854,14 +2870,13 @@ class Component extends DCLogic {
           rot: g.open ? '0deg' : '-90deg', hint: g.open ? '접기' : '펼치기', h: COARSE ? '44px' : '36px', onHead: g.onHead,
           rows: g.open ? g.list.map((a, i) => {
             const open = !!s.agentOpen[a.id];
-            return { ...a, key: a.id, open, sep: i ? '1px solid var(--line-soft)' : '0', chevRot: open ? '180deg' : '0deg', nameWs: open ? 'normal' : 'nowrap', hint: open ? '눌러서 접기' : '눌러서 내용 보기',
+            return { ...a, ...agentUsage(a), key: a.id, open, sep: i ? '1px solid var(--line-soft)' : '0', chevRot: open ? '180deg' : '0deg', nameWs: open ? 'normal' : 'nowrap', hint: open ? '눌러서 접기' : '눌러서 내용 보기',
               onToggle: () => this.setState((x) => ({ agentOpen: { ...x.agentOpen, [a.id]: !x.agentOpen[a.id] } })),
-              hasSummary: !!a.summary && a.summary !== a.name, hasModel: !!a.model, hasFinal: !!a.final, hasChild: !!a.childId, onChild: () => this.openAgentChat(a),
-              costTitle: '이 서브에이전트가 쓴 비용 · 이 서브에이전트가 다시 부른 서브에이전트 포함' };
+              hasSummary: !!a.summary && a.summary !== a.name, hasModel: !!a.model, hasFinal: !!a.final, hasChild: !!a.childId, onChild: () => this.openAgentChat(a) };
           }) : [],
         })),
         agentsNone: !sel.agents.length,
-        hasAgentCost: !!sel.agentCost, agentCost: sel.agentCost,
+        hasAgentCost: !!sel.agentCost, agentCost: sel.hasEstimates ? `API 환산 ${sel.agentCost}` : sel.agentCost,
         diffItems,
         diffNote: watch?.error || (diff.length ? '' : connState !== 'open' ? '연결을 기다리는 중…' : !watch || watch.loading ? '변경 내역을 읽는 중…' : '이번 턴에 변경 사항이 없습니다.'),
         diffError: !!watch?.error, retryDiff: () => st.refreshDiff(T.id),

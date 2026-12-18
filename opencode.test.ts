@@ -2,6 +2,7 @@ import { afterAll, expect, jest, spyOn, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { apiCost } from './api-cost';
 
 // opencode.ts reads OPENCODE_SERVICE_FILE once, on first import. Load it against this fixture so no bridge test finds the
 // file gone and falls back to starting the real opencode service.
@@ -216,6 +217,93 @@ test('each subagent shows what it and the subagents it started spent, and the to
     const rows = [...view.agents, ...view.doneAgents];
     expect(rows.find((a: any) => a.id === 'c1')).toMatchObject({ hasCost: true, costLabel: '$0.45' });
     expect(rows.find((a: any) => a.id === 'c2')).toMatchObject({ hasCost: false, costLabel: '' });
+  });
+});
+
+test('subscription subagent tokens survive reload and follow cumulative updates without double counting', async () => {
+  const { parseTasks } = await import('./app/store.js');
+  const sessions = [
+    { id: 'root', title: '부모', tokens: { input: 5000 } },
+    { id: 'sub', parentID: 'root', cost: 0, tokens: { input: 50, output: 30, reasoning: 10, cache: { read: 900, write: 10 } } },
+    { id: 'nested', parentID: 'sub', cost: 0, tokens: { input: 100, output: 20, cache: { read: 80 } } },
+    { id: 'unknown', parentID: 'root', cost: 0 },
+  ];
+  await withBridge(sessions, () => null, async ({ bridge, sent, emit, tick }) => {
+    const saved = parseTasks((await bridge.meta('root')).agents);
+    expect(saved[0].stats).toMatchObject({ tokens: 1200, cached_tokens: 980 });
+    expect(saved[1].stats.tokens).toBeUndefined();
+
+    await emit('session.execution.started', { sessionID: 'sub' });
+    const latest = () => parseTasks(sent.filter(m => m.method === 'thread/agents/updated' && m.params.threadId === 'root').at(-1)?.params.agents)[0];
+    expect(latest()).toMatchObject({ state: 'running', cost: 0, stats: { tokens: 1200 } });
+    const usage = { sessionID: 'sub', cost: 0, tokens: { input: 200, output: 40, reasoning: 30, cache: { read: 4500, write: 30 } } };
+    await emit('session.usage.updated', usage);
+    await emit('session.usage.updated', usage);
+    await emit('session.usage.updated', { sessionID: 'nested', cost: 0, tokens: { input: 110, output: 40, cache: { read: 150 } } });
+    await tick(1000);
+    expect(latest()).toMatchObject({ state: 'running', cost: 0, stats: { tokens: 5100, cached_tokens: 4650 } });
+    await emit('session.execution.succeeded', { sessionID: 'sub' });
+    expect(latest()).toMatchObject({ state: 'done', stats: { tokens: 5100, cached_tokens: 4650 } });
+    expect(parseTasks((await bridge.meta('root')).agents)[0].stats.tokens).toBe(5100);
+  });
+});
+
+test('API equivalents separate cache, output and reasoning and apply long rates per request', () => {
+  const model = { providerID: 'openai', id: 'gpt-6.3-astra' };
+  const t = { input: 10_000, cache: { read: 260_000, write: 2_000 }, output: 8_000, reasoning: 2_000 };
+  // At the boundary: $0.08 fresh, $0.104 cached, $0.02 written, $0.40 generated.
+  expect(apiCost(model, t)).toBeCloseTo(0.604, 9);
+  expect(apiCost(model, { ...t, input: 10_001 })).toBeCloseTo(1.008016, 9);
+  expect(apiCost({ ...model, id: 'gpt-6.3-astra-fast' }, t)).toBeCloseTo(1.208, 9);
+  expect(apiCost({ ...model, id: 'gpt-6.2-sol' }, t)).toBeCloseTo(0.151, 9);
+  expect(apiCost({ ...model, providerID: 'other' }, t)).toBe(0);
+  expect(apiCost({ ...model, id: 'unknown' }, t)).toBe(0);
+});
+
+test('subagent prices combine reported costs and subscription equivalents once, even as usage grows', async () => {
+  const { parseTasks, viewSession } = await import('./app/store.js');
+  const model = { providerID: 'openai', id: 'gpt-6.3-astra' };
+  const sessions = [
+    { id: 'p', title: '부모', cost: 50 },
+    { id: 'agent', parentID: 'p', model, cost: 0, tokens: { cache: { read: 200_000 } } },
+    { id: 'child', parentID: 'agent', model: { ...model, id: 'gpt-6.2-sol' }, cost: 0, tokens: { input: 10_000 } },
+    { id: 'paid', parentID: 'p', model, cost: 0.13, tokens: { input: 10_000 } },
+  ];
+  await withBridge(sessions, () => null, async ({ bridge, emit, sent, tick }) => {
+    const tasks = parseTasks((await bridge.meta('p')).agents);
+    expect(viewSession({ turns: [], tasks }, [], Date.now())).toMatchObject({
+      agentCost: '≈$0.23', agents: [{ costLabel: '≈$0.10', cost: 0 }, { costLabel: '$0.13', cost: 0.13 }],
+    });
+    // Two short requests exceed 272k cumulatively. A repeated snapshot isn't another model call.
+    const data = { sessionID: 'agent', cost: 0, tokens: { cache: { read: 400_000 } } };
+    await emit('session.usage.updated', data);
+    await emit('session.usage.updated', data);
+    await tick(1000);
+    expect(sent.at(-1)?.params.agents[0].estimated_usd).toBeCloseTo(0.18, 9);
+    await emit('session.usage.updated', { ...data, tokens: { cache: { read: 700_000 } } });
+    await tick(1000);
+    expect(sent.at(-1)?.params.agents[0].estimated_usd).toBeCloseTo(0.42, 9);
+  });
+});
+
+test('saved subscription prices use individual assistant steps and keep later live usage', async () => {
+  const model = { providerID: 'openai', id: 'gpt-6.3-astra' };
+  const sessions = [{ id: 'p' }, { id: 'sub', parentID: 'p', model, cost: 0, tokens: { input: 400_000 } }];
+  let reads = 0;
+  await withBridge(sessions, url => {
+    if (url.pathname !== '/api/session/sub/message') return null;
+    reads++;
+    const first = !url.searchParams.has('cursor');
+    return Response.json({
+      data: [{ type: 'assistant', model, tokens: { input: first ? 100_000 : 300_000 } }],
+      cursor: { next: first ? 'second' : null },
+    });
+  }, async ({ bridge, emit, tick }) => {
+    await bridge.meta('p');
+    await emit('session.usage.updated', { sessionID: 'sub', cost: 0, tokens: { input: 410_000 } });
+    await tick(1000);
+    expect((await bridge.meta('p')).agents[0].estimated_usd).toBeCloseTo(5.68, 9);
+    expect(reads).toBe(2);
   });
 });
 

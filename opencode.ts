@@ -6,6 +6,7 @@ import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { apiCost, LONG_PROMPT, promptTokens, stepTokens, totalTokens, type SessionTokens } from './api-cost';
 import { agentHome, botSchedule, createBot, getBot, hideBot, isBotId, lastCheck, listBots, prepareAgentHome, saveCheck, topicMemory, updateBot } from './agent-home';
 import { checkPrompt, conversationTiming, decision, due, fingerprint, inWindow, outgoing, proactiveSettings, proactiveText } from './proactive';
 import type { AgentDraftRoleParams, AgentDraftRoleResult, AgentOpenParams, Bot } from './src/protocol';
@@ -254,7 +255,8 @@ type Sess = {
   running: boolean; turn: Turn | null; seq: number; inbox: Map<string, string>; results: Map<string, any>; tools: Map<string, { name: string; input: any }>; compacting: { id: string; own: boolean } | null;
   shells: Map<string, Shell>; settledRun: symbol | null; metadata: Record<string, any> | null;
   // cost: USD of this session's own model calls, not its subagents'. cacheSeen: some call used the prompt cache.
-  cost: number; cacheSeen: boolean;
+  cost: number; tokens?: SessionTokens; cacheSeen: boolean;
+  estimate: number; pendingPrice?: { tokens: number; usd: number };
 };
 // Location alone is not ownership: the user may have opened the same folder in another client.
 function botOf(s: Sess) {
@@ -329,7 +331,7 @@ export class OpencodeBridge extends EventEmitter {
   #commands: { at: number; names: Promise<Set<string>> } | null = null;
   #catalogTimer: ReturnType<typeof setTimeout> | null = null;
   #catalogReady = Promise.withResolvers<void>();
-  #costTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  #usageTimers = new Map<string, ReturnType<typeof setTimeout>>();
   #asides = new Map<string, Aside>();
   #checking = new Set<string>();
   #conversationWait = new WeakMap<Sess, { updated: number; interval: number; until: number }>();
@@ -445,6 +447,7 @@ export class OpencodeBridge extends EventEmitter {
       if (s && msgs.some((m) => usesCache(m.tokens))) s.cacheSeen = true;
       if (used && window) usage = { used, window, cache: cacheUsage(last.tokens, !!s?.cacheSeen || cachePriced(model)) };
     }
+    void this.#priceHistory(id);
     return { agents: this.#agentsOf(id), usage, skills: {} };
   }
   // The `/` palette: the server's commands and skills. A skill goes in as `/skill:id`, which turn/start attaches.
@@ -611,7 +614,7 @@ export class OpencodeBridge extends EventEmitter {
     if (!s) {
       s = { id: info.id, parentID: null, title: null, preview: '', previewRead: false, cwd: '', agent: null, model: null, createdAt: 0, updatedAt: 0, idleAt: null, startedAt: null,
         archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), results: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null, metadata: null,
-        cost: 0, cacheSeen: false };
+        cost: 0, estimate: 0, cacheSeen: false };
       this.#byId.set(info.id, s);
     }
     const t = info.time || {};
@@ -620,7 +623,13 @@ export class OpencodeBridge extends EventEmitter {
       createdAt: t.created || s.createdAt, updatedAt: Math.max(t.updated || 0, s.updatedAt), idleAt: t.idle ?? s.idleAt, archived: !!t.archived, outcome: info.outcome ?? s.outcome,
       revert: info.revert?.messageID === s.revert?.messageID ? s.revert : info.revert || null,
       cost: typeof info.cost === 'number' ? info.cost : s.cost,
+      tokens: info.tokens ?? s.tokens,
     });
+    if (s.parentID && info.tokens && !s.cost && !agyOf(s)) {
+      s.estimate = apiCost(s.model, info.tokens, false);
+      s.pendingPrice = s.estimate && promptTokens(info.tokens) > LONG_PROMPT
+        ? { tokens: totalTokens(info.tokens), usd: s.estimate } : undefined;
+    }
     return s;
   }
 
@@ -878,6 +887,35 @@ export class OpencodeBridge extends EventEmitter {
     return Promise.all(top.map((s) => this.#threadOf(s)));
   }
 
+  // Session totals suffice at short rates. If a saved run might have long requests, check its
+  // assistant steps once on demand, one child at a time, without blocking the panel or caching text.
+  async #priceHistory(parentId: string) {
+    const pending = [...this.#byId.values()].filter(s => s.pendingPrice && this.#rootOf(s).id === parentId);
+    for (const s of pending) {
+      const snapshot = s.pendingPrice;
+      if (!snapshot || this.#byId.get(s.id) !== s || s.cost) continue;
+      s.pendingPrice = undefined;
+      let usd = 0, tokens = 0, cursor: string | undefined;
+      do {
+        const query = cursor ? `cursor=${enc(cursor)}` : 'order=asc';
+        const r = await this.#api('GET', `/api/session/${enc(s.id)}/message?type=assistant&limit=48&${query}`).catch(() => null);
+        if (!r?.data?.length || this.#byId.get(s.id) !== s) break;
+        for (const m of r.data) {
+          if (!m.tokens) continue;
+          usd += apiCost(m.model ?? s.model, m.tokens);
+          tokens += totalTokens(m.tokens);
+          if (tokens >= snapshot.tokens) break;
+        }
+        cursor = r.cursor?.next;
+      } while (cursor && tokens < snapshot.tokens);
+      // Live updates may already have added more steps. Only replace the portion we could reconcile.
+      if (tokens === snapshot.tokens && usd > 0 && Math.abs(usd - snapshot.usd) > 1e-9) {
+        s.estimate += usd - snapshot.usd;
+        this.#usageChanged(parentId);
+      }
+    }
+  }
+
   #agentsOf(parentId: string) {
     const kids = new Map<string, Sess[]>();
     for (const c of this.#byId.values()) {
@@ -885,34 +923,43 @@ export class OpencodeBridge extends EventEmitter {
       const list = kids.get(c.parentID);
       if (list) list.push(c); else kids.set(c.parentID, [c]);
     }
-    // The dashboard lists only direct children, so each one's cost includes the subagents it started in turn.
-    const spent = (s: Sess, seen: Set<string>): number => {
-      if (seen.has(s.id)) return 0;
-      seen.add(s.id);
-      return s.cost + (kids.get(s.id) || []).reduce((n, c) => n + spent(c, seen), 0);
-    };
+    // Only direct children have a row. Count their descendants once under the child that started them.
     return (kids.get(parentId) || []).sort((a, b) => a.createdAt - b.createdAt).map((c) => {
+      let cost = 0, estimated = 0, tokens = 0, cached = 0;
+      const tree = new Set([c]);
+      for (const child of tree) {
+        cost += child.cost;
+        if (!child.cost) estimated += child.estimate;
+        const t = child.tokens;
+        if (t) {
+          tokens += totalTokens(t);
+          cached += t.cache?.read ?? 0;
+        }
+        for (const next of kids.get(child.id) || []) tree.add(next);
+      }
       const agy = agyOf(c), round = agy?.rounds?.at(-1);
       const outcome = agy ? AGY_OUTCOME[agy.state || ''] ?? null : c.outcome;
       const startedAt = agy ? round?.startedAt ?? null : c.startedAt;
       const duration = agy ? (round?.finishedAt && round.startedAt ? round.finishedAt - round.startedAt : undefined) : c.idleAt && c.createdAt ? c.idleAt - c.createdAt : undefined;
       return {
         task_id: c.id, child_session_id: c.id, name: c.title || c.agent || '하위 에이전트', task_summary: c.title || '', agent_type: c.agent || 'agent', model: agy?.model || c.model?.id,
-        cost_usd: spent(c, new Set()),
+        cost_usd: cost,
+        ...(estimated > 0 && { estimated_usd: estimated }),
+        run_stats: { ...(tokens > 0 && { tokens, cached_tokens: cached }), ...(!working(c) && { duration_ms: duration }) },
         ...(agy && { via: 'agy' }),
         ...(working(c)
           ? { live_progress: { activity: agy ? 'Antigravity에서 실행 중' : '실행 중', started_at: startedAt } }
           : { live_progress: null, final_response: outcome === 'succeeded' ? '완료' : '',
-            error_message: outcome === 'failed' ? (agy && round?.error) || '실패' : outcome === 'interrupted' ? '중단됨' : '', run_stats: { duration_ms: duration } }),
+            error_message: outcome === 'failed' ? (agy && round?.error) || '실패' : outcome === 'interrupted' ? '중단됨' : '' }),
       };
     });
   }
   #tasksChanged(parentId: string) { this.#notifyAll('thread/agents/updated', { threadId: parentId, agents: this.#agentsOf(parentId) }); }
-  // Every model call of a subagent moves its cost; parallel subagents would otherwise resend the list several times a second.
-  #costChanged(rootId: string) {
-    if (this.#costTimers.has(rootId)) return;
-    this.#costTimers.set(rootId, setTimeout(() => {
-      this.#costTimers.delete(rootId);
+  // Coalesce parallel agents' usage reports into one list update per second.
+  #usageChanged(rootId: string) {
+    if (this.#usageTimers.has(rootId)) return;
+    this.#usageTimers.set(rootId, setTimeout(() => {
+      this.#usageTimers.delete(rootId);
       if (this.#byId.has(rootId)) this.#tasksChanged(rootId);
     }, 1000));
   }
@@ -1142,8 +1189,16 @@ export class OpencodeBridge extends EventEmitter {
         return;
       case 'session.agent.selected': s.agent = d.agent || s.agent; return;
       case 'session.usage.updated':
-        s.cost = Number(d.cost) || 0;
-        if (s.parentID) this.#costChanged(this.#rootOf(s).id);
+        // These are cumulative snapshots, not deltas. Subscription calls can report tokens but no cost.
+        if (typeof d.cost === 'number') s.cost = d.cost;
+        if (d.tokens) {
+          if (s.parentID && !s.cost && !agyOf(s)) {
+            const step = stepTokens(d.tokens, s.tokens);
+            if (totalTokens(step) > 0) s.estimate += apiCost(s.model, step);
+          }
+          s.tokens = d.tokens;
+        }
+        if (s.parentID) this.#usageChanged(this.#rootOf(s).id);
         return;
       case 'session.metadata.updated':
         s.metadata = d.metadata || null;

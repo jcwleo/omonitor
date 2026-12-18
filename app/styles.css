@@ -957,6 +957,8 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-shell-policy svg { margin-top:2px }
 .mc .mc-agent-section { display:flex; flex-direction:column; margin-bottom:8px }
 .mc .mc-agent-section>button[aria-expanded="true"] { background:var(--tint) }
+.mc .mc-agent-row>div>span:nth-child(2) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.mc .mc-agent-row+div { white-space:pre-line; line-height:1.5; font-variant-numeric:tabular-nums }
 .mc .mc-agent-head { padding:7px 10px 7px 15px }
 .mc .mc-agent-head #agent-chat-title { font:500 12px var(--font-ui); color:var(--mc-muted); margin-bottom:2px }
 .mc .mc-agent-head strong { font-weight:600; overflow-wrap:anywhere }
