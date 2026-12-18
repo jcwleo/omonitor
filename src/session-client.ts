@@ -1,6 +1,6 @@
 // SessionClient — the only thing the UI talks to. MockClient (app/mock-client.js) and RealClient
 // below implement the same contract, so swapping them needs no UI change.
-import type { RequestId, RpcNotification, ServerRequest, Skill, InitializeParams, Turn, AgentTask, OpenResult, OpencodeVersion, OpencodeUpdateResult, OmonitorVersion, OmonitorUpdateResult, PlanUsage, UsageAuthState, UsageLogin, UsageProvider, GitSummary } from './protocol';
+import type { RequestId, RpcNotification, ServerRequest, Skill, InitializeParams, Turn, AgentTask, OpenResult, OpencodeVersion, OpencodeUpdateResult, OmonitorVersion, OmonitorUpdateResult, PlanUsage, UsageAuthState, UsageLogin, UsageProvider, GitSummary, ContextUsage } from './protocol';
 import type { UnreadSnapshot } from '../unread';
 
 export type ConnectionState = 'connecting' | 'open' | 'reconnecting' | 'closed';
@@ -29,7 +29,7 @@ export interface SessionClient {
      * page is served from that Mac. A relative path is taken from cwd, the session's folder. */
     open(target: string, cwd?: string): Promise<OpenResult>;
     /** Subagent runs and context usage. */
-    meta(threadId: string): Promise<{ agents: AgentTask[]; usage: { used: number; window: number } | null }>;
+    meta(threadId: string): Promise<{ agents: AgentTask[]; usage: ContextUsage | null }>;
     /** Relays a question or approval to the backend's Web Push, which drops repeats from other open dashboards. */
     pushRequest(body: { threadId: string; requestId: string | number; kind: 'question' | 'approval'; title: string; body: string }): Promise<{ sent: number }>;
     unread(): Promise<UnreadSnapshot>;
@@ -100,7 +100,7 @@ export class RealClient implements SessionClient {
       }
       return read<Turn[]>('');
     },
-    meta: async (threadId: string): Promise<{ agents: AgentTask[]; usage: { used: number; window: number } | null }> => {
+    meta: async (threadId: string): Promise<{ agents: AgentTask[]; usage: ContextUsage | null }> => {
       const r = await fetch(`/api/threads/${encodeURIComponent(threadId)}/meta`, { headers: this.hdr() });
       if (!r.ok) throw new Error(await r.text());
       return r.json();

@@ -121,7 +121,13 @@ export interface AgentTask {
   final_response?: string; error_message?: string;
   // 'agy': the subagent ran on Antigravity through the omo-opencode2 plugin; it takes no messages from the dashboard.
   via?: 'agy';
+  /** opencode2 only: USD the subagent spent, the subagents it started included; 0 for agy and subscription models. */
+  cost_usd?: number;
 }
+/** opencode2 only: the prompt cache on the last model call. hit is read / prompt in percent, with one decimal between
+ * 99 and 100; cold means nothing came from the cache. Absent when neither the model nor the session uses a cache. */
+export interface CacheUsage { hit: number; cold: boolean; read: number; prompt: number }
+export interface ContextUsage { used: number; window: number; cache?: CacheUsage | null }
 
 // ── notifications ──
 export interface NotificationMap {
@@ -152,7 +158,7 @@ export interface NotificationMap {
   'thread/aside/removed': { threadId: string; asideId: string };
   'serverRequest/resolved': { threadId: string; requestId: RequestId };
   /** Not in the guaranteed list — the UI shows context size only if this arrives. */
-  'thread/tokenUsage/updated': { threadId: string; tokenUsage: { total?: { totalTokens?: number }; modelContextWindow?: number } };
+  'thread/tokenUsage/updated': { threadId: string; tokenUsage: { total?: { totalTokens?: number }; modelContextWindow?: number; cache?: CacheUsage | null } };
 }
 export type NotificationMethod = keyof NotificationMap;
 

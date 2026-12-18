@@ -241,6 +241,8 @@ type Sess = {
   createdAt: number; updatedAt: number; idleAt: number | null; startedAt: number | null; archived: boolean; outcome: string | null; revert: Revert | null;
   running: boolean; turn: Turn | null; seq: number; inbox: Map<string, string>; results: Map<string, any>; tools: Map<string, { name: string; input: any }>; compacting: { id: string; own: boolean } | null;
   shells: Map<string, Shell>; settledRun: symbol | null; metadata: Record<string, any> | null;
+  // cost: USD of this session's own model calls, not its subagents'. cacheSeen: some call used the prompt cache.
+  cost: number; cacheSeen: boolean;
 };
 // Location alone is not ownership: the user may have opened the same folder in another client.
 function botOf(s: Sess) {
@@ -314,6 +316,7 @@ export class OpencodeBridge extends EventEmitter {
   #models: { at: number; data: Promise<any[]> } | null = null;
   #commands: { at: number; names: Promise<Set<string>> } | null = null;
   #catalogTimer: ReturnType<typeof setTimeout> | null = null;
+  #costTimers = new Map<string, ReturnType<typeof setTimeout>>();
   #asides = new Map<string, Aside>();
   #checking = new Set<string>();
   #conversationWait = new WeakMap<Sess, { updated: number; interval: number; until: number }>();
@@ -420,11 +423,14 @@ export class OpencodeBridge extends EventEmitter {
     if (s && this.#hidden(s)) throw new OpencodeError('삭제한 Agent입니다');
     let usage = null;
     const r = await this.#api('GET', `/api/session/${enc(id)}/message?order=desc&limit=10&type=assistant`).catch(() => null);
-    const last = (r?.data || []).find((m: any) => m.tokens);
+    const msgs: any[] = r?.data || [];
+    const last = msgs.find((m) => m.tokens);
     if (last) {
       const used = tokensUsed(last.tokens);
-      const window = await this.#contextWindow(last.model || s?.model);
-      if (used && window) usage = { used, window };
+      const model = await this.#modelOf(last.model || s?.model);
+      const window = Number(model?.limit?.context) || null;
+      if (s && msgs.some((m) => usesCache(m.tokens))) s.cacheSeen = true;
+      if (used && window) usage = { used, window, cache: cacheUsage(last.tokens, !!s?.cacheSeen || cachePriced(model)) };
     }
     return { agents: this.#agentsOf(id), usage, skills: {} };
   }
@@ -591,7 +597,8 @@ export class OpencodeBridge extends EventEmitter {
     let s = this.#byId.get(info.id);
     if (!s) {
       s = { id: info.id, parentID: null, title: null, preview: '', previewRead: false, cwd: '', agent: null, model: null, createdAt: 0, updatedAt: 0, idleAt: null, startedAt: null,
-        archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), results: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null, metadata: null };
+        archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), results: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null, metadata: null,
+        cost: 0, cacheSeen: false };
       this.#byId.set(info.id, s);
     }
     const t = info.time || {};
@@ -599,6 +606,7 @@ export class OpencodeBridge extends EventEmitter {
       parentID: info.parentID || null, title: info.title || null, cwd: info.location?.directory || s.cwd, agent: info.agent || s.agent, model: info.model || s.model, metadata: info.metadata || s.metadata,
       createdAt: t.created || s.createdAt, updatedAt: Math.max(t.updated || 0, s.updatedAt), idleAt: t.idle ?? s.idleAt, archived: !!t.archived, outcome: info.outcome ?? s.outcome,
       revert: info.revert?.messageID === s.revert?.messageID ? s.revert : info.revert || null,
+      cost: typeof info.cost === 'number' ? info.cost : s.cost,
     });
     return s;
   }
@@ -645,10 +653,9 @@ export class OpencodeBridge extends EventEmitter {
     }
     return this.#models.data;
   }
-  async #contextWindow(m: Model | null | undefined) {
+  async #modelOf(m: Model | null | undefined): Promise<any> {
     if (!m) return null;
-    const hit = (await this.#modelList().catch(() => [])).find((x: any) => x.providerID === m.providerID && x.id === m.id);
-    return Number(hit?.limit?.context) || null;
+    return (await this.#modelList().catch(() => [])).find((x: any) => x.providerID === m.providerID && x.id === m.id) || null;
   }
   // A location opencode has not loaded yet (the first request after it sat idle for an hour, or after a restart) answers
   // with no models, skills, commands or default model, and sends these events as its plugins and MCP servers come up,
@@ -855,13 +862,26 @@ export class OpencodeBridge extends EventEmitter {
   }
 
   #agentsOf(parentId: string) {
-    return [...this.#byId.values()].filter((c) => c.parentID === parentId).sort((a, b) => a.createdAt - b.createdAt).map((c) => {
+    const kids = new Map<string, Sess[]>();
+    for (const c of this.#byId.values()) {
+      if (!c.parentID) continue;
+      const list = kids.get(c.parentID);
+      if (list) list.push(c); else kids.set(c.parentID, [c]);
+    }
+    // The dashboard lists only direct children, so each one's cost includes the subagents it started in turn.
+    const spent = (s: Sess, seen: Set<string>): number => {
+      if (seen.has(s.id)) return 0;
+      seen.add(s.id);
+      return s.cost + (kids.get(s.id) || []).reduce((n, c) => n + spent(c, seen), 0);
+    };
+    return (kids.get(parentId) || []).sort((a, b) => a.createdAt - b.createdAt).map((c) => {
       const agy = agyOf(c), round = agy?.rounds?.at(-1);
       const outcome = agy ? AGY_OUTCOME[agy.state || ''] ?? null : c.outcome;
       const startedAt = agy ? round?.startedAt ?? null : c.startedAt;
       const duration = agy ? (round?.finishedAt && round.startedAt ? round.finishedAt - round.startedAt : undefined) : c.idleAt && c.createdAt ? c.idleAt - c.createdAt : undefined;
       return {
         task_id: c.id, child_session_id: c.id, name: c.title || c.agent || '하위 에이전트', task_summary: c.title || '', agent_type: c.agent || 'agent', model: agy?.model || c.model?.id,
+        cost_usd: spent(c, new Set()),
         ...(agy && { via: 'agy' }),
         ...(working(c)
           ? { live_progress: { activity: agy ? 'Antigravity에서 실행 중' : '실행 중', started_at: startedAt } }
@@ -871,6 +891,14 @@ export class OpencodeBridge extends EventEmitter {
     });
   }
   #tasksChanged(parentId: string) { this.#notifyAll('thread/agents/updated', { threadId: parentId, agents: this.#agentsOf(parentId) }); }
+  // Every model call of a subagent moves its cost; parallel subagents would otherwise resend the list several times a second.
+  #costChanged(rootId: string) {
+    if (this.#costTimers.has(rootId)) return;
+    this.#costTimers.set(rootId, setTimeout(() => {
+      this.#costTimers.delete(rootId);
+      if (this.#byId.has(rootId)) this.#tasksChanged(rootId);
+    }, 1000));
+  }
   #agentOf = (childId: string) => this.#byId.get(childId)?.agent || '';
 
   #send(c: BridgeClient, msg: unknown) { try { c.send(JSON.stringify(msg)); } catch {} }
@@ -1096,6 +1124,10 @@ export class OpencodeBridge extends EventEmitter {
         this.#notifyAll('thread/settings/updated', { threadId: s.id, threadSettings: { model: s.model?.id, modelProvider: s.model?.providerID, effort: s.model?.variant } });
         return;
       case 'session.agent.selected': s.agent = d.agent || s.agent; return;
+      case 'session.usage.updated':
+        s.cost = Number(d.cost) || 0;
+        if (s.parentID) this.#costChanged(this.#rootOf(s).id);
+        return;
       case 'session.metadata.updated':
         s.metadata = d.metadata || null;
         if (s.parentID) this.#tasksChanged(s.parentID);
@@ -1165,7 +1197,15 @@ export class OpencodeBridge extends EventEmitter {
       // Each model call reports the tokens it sent and got back: the context the session now holds.
       case 'session.step.ended': {
         const used = tokensUsed(d.tokens);
-        if (used) void this.#contextWindow(s.model).then((window) => { if (window) this.#notifySubs(s.id, 'thread/tokenUsage/updated', { threadId: s.id, tokenUsage: { total: { totalTokens: used }, modelContextWindow: window } }); });
+        if (usesCache(d.tokens)) s.cacheSeen = true;
+        if (used) {
+          void this.#modelOf(s.model).then((model) => {
+            const window = Number(model?.limit?.context);
+            if (!window) return;
+            const cache = cacheUsage(d.tokens, s.cacheSeen || cachePriced(model));
+            this.#notifySubs(s.id, 'thread/tokenUsage/updated', { threadId: s.id, tokenUsage: { total: { totalTokens: used }, modelContextWindow: window, cache } });
+          });
+        }
         return;
       }
       case 'session.step.failed': if (s.turn && d.error && d.error.type !== 'aborted') s.turn.error = { message: String(d.error.message || '오류') }; return;
@@ -1531,3 +1571,17 @@ export class OpencodeBridge extends EventEmitter {
 
 // Tokens a model call sent (fresh and cached) plus what it wrote back.
 const tokensUsed = (t: any) => (t ? (t.input || 0) + (t.output || 0) + (t.cache?.read || 0) + (t.cache?.write || 0) : 0);
+const usesCache = (t: any) => (t?.cache?.read || 0) > 0 || (t?.cache?.write || 0) > 0;
+const cachePriced = (m: any) => Array.isArray(m?.cost) && m.cost.some((tier: any) => tier?.cache?.read > 0 || tier?.cache?.write > 0);
+// The share of a model call's prompt read from the provider's cache, as opencode's TUI shows it (packages/util
+// session-turn.ts cacheHitPercent, packages/tui util/session.ts contextUsage). `supported`: the session or its model
+// uses a cache at all; otherwise a call that touched no cache says nothing. One decimal between 99 and 100, so a
+// near-full hit does not read as 100%. cold: nothing came from the cache.
+function cacheUsage(t: any, supported: boolean) {
+  if (!t?.cache || !(supported || usesCache(t))) return null;
+  const read = Math.max(0, t.cache.read || 0);
+  const prompt = Math.max(0, t.input || 0) + read + Math.max(0, t.cache.write || 0);
+  if (prompt <= 0) return null;
+  const raw = (read / prompt) * 100;
+  return { hit: raw >= 99 && raw < 100 ? Math.floor(raw * 10) / 10 : Math.round(raw), cold: read <= 0, read, prompt };
+}

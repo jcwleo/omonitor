@@ -1,7 +1,15 @@
-import { expect, jest, spyOn, test } from 'bun:test';
+import { afterAll, expect, jest, spyOn, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+// opencode.ts reads OPENCODE_SERVICE_FILE once, on first import. Load it against this fixture so no bridge test finds the
+// file gone and falls back to starting the real opencode service.
+const serviceDir = await mkdtemp(join(tmpdir(), 'omonitor-'));
+process.env.OPENCODE_SERVICE_FILE = join(serviceDir, 'service.json');
+await writeFile(process.env.OPENCODE_SERVICE_FILE, JSON.stringify({ url: 'http://fixture.invalid', password: 'fixture' }));
+await import('./opencode');
+afterAll(() => rm(serviceDir, { recursive: true }));
 
 test('running commands recover from missed exits without dropping foreground shells or trusting failed reads', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'omonitor-'));
@@ -70,4 +78,121 @@ test('running commands recover from missed exits without dropping foreground she
     else process.env.OPENCODE_SERVICE_FILE = previous;
     await rm(dir, { recursive: true });
   }
+});
+
+// A bridge on a fixture opencode server: `route` answers the session-specific reads, `emit` pushes an event.
+async function withBridge(sessions: object[], route: (url: URL, init?: RequestInit) => Response | null, run: (ctx: {
+  bridge: any; client: any; sent: { method: string; params: any }[];
+  emit: (type: string, data: object) => Promise<void>; tick: (ms: number) => Promise<void>;
+}) => Promise<void>) {
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const events = new ReadableStream<Uint8Array>({ start(controller) { stream = controller; } });
+  const http: { fetch(url: string, init?: RequestInit): Promise<Response> } = globalThis;
+  const fetchMock = spyOn(http, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    const answer = route(url, init);
+    if (answer) return answer;
+    switch (url.pathname) {
+      case '/api/info': return Response.json({ version: '2' });
+      case '/api/event': return new Response(events);
+      case '/api/session': return Response.json({ data: url.searchParams.get('archived') === 'false' ? sessions : [] });
+      case '/api/session/active': return Response.json({ data: {} });
+      case '/api/experimental/job': return Response.json({ data: [] });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  const immediate = setImmediate;
+  const flush = () => new Promise<void>((resolve) => immediate(resolve));
+  jest.useFakeTimers();
+  try {
+    const { OpencodeBridge } = await import('./opencode');
+    const bridge = new OpencodeBridge();
+    const sent: { method: string; params: any }[] = [];
+    const client = bridge.addClient({ close() {}, send(raw) { sent.push(JSON.parse(raw)); } });
+    await client.ready;
+    const emit = async (type: string, data: object) => {
+      stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type, data })}\n\n`));
+      await flush();
+    };
+    const tick = async (ms: number) => { jest.advanceTimersByTime(ms); await flush(); };
+    await run({ bridge, client, sent, emit, tick });
+    bridge.removeClient(client);
+  } finally {
+    jest.useRealTimers();
+    fetchMock.mockRestore();
+  }
+}
+
+test('each subagent shows what it and the subagents it started spent, and the total follows live usage', async () => {
+  const { parseTasks, viewSession } = await import('./app/store.js');
+  const at = (n: number) => ({ created: n, updated: n });
+  const sessions = [
+    { id: 'p', title: '부모', location: { directory: '/project' }, cost: 1.5, time: at(1) },
+    { id: 'c1', parentID: 'p', title: '탐색', agent: 'explore', cost: 0.2, time: at(2) },
+    { id: 'g1', parentID: 'c1', title: '손자', agent: 'general', cost: 0.05, time: at(3) },
+    { id: 'c2', parentID: 'p', title: 'agy', cost: 0, time: at(4), metadata: { via: 'agy', state: 'completed', rounds: [] } },
+  ];
+  await withBridge(sessions, () => null, async ({ bridge, sent, emit, tick }) => {
+    const costs = (agents: any[]) => Object.fromEntries(agents.map((a) => [a.task_id, a.cost_usd]));
+    const before = costs((await bridge.meta('p')).agents);
+    expect(Object.keys(before)).toEqual(['c1', 'c2']);
+    expect(before.c1).toBeCloseTo(0.25, 10);
+    expect(before.c2).toBe(0);
+
+    await emit('session.usage.updated', { sessionID: 'g1', cost: 0.15 });
+    await emit('session.usage.updated', { sessionID: 'c1', cost: 0.3 });
+    await emit('session.usage.updated', { sessionID: 'p', cost: 2 });
+    const updates = () => sent.filter((m) => m.method === 'thread/agents/updated' && m.params.threadId === 'p');
+    expect(updates()).toHaveLength(0);
+    await tick(1000);
+    expect(updates()).toHaveLength(1);
+    const agents = updates()[0].params.agents;
+    expect(costs(agents).c1).toBeCloseTo(0.45, 10);
+
+    // The parent's own calls are not subagent spend; a subagent that spent nothing shows no price.
+    const view: any = viewSession({ id: 'p', turns: [], tasks: parseTasks(agents) }, [], Date.now());
+    expect(view.agentCost).toBe('$0.45');
+    const rows = [...view.agents, ...view.doneAgents];
+    expect(rows.find((a: any) => a.id === 'c1')).toMatchObject({ hasCost: true, costLabel: '$0.45' });
+    expect(rows.find((a: any) => a.id === 'c2')).toMatchObject({ hasCost: false, costLabel: '' });
+  });
+});
+
+test('the cache hit rate follows the last model call, and only for models or sessions that cache', async () => {
+  const model = (id: string, cacheRead: number) => ({ providerID: 'x', id, limit: { context: 200_000 }, cost: [{ input: 1, output: 2, cache: { read: cacheRead, write: 0 } }] });
+  const tokens = (input: number, read: number, write = 0) => ({ input, output: 300, reasoning: 0, cache: { read, write } });
+  const last: Record<string, object> = {
+    warm: tokens(2, 130_011, 1_083),
+    cold: tokens(5_000, 0),
+    plain: tokens(5_000, 0),
+  };
+  const sessions = [
+    { id: 'warm', title: 'warm', location: { directory: '/project' }, model: { providerID: 'x', id: 'cached' }, time: { created: 1, updated: 1 } },
+    { id: 'cold', title: 'cold', location: { directory: '/project' }, model: { providerID: 'x', id: 'cached' }, time: { created: 2, updated: 2 } },
+    { id: 'plain', title: 'plain', location: { directory: '/project' }, model: { providerID: 'x', id: 'uncached' }, time: { created: 3, updated: 3 } },
+  ];
+  const route = (url: URL) => {
+    if (url.pathname === '/api/model') return Response.json({ data: [model('cached', 0.1), model('uncached', 0)] });
+    const m = url.pathname.match(/^\/api\/session\/(\w+)\/message$/);
+    if (!m) return null;
+    const s = sessions.find((x) => x.id === m[1])!;
+    return Response.json({ data: [{ type: 'assistant', id: 'running', model: s.model, tokens: null }, { type: 'assistant', id: 'done', model: s.model, tokens: last[m[1]] }] });
+  };
+  await withBridge(sessions, route, async ({ bridge, client, sent, emit }) => {
+    expect((await bridge.meta('warm')).usage).toEqual({ used: 131_396, window: 200_000, cache: { hit: 99.1, cold: false, read: 130_011, prompt: 131_096 } });
+    expect((await bridge.meta('cold')).usage.cache).toEqual({ hit: 0, cold: true, read: 0, prompt: 5_000 });
+    expect((await bridge.meta('plain')).usage.cache).toBeNull();
+
+    await bridge.message(client, JSON.stringify({ id: 1, method: 'thread/resume', params: { threadId: 'plain' } }));
+    // Once a call reads the cache, the session counts as caching even on a model priced without it.
+    for (const t of [tokens(2_102, 299_657), tokens(400, 600), tokens(1_000, 0)]) {
+      await emit('session.step.ended', { sessionID: 'plain', tokens: t });
+    }
+    const usage = sent.filter((m) => m.method === 'thread/tokenUsage/updated').map((m) => m.params.tokenUsage.cache);
+    expect(usage).toEqual([
+      { hit: 99.3, cold: false, read: 299_657, prompt: 301_759 },
+      { hit: 60, cold: false, read: 600, prompt: 1_000 },
+      { hit: 0, cold: true, read: 0, prompt: 1_000 },
+    ]);
+  });
 });

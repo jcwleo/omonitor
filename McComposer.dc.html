@@ -47,13 +47,16 @@
 .mc-compose-usage{display:flex;align-items:center;flex:none;gap:5px;margin-left:auto;color:var(--mc-muted);font:11.5px var(--font-ui);font-variant-numeric:tabular-nums}
 .mc-compose-usage svg{width:14px;height:14px;rotate:-90deg}
 .mc-compose-usage circle{fill:none;stroke-width:2;transition:stroke-dasharray var(--dur-slow)}
+.mc-compose-cache{display:flex;align-items:center;flex:none;gap:4px;margin-left:auto;color:var(--mc-muted);font:11.5px var(--font-ui);font-variant-numeric:tabular-nums}
+.mc-compose-cache svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mc-compose-cache+.mc-compose-usage{margin-left:6px}
 .mc-compose-info .mc-attach{all:unset;cursor:pointer;margin-left:auto;flex:none;display:flex;align-items:center;gap:4px;min-height:44px;padding:0 5px;font-size:12.5px}
 .mc-compose-usage+.mc-attach{margin-left:0}
 .mc-compose-info .mc-attach:hover{color:var(--acc-fg)}
 .mc-compose-info .mc-attach:focus-visible{outline:2px solid var(--acc);border-radius:6px}
 @media(max-width:699px){
   .mc-compose-info{gap:5px;padding-right:0}
-  .mc-attach span,.mc-compose-usage .mc-ctx-name{display:none}
+  .mc-attach span,.mc-compose-usage .mc-ctx-name,.mc-compose-cache .mc-ctx-name{display:none}
   .mc-compose-info .mc-attach{justify-content:center;width:44px;padding:0}
 }
 /* Slash command & skill palette: shares the model picker's floating surface and session row geometry. */
@@ -160,6 +163,9 @@
 <span style="width:6px;height:6px;border-radius:50%;flex:none;background:{{ modeDot }};animation:{{ modeAnim }}"></span>
 <span class="mc-compose-mode" title="{{ modeTitle }}" style="color:{{ modeColor }}">{{ modeHint }}</span>
 <sc-if value="{{ stopKeys }}"><span class="mc-compose-keys">Esc×2 중단</span></sc-if>
+<sc-if value="{{ hasCache }}"><span class="mc-compose-cache" title="{{ cacheTitle }}" aria-label="{{ cacheTitle }}" role="img">
+<svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.75"></ellipse><path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13 M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75"></path></svg>
+<span class="mc-ctx-name">캐시</span>{{ cacheLabel }}</span></sc-if>
 <sc-if value="{{ hasUsage }}"><span class="mc-compose-usage" title="{{ usageTitle }}" aria-label="{{ usageTitle }}" role="img">
 <svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" stroke="var(--line2)"></circle><circle cx="8" cy="8" r="6" stroke="{{ usageColor }}" stroke-dasharray="{{ usageDash }}"></circle></svg>
 <span class="mc-ctx-name">컨텍스트</span>{{ usageLabel }}</span></sc-if>
@@ -350,6 +356,7 @@ class Component extends DCLogic {
     }));
     const u = c.usage;
     const pct = u && u.window ? Math.min(1, u.used / u.window) : 0;
+    const cache = u?.window && u.cache && Number.isFinite(u.cache.hit) ? u.cache : null;
     const imgs = this.state.images;
     const failedUpload = imgs.some((m) => m.status === 'error');
     // A /btw side question neither steers a running turn nor starts one, so the hint and the button say so.
@@ -407,6 +414,10 @@ class Component extends DCLogic {
       usageDash: `${pct * 12 * Math.PI} ${12 * Math.PI}`, usageColor: pct > 0.85 ? 'var(--warn)' : 'var(--acc)',
       usageLabel: u?.window ? `${fmtK(u.used)} / ${fmtK(u.window)}` : '',
       usageTitle: u?.window ? `컨텍스트 ${Math.round(pct * 100)}% 사용 · ${u.used.toLocaleString()} / ${u.window.toLocaleString()} 토큰` : '',
+      hasCache: !!cache, cacheLabel: cache ? `${cache.hit}%` : '',
+      cacheTitle: !cache ? '' : cache.cold
+        ? `프롬프트 캐시 적중률 0% · 직전 호출은 입력 ${cache.prompt.toLocaleString()}토큰을 캐시 없이 새로 처리했습니다`
+        : `프롬프트 캐시 적중률 ${cache.hit}% · 직전 호출의 입력 ${cache.prompt.toLocaleString()}토큰 중 ${cache.read.toLocaleString()}토큰을 캐시에서 읽었습니다`,
       modelShort: cur ? (cur.displayName || cur.id).replace(/^Claude /, '') : c.model ? c.model.replace(/^.*\//, '') : '모델',
       modelLogo: c.modelLogo(cur?.id || c.model),
       modelTitle, modelButtonLabel: modelTitle ? `모델 선택 · ${modelTitle}` : '모델 선택',

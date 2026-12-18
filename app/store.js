@@ -124,6 +124,7 @@ export function parseTasks(data) {
       id: String(t.task_id ?? t.name ?? i), name: String((t.name !== t.task_id && t.name) || t.task_summary || t.description || t.agent_type || '작업'),
       summary: t.task_summary ? String(t.task_summary) : '', type: String(t.agent_type ?? t.category ?? 'agent'), category: t.category ? String(t.category) : '',
       model: t.model ? String(t.model) : '', childId: t.child_session_id ? String(t.child_session_id) : null, via: t.via ? String(t.via) : '',
+      cost: Number(t.cost_usd) > 0 ? Number(t.cost_usd) : 0,
       activity: live?.activity ? String(live.activity) : '', tool: live?.current_tool ? String(live.current_tool) : '', startedAt: Number(live?.started_at) || null,
       final: t.final_response ? String(t.final_response) : '', error: t.error_message ? String(t.error_message) : '', stats: t.run_stats && typeof t.run_stats === 'object' ? t.run_stats : {}, state,
     };
@@ -307,13 +308,16 @@ export function viewSession(T, reqs, now) {
     Object.assign(o, { hasTodo: true, todoText: `${sum.done}/${sum.total}`, phaseName: sum.phase, currentTask: sum.current });
   } else Object.assign(o, { hasTodo: false, phases: [] });
   const tasks = T.tasks || [];
-  const agentView = (t) => ({ ...t, ...AG[t.state], stateLabel: AG[t.state].label,
+  const agentView = (t) => ({ ...t, ...AG[t.state], stateLabel: AG[t.state].label, hasCost: t.cost > 0, costLabel: t.cost > 0 ? usd(t.cost) : '',
     act: t.state === 'running' ? [t.activity, t.tool, t.startedAt && dur(now - t.startedAt)].filter(Boolean).join(' · ') : t.state === 'done' ? `완료${t.stats?.duration_ms ? ` · ${dur(t.stats.duration_ms)}` : ''}${t.stats?.tool_calls ? ` · 도구 ${t.stats.tool_calls}회` : ''}` : t.error || '대기 중' });
   // Finished subagents (done or failed) leave the cards; the session's agents tab keeps them behind a toggle.
   const ended = (t) => t.state === 'done' || t.state === 'error';
   o.agents = tasks.filter((t) => !ended(t)).map(agentView);
   o.doneAgents = tasks.filter(ended).map(agentView);
   o.hasAgents = o.agents.length > 0;
+  // As opencode's TUI counts subagent spend: the whole tree under this session, its own calls excluded.
+  const agentCost = tasks.reduce((sum, t) => sum + (t.cost || 0), 0);
+  o.agentCost = agentCost > 0 ? usd(agentCost) : '';
   const n = (s) => tasks.filter((t) => t.state === s).length;
   o.agentSummary = [n('running') && `실행 ${n('running')}`, n('queued') && `대기 ${n('queued')}`].filter(Boolean).join(' · ');
   const r = reqs[0];
@@ -943,7 +947,7 @@ export class Store {
       case 'thread/name/updated': if (T) T.name = p.threadName ?? p.name; break;
       case 'thread/settings/updated': if (T && p.threadSettings) T.settings = { model: modelRef(p.threadSettings.model, p.threadSettings.modelProvider), effort: p.threadSettings.effort }; break;
       case 'thread/unarchived': if (T) T.archived = false; break;
-      case 'thread/tokenUsage/updated': if (T) T.usage = { used: p.tokenUsage?.total?.totalTokens ?? 0, window: p.tokenUsage?.modelContextWindow ?? 0 }; break;
+      case 'thread/tokenUsage/updated': if (T) T.usage = { used: p.tokenUsage?.total?.totalTokens ?? 0, window: p.tokenUsage?.modelContextWindow ?? 0, cache: p.tokenUsage?.cache ?? null }; break;
       // A subagent's completion wakes its parent with a new turn, so turn starts refresh the agents tab too.
       case 'turn/started': if (T) {
         const u = this.turnFor(T, p.turn.id);
