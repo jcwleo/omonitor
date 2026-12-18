@@ -42,15 +42,14 @@
 .mc-compose-stop>span{background:var(--err-tint);color:var(--err-fg)}
 .mc-compose-stop:hover>span{background:color-mix(in oklab,var(--err) 23%,var(--card))}
 .mc-compose-info{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 4px;font-size:12px;color:var(--fg2)}
-.mc-compose-mode{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mc-send-mode{flex:none;display:flex;padding:2px;border-radius:8px;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line-soft)}
-.mc-send-mode button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;border-radius:6px;font:500 12px var(--font-ui);color:var(--mc-muted);white-space:nowrap;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease}
+.mc-compose-mode{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-send-mode{flex:none;display:flex;padding:1px;border-radius:7px;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line-soft)}
+.mc-send-mode button{all:unset;position:relative;cursor:pointer;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font:500 11.5px var(--font-ui);color:var(--mc-muted);white-space:nowrap;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease}
+/* The switch is drawn as small as the status text beside it; the tap area reaches the row's full height. */
+.mc-send-mode button::after{content:"";position:absolute;inset:-5px 0}
 .mc-send-mode button:hover{color:var(--fg)}
 .mc-send-mode button[aria-checked="true"]{background:var(--seg);box-shadow:var(--seg-shadow);color:var(--acc-fg);font-weight:600}
 .mc-send-mode button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.mc-send-mode svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media (pointer:coarse){.mc-send-mode button{min-height:36px;padding:0 10px}}
-@media (max-width:420px){.mc-send-mode svg{display:none}}
 .mc-compose-keys{flex:none;color:var(--mc-muted);font:11.5px var(--font-ui)}
 .mc-compose-usage{display:flex;align-items:center;flex:none;gap:5px;margin-left:auto;color:var(--mc-muted);font:11.5px var(--font-ui);font-variant-numeric:tabular-nums}
 .mc-compose-usage svg{width:14px;height:14px;rotate:-90deg}
@@ -171,8 +170,8 @@
 <span style="width:6px;height:6px;border-radius:50%;flex:none;background:{{ modeDot }};animation:{{ modeAnim }}"></span>
 <span class="mc-compose-mode" title="{{ modeTitle }}" style="color:{{ modeColor }}">{{ modeHint }}</span>
 <sc-if value="{{ showSendMode }}"><div class="mc-send-mode" role="radiogroup" aria-label="작업 중에 보낼 때">
-<button type="button" role="radio" aria-checked="{{ steerOn }}" onMouseDown="{{ keepFocus }}" onClick="{{ pickSteer }}" title="다음 단계 전에 지금 작업에 반영합니다"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5 M9 5h10v10"></path></svg>끼어들기</button>
-<button type="button" role="radio" aria-checked="{{ queueOn }}" onMouseDown="{{ keepFocus }}" onClick="{{ pickQueue }}" title="지금 작업이 끝난 뒤 하나씩 차례로 전달합니다"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ queueIcon }}"></path></svg>대기열</button>
+<button type="button" role="radio" aria-checked="{{ steerOn }}" onMouseDown="{{ keepFocus }}" onClick="{{ pickSteer }}" title="다음 단계 전에 지금 작업에 반영합니다">끼어들기</button>
+<button type="button" role="radio" aria-checked="{{ queueOn }}" onMouseDown="{{ keepFocus }}" onClick="{{ pickQueue }}" title="지금 작업이 끝난 뒤 하나씩 차례로 전달합니다">대기열</button>
 </div></sc-if>
 <sc-if value="{{ stopKeys }}"><span class="mc-compose-keys">{{ runKeys }}</span></sc-if>
 <sc-if value="{{ hasCache }}"><span class="mc-compose-cache" title="{{ cacheTitle }}" aria-label="{{ cacheTitle }}" role="img">
@@ -415,12 +414,12 @@ class Component extends DCLogic {
         this.attach(c.imageFiles?.(e.dataTransfer) || []);
       },
       dropBg: this.state.drag ? 'var(--acc-tint)' : 'var(--bg)', dropRing: this.state.drag ? 'inset 0 0 0 1px var(--acc)' : 'none',
-      modeHint: c.offline ? '연결이 복구되면 보낼 수 있습니다' : failedUpload ? '업로드에 실패한 이미지를 빼고 다시 첨부하세요' : c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.phone ? (c.activity || (c.running ? '작업 중' : '대기 중 · 새 메시지')) : c.running ? `${c.activity || '작업 중'} — ${queue ? '보내면 작업이 끝난 뒤 차례로 전달합니다' : '보내면 다음 단계 전에 반영합니다'}` : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
+      modeHint: c.offline ? '연결이 복구되면 보낼 수 있습니다' : failedUpload ? '업로드에 실패한 이미지를 빼고 다시 첨부하세요' : c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.phone ? (c.activity || (c.running ? '작업 중' : '대기 중 · 새 메시지')) : c.running ? c.activity || '작업 중' : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
       modeTitle: [c.activity, c.activityCode].filter(Boolean).join(' · '),
       modeColor: c.running && c.escArmed ? 'var(--err-fg)' : 'inherit', stopKeys: c.running && !TOUCH_KEYBOARD && !c.phone,
       runKeys: aside ? 'Esc×2 중단' : `⌥↵ ${c.sendMode === 'queue' ? '끼어들기' : '대기열'} · Esc×2 중단`,
       showSendMode: !!c.running && !aside && !!c.onSendMode,
-      steerOn: queue ? 'false' : 'true', queueOn: queue ? 'true' : 'false', queueIcon: QUEUE_ICON,
+      steerOn: queue ? 'false' : 'true', queueOn: queue ? 'true' : 'false',
       pickSteer: pickMode('steer'), pickQueue: pickMode('queue'),
       // A tap on the switch must not take the keyboard away from the message box.
       keepFocus: (e) => e.preventDefault(),
