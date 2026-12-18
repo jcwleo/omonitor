@@ -26,7 +26,13 @@ export interface Thread {
   personal: boolean; botId?: string;
   /** Session timestamps in milliseconds. */
   createdAt: number; updatedAt: number; path?: string; archived?: boolean; turns?: Turn[]; revert?: Revert | null; commands?: RunningCommand[];
+  /** opencode2 only: prompts sent but not yet delivered to the agent, oldest first. */
+  inbox?: PendingPrompt[];
 }
+/** steer goes in before the agent's next model call, even mid-work; queue waits until the work is done, one at a time. */
+export type Delivery = 'steer' | 'queue';
+/** A prompt in the session's inbox. id becomes the user message's id once it is delivered. */
+export interface PendingPrompt { id: string; text: string; delivery: Delivery }
 /** A shell command still running (opencode2), background ones included. `by` names the subagent that ran it; cwd may be ''. */
 export interface RunningCommand { id: string; command: string; cwd: string; startedAt: number; by?: string }
 /** A staged revert: the user message it starts at, how many of the user's messages it took back (null when unknown) and
@@ -95,8 +101,13 @@ export interface ContextCompactionItem extends ItemBase { type: 'contextCompacti
 export interface SubagentResultItem extends ItemBase { type: 'subagentResult'; agent: string; description: string; childId: string; state: 'completed' | 'error' | 'cancelled' | (string & {}) }
 export type Item = UserMessageItem | AgentMessageItem | ReasoningItem | CommandExecutionItem | FileChangeItem | McpToolCallItem | DynamicToolCallItem | WebSearchItem | ContextCompactionItem | SubagentResultItem;
 
-export interface TurnStartParams { threadId: string; input: TextInput[] }
-export interface TurnSteerParams { threadId: string; expectedTurnId: string; input: TextInput[] }
+/** delivery (opencode2): how a prompt sent while the session runs reaches it; steer when absent. Ignored at rest. */
+export interface TurnStartParams { threadId: string; input: TextInput[]; delivery?: Delivery }
+export interface TurnSteerParams { threadId: string; expectedTurnId: string; input: TextInput[]; delivery?: Delivery }
+/** opencode2 only. thread/inbox/update → {}; thread/inbox/cancel → { cancelled }, false when the prompt was delivered first. */
+export interface InboxUpdateParams { threadId: string; inboxId: string; delivery: Delivery }
+export interface InboxCancelParams { threadId: string; inboxId: string }
+export interface InboxCancelResult { cancelled: boolean }
 export interface TurnInterruptParams { threadId: string; turnId: string }
 export interface ThreadSettingsUpdateParams { threadId: string; model?: string; effort?: string }
 
@@ -155,6 +166,8 @@ export interface NotificationMap {
   'thread/revert/updated': { threadId: string; revert: Revert | null };
   /** opencode2 only: every command still running in the session's shells (also on Thread as `commands`). */
   'thread/commands/updated': { threadId: string; commands: RunningCommand[] };
+  /** opencode2 only: the session's undelivered prompts after one was sent, moved, cancelled or delivered; sent to every dashboard. */
+  'thread/inbox/updated': { threadId: string; inbox: PendingPrompt[] };
   /** opencode2 only: models, providers or commands changed (a location it was loading is in); read model/list and the palette again. */
   'catalog/updated': Record<string, never>;
   /** opencode2 only: a side question started or finished; sent to every dashboard. */

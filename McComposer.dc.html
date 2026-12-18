@@ -43,6 +43,14 @@
 .mc-compose-stop:hover>span{background:color-mix(in oklab,var(--err) 23%,var(--card))}
 .mc-compose-info{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 4px;font-size:12px;color:var(--fg2)}
 .mc-compose-mode{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-send-mode{flex:none;display:flex;padding:2px;border-radius:8px;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line-soft)}
+.mc-send-mode button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:0 8px;border-radius:6px;font:500 12px var(--font-ui);color:var(--mc-muted);white-space:nowrap;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease}
+.mc-send-mode button:hover{color:var(--fg)}
+.mc-send-mode button[aria-checked="true"]{background:var(--seg);box-shadow:var(--seg-shadow);color:var(--acc-fg);font-weight:600}
+.mc-send-mode button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc-send-mode svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (pointer:coarse){.mc-send-mode button{min-height:36px;padding:0 10px}}
+@media (max-width:420px){.mc-send-mode svg{display:none}}
 .mc-compose-keys{flex:none;color:var(--mc-muted);font:11.5px var(--font-ui)}
 .mc-compose-usage{display:flex;align-items:center;flex:none;gap:5px;margin-left:auto;color:var(--mc-muted);font:11.5px var(--font-ui);font-variant-numeric:tabular-nums}
 .mc-compose-usage svg{width:14px;height:14px;rotate:-90deg}
@@ -162,7 +170,11 @@
 <div class="mc-compose-info">
 <span style="width:6px;height:6px;border-radius:50%;flex:none;background:{{ modeDot }};animation:{{ modeAnim }}"></span>
 <span class="mc-compose-mode" title="{{ modeTitle }}" style="color:{{ modeColor }}">{{ modeHint }}</span>
-<sc-if value="{{ stopKeys }}"><span class="mc-compose-keys">Esc×2 중단</span></sc-if>
+<sc-if value="{{ showSendMode }}"><div class="mc-send-mode" role="radiogroup" aria-label="작업 중에 보낼 때">
+<button type="button" role="radio" aria-checked="{{ steerOn }}" onMouseDown="{{ keepFocus }}" onClick="{{ pickSteer }}" title="다음 단계 전에 지금 작업에 반영합니다"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5 M9 5h10v10"></path></svg>끼어들기</button>
+<button type="button" role="radio" aria-checked="{{ queueOn }}" onMouseDown="{{ keepFocus }}" onClick="{{ pickQueue }}" title="지금 작업이 끝난 뒤 하나씩 차례로 전달합니다"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="{{ queueIcon }}"></path></svg>대기열</button>
+</div></sc-if>
+<sc-if value="{{ stopKeys }}"><span class="mc-compose-keys">{{ runKeys }}</span></sc-if>
 <sc-if value="{{ hasCache }}"><span class="mc-compose-cache" title="{{ cacheTitle }}" aria-label="{{ cacheTitle }}" role="img">
 <svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.75"></ellipse><path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13 M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75"></path></svg>
 <span class="mc-ctx-name">캐시</span>{{ cacheLabel }}</span></sc-if>
@@ -193,6 +205,8 @@ const GROUP = { command: '명령', skill: '스킬', keyword: '키워드' };
 // Touch devices default to newline; virtual keyboards can emit the same codes as physical keyboards.
 const TOUCH_KEYBOARD = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const INLINE = '"model input send stop"';
+const OTHER_MODE = { steer: 'queue', queue: 'steer' };
+const QUEUE_ICON = 'M11 12H3 M16 6H3 M16 18H3 M18 9v6 M21 12h-6';
 const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/;
 const fmtK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 class Component extends DCLogic {
@@ -303,11 +317,13 @@ class Component extends DCLogic {
       else if (bottom > box.scrollTop + vis) box.scrollTop = bottom - vis;
     });
   }
-  send(text = this.state.text) {
+  // other: the send-mode switch's other side (⌥↵), for this message only. It matters only while the session works.
+  send(text = this.state.text, other = false) {
     const { images } = this.state;
     const t = text.trim();
     if (images.some((m) => m.status !== 'ready') || this.palOpen(text) || (!t && !images.length)) return;
-    this.props.c?.onSend?.(t, images);
+    const mode = this.props.c?.sendMode === 'queue' ? 'queue' : 'steer';
+    this.props.c?.onSend?.(t, images, other ? OTHER_MODE[mode] : mode);
   }
   renderVals() {
     const c = this.props.c || {};
@@ -363,6 +379,9 @@ class Component extends DCLogic {
     // A /btw side question neither steers a running turn nor starts one, so the hint and the button say so.
     const aside = /^\/btw\s/.test(text);
     const retry = sendError && !uncertain;
+    // While the session works a message either steers the run or waits in its queue; the switch shows which.
+    const queue = !!c.running && !aside && c.sendMode === 'queue';
+    const pickMode = (mode) => () => { if (c.sendMode !== mode) c.onSendMode?.(mode); };
     return {
       c, text, palShow: show, palEmpty: show && flat.length === 0, hasPalQuery, palQuery, palCount, groups, palRef: this.palRef, taRef: this.taRef,
       placeholder: c.placeholder || (c.phone ? '메시지' : c.onUpload ? '메시지 · / 명령·스킬 · 이미지 붙여넣기' : '메시지 · / 명령·스킬'),
@@ -396,17 +415,23 @@ class Component extends DCLogic {
         this.attach(c.imageFiles?.(e.dataTransfer) || []);
       },
       dropBg: this.state.drag ? 'var(--acc-tint)' : 'var(--bg)', dropRing: this.state.drag ? 'inset 0 0 0 1px var(--acc)' : 'none',
-      modeHint: c.offline ? '연결이 복구되면 보낼 수 있습니다' : failedUpload ? '업로드에 실패한 이미지를 빼고 다시 첨부하세요' : c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.phone ? (c.activity || (c.running ? '작업 중 · 보내면 끼어들기' : '대기 중 · 새 메시지')) : c.running ? `${c.activity || '작업 중'} — 보내면 끼어들기로 방향을 바꿉니다` : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
+      modeHint: c.offline ? '연결이 복구되면 보낼 수 있습니다' : failedUpload ? '업로드에 실패한 이미지를 빼고 다시 첨부하세요' : c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.phone ? (c.activity || (c.running ? '작업 중' : '대기 중 · 새 메시지')) : c.running ? `${c.activity || '작업 중'} — ${queue ? '보내면 작업이 끝난 뒤 차례로 전달합니다' : '보내면 다음 단계 전에 반영합니다'}` : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
       modeTitle: [c.activity, c.activityCode].filter(Boolean).join(' · '),
       modeColor: c.running && c.escArmed ? 'var(--err-fg)' : 'inherit', stopKeys: c.running && !TOUCH_KEYBOARD && !c.phone,
+      runKeys: aside ? 'Esc×2 중단' : `⌥↵ ${c.sendMode === 'queue' ? '끼어들기' : '대기열'} · Esc×2 중단`,
+      showSendMode: !!c.running && !aside && !!c.onSendMode,
+      steerOn: queue ? 'false' : 'true', queueOn: queue ? 'true' : 'false', queueIcon: QUEUE_ICON,
+      pickSteer: pickMode('steer'), pickQueue: pickMode('queue'),
+      // A tap on the switch must not take the keyboard away from the message box.
+      keepFocus: (e) => e.preventDefault(),
       stopTitle: TOUCH_KEYBOARD ? '중단' : '중단 (Esc 두 번)',
       showKeys: wide && !c.phone && !TOUCH_KEYBOARD && c.enterSends,
       modeDot: c.running || c.activity ? 'var(--acc)' : 'var(--idle)',
       modeAnim: c.running ? 'mcPulse 1.4s infinite' : 'none',
       sending, sendError, uncertain,
-      sendLabel: sending ? '전송 중…' : retry ? '다시 보내기' : aside ? '묻기' : c.running ? '끼어들기' : '보내기',
+      sendLabel: sending ? '전송 중…' : retry ? '다시 보내기' : aside ? '묻기' : queue ? '대기열에 넣기' : c.running ? '끼어들기' : '보내기',
       sendBusy: String(sending),
-      sendIcon: sending ? 'M21 12a9 9 0 1 1-9-9' : retry ? 'M4 10a8 8 0 1 1 1 7 M4 4v6h6' : 'M12 19V5 M5.5 11.5 12 5l6.5 6.5',
+      sendIcon: sending ? 'M21 12a9 9 0 1 1-9-9' : retry ? 'M4 10a8 8 0 1 1 1 7 M4 4v6h6' : queue ? QUEUE_ICON : 'M12 19V5 M5.5 11.5 12 5l6.5 6.5',
       sendDisabled: !!(c.offline || sending || uncertain || (!text.trim() && !imgs.length) || show || imgs.some((m) => m.status !== 'ready')),
       inputSize: c.phone ? '16px' : '14.5px',
       areas: wide ? '"input input input input" "model ctx send stop"' : INLINE,
@@ -465,13 +490,16 @@ class Component extends DCLogic {
       // keydown, which then still carries keyCode 229.
       onKey: (e) => {
         const sendKey = e.key === 'Enter' && !e.shiftKey && !e.altKey && (e.metaKey || e.ctrlKey || c.enterSends);
+        // ⌥↵ sends this one message the other way (queue instead of steer, or back).
+        const otherKey = e.key === 'Enter' && e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && !!c.running && !aside;
         const justComposed = !e.nativeEvent?.isComposing && performance.now() - (this.compEndAt || 0) < 100;
         if ((e.nativeEvent?.isComposing || e.keyCode === 229) && !justComposed) {
-          if (sendKey) this.sendOnCompose = e.metaKey || e.ctrlKey ? 'always' : 'hangul';
-          if (sendKey && (e.metaKey || e.ctrlKey)) e.preventDefault();
+          if (sendKey || otherKey) { this.sendOnCompose = e.metaKey || e.ctrlKey || otherKey ? 'always' : 'hangul'; this.composeOther = otherKey; }
+          if ((sendKey && (e.metaKey || e.ctrlKey)) || otherKey) e.preventDefault();
           return;
         }
         this.sendOnCompose = false;
+        if (otherKey) { e.preventDefault(); if (!e.repeat) this.send(undefined, true); return; }
         if (this.palOpen(this.state.text) && flat.length) {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
@@ -493,10 +521,10 @@ class Component extends DCLogic {
       // A plain Enter only sends for Hangul: in Japanese or Chinese input, Enter confirms the conversion.
       onCompEnd: (e) => {
         this.compEndAt = performance.now();
-        const mode = this.sendOnCompose;
-        this.sendOnCompose = false;
+        const mode = this.sendOnCompose, other = !!this.composeOther;
+        this.sendOnCompose = this.composeOther = false;
         if (!mode || (mode === 'hangul' && !HANGUL.test(e?.data || ''))) return;
-        setTimeout(() => this.send(this.taRef.current?.value ?? this.state.text), 0);
+        setTimeout(() => this.send(this.taRef.current?.value ?? this.state.text, other), 0);
       },
       send: () => this.send(),
     };

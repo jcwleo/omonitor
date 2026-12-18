@@ -971,6 +971,43 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-live-command .mc-symbol { color:var(--acc-fg); animation:mcPulse 1.4s infinite }
 .mc .mc-aside { animation:mcRise var(--dur) var(--ease-out) }
 .mc .mc-aside-tag { display:flex; align-items:center; gap:5px; color:var(--acc-fg); font:600 12px var(--mono) }
+/* A prompt the agent has not received yet. A steered one is the user's bubble drawn dashed where it will land; queued
+   ones are listed above the message box. */
+.mc .mc-pending { background:transparent; box-shadow:none; border:1px dashed color-mix(in oklab, var(--acc) 55%, var(--line2)); animation:mcRise var(--dur) var(--ease-out) }
+.mc .mc-pending-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font:600 12px var(--font-ui); color:var(--acc-fg) }
+.mc .mc-pending-head small { font:400 12px var(--font-ui); color:var(--mc-muted) }
+.mc .mc-pending-spin { width:10px; height:10px; box-sizing:border-box; flex:none; border-radius:50%; border:1.5px solid color-mix(in oklab, var(--acc) 25%, transparent); border-top-color:var(--acc); animation:mcSpin 1s linear infinite }
+.mc .mc-pending-text { font-size:14px; line-height:1.6; white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere; color:var(--fg2) }
+.mc .mc-pending-skills { display:flex; gap:4px; flex-wrap:wrap; font-size:12px; color:var(--acc-fg) }
+.mc .mc-pending-skills b { font:500 12px var(--mono); color:var(--fg2) }
+.mc .mc-pending-meta { font-size:12px; color:var(--mc-muted) }
+.mc .mc-pending-acts { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:2px }
+.mc .mc-pending .mc-pending-acts { margin:0 -7px -5px 0 }
+.mc .mc-pending-acts button { all:unset; cursor:pointer; display:inline-flex; align-items:center; min-height:28px; padding:0 8px; border-radius:var(--r-sm); font:500 12px var(--font-ui); color:var(--fg2); white-space:nowrap }
+.mc .mc-pending-acts button:hover:not(:disabled) { background:var(--hover); color:var(--fg) }
+.mc .mc-pending-acts button:focus-visible { outline:2px solid var(--acc); outline-offset:-2px }
+.mc .mc-pending-acts button:disabled { cursor:default; opacity:.45 }
+.mc .mc-pending-acts .mc-pending-go { color:var(--acc-fg) }
+.mc .mc-pending-acts .mc-pending-drop:hover:not(:disabled) { color:var(--err-fg) }
+.mc .mc-queue-region { flex:none; overflow:auto; overscroll-behavior:contain; border-top:1px solid var(--line-soft); padding:6px 10px }
+.mc .mc-queue { max-width:880px; margin:0 auto; display:flex; flex-direction:column; min-width:0; padding:2px; border-radius:9px; background:var(--card); border:1px solid var(--line); box-shadow:var(--mc-shadow); animation:mcRise var(--dur) var(--ease-out) }
+.mc .mc-queue-head { all:unset; cursor:pointer; display:flex; align-items:center; gap:7px; min-width:0; min-height:34px; padding:0 8px; box-sizing:border-box; border-radius:var(--r-md) }
+.mc .mc-queue-head:hover { background:var(--hover) }
+.mc .mc-queue-head:focus-visible { outline:2px solid var(--acc); outline-offset:-2px }
+.mc .mc-queue-head .mc-symbol { width:15px; height:15px; flex:none; color:var(--acc-fg) }
+.mc .mc-queue-title { flex:none; font:600 13px var(--font-heading); color:var(--fg) }
+.mc .mc-queue-count { flex:none; font:500 12px var(--font-ui); font-variant-numeric:tabular-nums; color:var(--mc-muted) }
+.mc .mc-queue-peek { flex:1; min-width:0; font-size:13px; color:var(--fg2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.mc .mc-queue-chev { flex:none; width:14px; height:14px; margin-left:auto; color:var(--fg3); transition:transform .2s }
+.mc .mc-queue-row { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; padding:5px 2px 5px 8px; border-top:1px solid var(--line-soft) }
+.mc .mc-queue-n { flex:none; width:18px; height:18px; display:grid; place-items:center; border-radius:50%; background:var(--tint); font:600 11px var(--font-ui); font-variant-numeric:tabular-nums; color:var(--fg2) }
+.mc .mc-queue-text { flex:1 1 200px; min-width:0; font-size:13.5px; line-height:1.45; color:var(--fg); white-space:pre-wrap; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+.mc .mc-queue-row .mc-pending-acts { margin-left:auto }
+.mc .mc-queue-note { padding:5px 8px; border-top:1px solid var(--line-soft); font-size:12px; line-height:1.45; color:var(--fg3) }
+@media (pointer:coarse) {
+  .mc .mc-pending-acts button { min-height:40px; padding:0 10px }
+  .mc .mc-queue-head { min-height:44px }
+}
 .mc .mc-view-tools { border-bottom:1px solid rgb(255 255 255 / .12); background:rgb(0 0 0 / .24) }
 .mc .mc-view-tools svg { margin-right:4px }
 @media (pointer:coarse),(max-width:699px) {

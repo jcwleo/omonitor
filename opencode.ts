@@ -249,10 +249,16 @@ type Turn = { id: string; status: string; items: any[]; error?: { message: strin
 // A staged revert (Session.Revert): the user message it starts at and the files it put back. count is how many of the
 // user's messages it takes back, read once for the dashboard.
 type Revert = { messageID: string; files?: any[]; count?: number };
+// A prompt the agent has not received yet (Session.Inbox.User). steer goes in before its next model call, queue after it
+// finishes its current work, one at a time.
+type Delivery = 'steer' | 'queue';
+type Pending = { text: string; delivery: Delivery };
+const deliveryOf = (v: unknown): Delivery => (v === 'queue' ? 'queue' : 'steer');
 type Sess = {
   id: string; parentID: string | null; title: string | null; preview: string; previewRead: boolean; cwd: string; agent: string | null; model: Model | null;
   createdAt: number; updatedAt: number; idleAt: number | null; startedAt: number | null; archived: boolean; outcome: string | null; revert: Revert | null;
-  running: boolean; turn: Turn | null; seq: number; inbox: Map<string, string>; results: Map<string, any>; tools: Map<string, { name: string; input: any }>; compacting: { id: string; own: boolean } | null;
+  // inboxRead: the whole inbox was read on this connection (events keep it since); inboxSeq counts inbox events.
+  running: boolean; turn: Turn | null; seq: number; inbox: Map<string, Pending>; inboxRead: boolean; inboxSeq: number; results: Map<string, any>; tools: Map<string, { name: string; input: any }>; compacting: { id: string; own: boolean } | null;
   shells: Map<string, Shell>; settledRun: symbol | null; metadata: Record<string, any> | null;
   // cost: USD of this session's own model calls, not its subagents'. cacheSeen: some call used the prompt cache.
   cost: number; tokens?: SessionTokens; cacheSeen: boolean;
@@ -333,6 +339,8 @@ export class OpencodeBridge extends EventEmitter {
   #catalogReady = Promise.withResolvers<void>();
   #usageTimers = new Map<string, ReturnType<typeof setTimeout>>();
   #asides = new Map<string, Aside>();
+  // A cancel in flight, by inbox id: told whether the prompt was cancelled or had been delivered already.
+  #inboxWait = new Map<string, (outcome: 'cancelled' | 'delivered') => void>();
   #checking = new Set<string>();
   #conversationWait = new WeakMap<Sess, { updated: number; interval: number; until: number }>();
 
@@ -596,9 +604,9 @@ export class OpencodeBridge extends EventEmitter {
     }
     const running = Object.keys(active.data || {});
     for (const id of running) { const s = this.#byId.get(id); if (s) { s.running = true; s.startedAt = s.updatedAt; } }
-    // Only a running session can wait for an answer.
+    // Only a running session can wait for an answer. Its prompts not yet delivered are read here, the rest's on open.
     await Promise.all(running.filter((id) => this.#byId.has(id)).map(async (id) => {
-      const [perms, forms] = await Promise.all([this.#api('GET', `/api/session/${enc(id)}/permission`), this.#api('GET', `/api/session/${enc(id)}/form`)]);
+      const [perms, forms] = await Promise.all([this.#api('GET', `/api/session/${enc(id)}/permission`), this.#api('GET', `/api/session/${enc(id)}/form`), this.#readInbox(this.#byId.get(id)!)]);
       for (const p of perms.data || []) this.#permission(p, false);
       for (const f of forms.data || []) this.#form(f, false);
     }));
@@ -613,7 +621,7 @@ export class OpencodeBridge extends EventEmitter {
     let s = this.#byId.get(info.id);
     if (!s) {
       s = { id: info.id, parentID: null, title: null, preview: '', previewRead: false, cwd: '', agent: null, model: null, createdAt: 0, updatedAt: 0, idleAt: null, startedAt: null,
-        archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), results: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null, metadata: null,
+        archived: false, outcome: null, revert: null, running: false, turn: null, seq: 0, inbox: new Map(), inboxRead: false, inboxSeq: 0, results: new Map(), tools: new Map(), compacting: null, shells: new Map(), settledRun: null, metadata: null,
         cost: 0, estimate: 0, cacheSeen: false };
       this.#byId.set(info.id, s);
     }
@@ -722,7 +730,29 @@ export class OpencodeBridge extends EventEmitter {
       id: s.id, name: s.title, preview: s.preview, cwd: s.cwd, path: '', source: 'appServer', status: this.#status(s),
       personal: !!botId, botId,
       createdAt: s.createdAt, updatedAt: s.updatedAt || s.createdAt, archived: s.archived, revert: await this.#revertOf(s), commands: [...s.shells.values()],
+      inbox: this.#inboxOf(s),
     };
+  }
+  // Prompts sent but not yet delivered, oldest first: the order opencode delivers each kind in.
+  #inboxOf(s: Sess) { return [...s.inbox].map(([id, p]) => ({ id, text: p.text, delivery: p.delivery })); }
+  #inboxChanged(s: Sess) {
+    if (!this.#hidden(s)) this.#notifyAll('thread/inbox/updated', { threadId: s.id, inbox: this.#inboxOf(s) });
+  }
+  // Queued prompts outlive an interrupted run, so a session at rest can still hold some. An event that lands while the
+  // list is read makes it stale; it is read again. Other dashboards hear of what the events had missed.
+  async #readInbox(s: Sess) {
+    if (s.parentID) return;
+    for (let i = 0; !s.inboxRead && i < 3; i++) {
+      const seq = s.inboxSeq;
+      const r = await this.#api('GET', `/api/session/${enc(s.id)}/inbox`).catch(() => null);
+      if (!Array.isArray(r?.data)) return;
+      if (s.inboxSeq !== seq) continue;
+      const before = JSON.stringify(this.#inboxOf(s));
+      s.inbox = new Map(r.data.filter((m: any) => m?.type === 'user' && typeof m.id === 'string')
+        .map((m: any) => [m.id, { text: promptText(m.payload), delivery: deliveryOf(m.delivery) }]));
+      s.inboxRead = true;
+      if (!this.#buffer && JSON.stringify(this.#inboxOf(s)) !== before) this.#inboxChanged(s);
+    }
   }
   // → { messageId, count, files: [{ path, status, add, del }] } or null; count stays null when the messages cannot be read.
   async #revertOf(s: Sess) {
@@ -743,7 +773,7 @@ export class OpencodeBridge extends EventEmitter {
   }
   // Show what the next prompt will use without modifying a session just because a dashboard opened it.
   async #opened(s: Sess) {
-    const m = await this.#resolveModel(s.model, s.cwd);
+    const [m] = await Promise.all([this.#resolveModel(s.model, s.cwd), this.#readInbox(s)]);
     return { thread: await this.#threadOf(s), model: m?.id, modelProvider: m?.providerID, reasoningEffort: m?.variant };
   }
   #hidden(s: Sess) {
@@ -1213,21 +1243,36 @@ export class OpencodeBridge extends EventEmitter {
     if (s.parentID) return;
     switch (type) {
       case 'session.inbox.enqueued':
-        if (d.item?.type === 'user') s.inbox.set(d.inboxID, promptText(d.item.payload));
+        s.inboxSeq++;
+        if (d.item?.type === 'user') { s.inbox.set(d.inboxID, { text: promptText(d.item.payload), delivery: deliveryOf(d.item.delivery) }); this.#inboxChanged(s); }
         else if (d.item?.type === 'synthetic') { const it = subagentResult(d.inboxID, d.item.payload, this.#agentOf); if (it) s.results.set(d.inboxID, it); }
         return;
-      case 'session.inbox.cancelled': s.inbox.delete(d.inboxID); s.results.delete(d.inboxID); return;
+      case 'session.inbox.delivery.changed': {
+        s.inboxSeq++;
+        const p = s.inbox.get(d.inboxID);
+        if (p) { p.delivery = deliveryOf(d.delivery); this.#inboxChanged(s); }
+        return;
+      }
+      case 'session.inbox.cancelled':
+        s.inboxSeq++;
+        this.#inboxWait.get(d.inboxID)?.('cancelled');
+        s.results.delete(d.inboxID);
+        if (s.inbox.delete(d.inboxID)) this.#inboxChanged(s);
+        return;
       case 'session.revert.staged': s.revert = d.revert || null; void this.#revertChanged(s); return;
       case 'session.revert.cleared': case 'session.revert.committed': s.revert = null; void this.#revertChanged(s); return;
       // A prompt joins the conversation when it is delivered: at once when idle, between steps while running. The
       // message keeps the inbox id, which is how history names it too.
       case 'session.inbox.delivered': {
+        s.inboxSeq++;
+        this.#inboxWait.get(d.inboxID)?.('delivered');
         const result = s.results.get(d.inboxID);
         if (result) { s.results.delete(d.inboxID); this.#item(s, 'item/completed', result); return; }
-        const text = s.inbox.get(d.inboxID);
+        const text = s.inbox.get(d.inboxID)?.text;
         if (text == null) return;
         s.inbox.delete(d.inboxID);
         this.#item(s, 'item/completed', { type: 'userMessage', id: d.inboxID, status: 'completed', content: [{ type: 'text', text }] });
+        this.#inboxChanged(s);
         if (!s.title && !s.preview && !this.#hidden(s)) { s.preview = text.slice(0, PREVIEW_MAX); s.previewRead = true; void this.#threadOf(s).then((thread) => this.#notifyAll('thread/started', { thread })); }
         return;
       }
@@ -1405,8 +1450,9 @@ export class OpencodeBridge extends EventEmitter {
     }
   }
 
-  // A prompt that starts with a server command runs that command; leading `/skill:id` tokens attach skills.
-  async #prompt(s: Sess, text: string) {
+  // A prompt that starts with a server command runs that command; leading `/skill:id` tokens attach skills. While the
+  // session runs, it steers the run unless it is queued for after it.
+  async #prompt(s: Sess, text: string, delivery?: unknown) {
     // Sessions created earlier or in another client can still have no variant. The prompt itself
     // takes no model, so apply the default before submitting it, not on resume or reconnect.
     if (!s.model?.variant) {
@@ -1414,15 +1460,15 @@ export class OpencodeBridge extends EventEmitter {
       const model = await this.#resolveModel(before, s.cwd);
       if (model?.variant && s.model === before) await this.#selectModel(s, model);
     }
-    const steer = s.running ? { delivery: 'steer' } : {};
+    const mode = s.running ? { delivery: deliveryOf(delivery) } : {};
     const cmd = text.match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
     if (cmd && !cmd[1].startsWith('skill:') && (await this.#commandNames().catch(() => new Set<string>())).has(cmd[1])) {
-      await this.#api('POST', `/api/session/${enc(s.id)}/command`, { name: cmd[1], text: cmd[2] || '', ...steer });
+      await this.#api('POST', `/api/session/${enc(s.id)}/command`, { name: cmd[1], text: cmd[2] || '', ...mode });
     } else {
       const skills: { id: string }[] = [];
       let body = text, m;
       while ((m = body.match(/^\/skill:(\S+)(?:\s+|$)/))) { skills.push({ id: m[1] }); body = body.slice(m[0].length); }
-      await this.#api('POST', `/api/session/${enc(s.id)}/prompt`, { text: body, ...(skills.length && { skills }), ...steer });
+      await this.#api('POST', `/api/session/${enc(s.id)}/prompt`, { text: body, ...(skills.length && { skills }), ...mode });
     }
     return { turn: { id: s.turn?.id || '', status: 'inProgress' } };
   }
@@ -1589,12 +1635,40 @@ export class OpencodeBridge extends EventEmitter {
         for (const o of this.#clients) if (o !== c) this.#send(o, { method: 'thread/started', params: { thread: out.thread } });
         return out;
       }
-      case 'turn/start': { const s = this.#sess(id); this.#subscribe(c, s); return this.#prompt(s, inputText(p.input)); }
+      case 'turn/start': { const s = this.#sess(id); this.#subscribe(c, s); return this.#prompt(s, inputText(p.input), p.delivery); }
       case 'turn/steer': {
         const s = this.#sess(id);
         this.#subscribe(c, s);
-        await this.#prompt(s, inputText(p.input));
+        await this.#prompt(s, inputText(p.input), p.delivery);
         return { turnId: s.turn?.id || p.expectedTurnId || '' };
+      }
+      // Steering a queued prompt wakes a session at rest; queueing a steered one holds it until the work is done.
+      case 'thread/inbox/update': {
+        const s = this.#sess(id), inboxId = String(p.inboxId || '');
+        if (!s.inbox.has(inboxId)) throw new OpencodeError('이미 전달됐거나 취소된 메시지입니다');
+        if (p.delivery !== 'steer' && p.delivery !== 'queue') throw new OpencodeError('전달 방식은 steer 또는 queue여야 합니다');
+        await this.#api('PATCH', `/api/session/${enc(id)}/inbox/${enc(inboxId)}`, { delivery: p.delivery });
+        return {};
+      }
+      // opencode ignores a cancel that comes too late, so the answer says whether the prompt went to the agent instead.
+      case 'thread/inbox/cancel': {
+        const s = this.#sess(id), inboxId = String(p.inboxId || '');
+        if (!s.inbox.has(inboxId)) return { cancelled: false };
+        const outcome = new Promise<'cancelled' | 'delivered'>((resolve) => this.#inboxWait.set(inboxId, resolve));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await this.#api('DELETE', `/api/session/${enc(id)}/inbox/${enc(inboxId)}`);
+          const heard = await Promise.race([outcome, new Promise<null>((resolve) => { timer = setTimeout(resolve, 5000, null); })]);
+          if (heard) return { cancelled: heard === 'cancelled' };
+          // No event came back: a delivered prompt is a message under the same id.
+          const stored = await this.#api('GET', `/api/session/${enc(id)}/message/${enc(inboxId)}`).then(() => true, (e) => (e?.status === 404 ? false : null));
+          if (stored === null) throw new OpencodeError('취소됐는지 확인하지 못했습니다. 대화 기록을 확인하세요');
+          if (!stored && s.inbox.delete(inboxId)) this.#inboxChanged(s);
+          return { cancelled: !stored };
+        } finally {
+          clearTimeout(timer);
+          this.#inboxWait.delete(inboxId);
+        }
       }
       case 'turn/interrupt': await this.#api('POST', `/api/session/${enc(id)}/interrupt`); return {};
       case 'thread/aside/start': {

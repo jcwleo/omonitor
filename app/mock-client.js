@@ -488,7 +488,7 @@ export class MockClient {
   _th(id) { const t = this.threads.get(id); if (!t) throw { code: -32602, message: `thread not found: ${id}` }; return t; }
   _pub(t, withTurns) {
     const { turns, reverted, tasks, settings, hidden, loaded, lastError, ...pub } = t;
-    const out = { ...pub, cwd: t.cwd, status: t.status, revert: this._revertView(t) };
+    const out = { ...pub, cwd: t.cwd, status: t.status, revert: this._revertView(t), inbox: (t.inbox || []).map((p) => ({ ...p })) };
     if (withTurns) out.turns = turns.map((u) => ({ ...u, items: u.items.map((i) => ({ ...i })) }));
     return out;
   }
@@ -507,6 +507,24 @@ export class MockClient {
     this._notify('turn/completed', { threadId: t.id, turn: { id: turn.id, status, error } });
     this._status(t, status === 'failed' ? { type: 'systemError' } : { type: 'idle' });
     this.runners.delete(t.id);
+    // As in opencode, queued prompts wait out the work and then go one at a time; an interrupted run leaves them waiting.
+    if (status === 'completed' && t.inbox?.length) setTimeout(() => this._nextPrompt(t), 500 / Math.max(this.speed, 0.2));
+  }
+  // The session's undelivered prompts (opencode2 inbox), for every dashboard.
+  _inbox(t) { this._notify('thread/inbox/updated', { threadId: t.id, inbox: (t.inbox || []).map((p) => ({ ...p })) }, false); }
+  _takePrompt(t, p) {
+    t.inbox = t.inbox.filter((x) => x !== p);
+    this._inbox(t);
+    return [{ type: 'text', text: p.text }];
+  }
+  // A session at rest runs its next waiting prompt: steered ones first, then the head of the queue.
+  _nextPrompt(t) {
+    if (this._curTurn(t) || t.archived) return;
+    const p = t.inbox?.find((x) => x.delivery === 'steer') || t.inbox?.[0];
+    if (!p) return;
+    const input = this._takePrompt(t, p);
+    const turn = this._startTurn(t, input);
+    this._genericScript(t, turn, p.text);
   }
   _item(t, turn, item, done = false) {
     const it = { ...item, status: done ? item.status ?? 'completed' : 'inProgress' };
@@ -538,14 +556,21 @@ export class MockClient {
   _commitRevert(t) { if (!t.revert) return; t.revert = null; t.reverted = []; this._notify('thread/revert/updated', { threadId: t.id, revert: null }); }
   _run(t, steps) {
     const prev = this.runners.get(t.id); if (prev) prev.cancel = true;
-    const r = { cancel: false, steer: [] };
+    const r = { cancel: false };
     this.runners.set(t.id, r);
     (async () => {
       for (const s of steps) {
         if (r.cancel) return;
         await this._tick(s[0]);
         if (r.cancel) return;
-        while (r.steer.length) { const txt = r.steer.shift(); await this._stream(r, t, this._curTurn(t), `방향 수정 반영합니다: “${txt.slice(0, 40)}”. 남은 작업에 적용할게요.`); await this._tick(600); }
+        // Steered prompts reach the run between its steps.
+        for (let p; (p = t.inbox?.find((x) => x.delivery === 'steer'));) {
+          const turn = this._curTurn(t);
+          if (!turn) break;
+          this._item(t, turn, { type: 'userMessage', id: p.id, content: this._takePrompt(t, p) }, true);
+          await this._stream(r, t, turn, `방향 수정 반영합니다: “${p.text.slice(0, 40)}”. 남은 작업에 적용할게요.`);
+          await this._tick(600);
+        }
         await s[1](r);
       }
     })();
@@ -841,13 +866,33 @@ export class MockClient {
       this._genericScript(t, turn, input[0].text);
       return { turn: { id: turn.id, status: 'inProgress', items: [] } };
     },
-    'turn/steer'({ threadId, expectedTurnId, input }) {
+    // A prompt sent while the session works waits in its inbox: steered ones until the next step, queued ones until the
+    // work is done.
+    'turn/steer'({ threadId, expectedTurnId, input, delivery }) {
       const t = this._th(threadId); const turn = this._curTurn(t);
       if (!turn || turn.id !== expectedTurnId) throw { code: -32600, message: '진행 중인 턴이 바뀌었습니다. 다시 시도하세요' };
-      this._item(t, turn, { type: 'userMessage', id: nid('it'), content: input }, true);
-      const r = this.runners.get(threadId);
-      if (r) r.steer.push(input[0].text); else this._genericScript(t, turn, input[0].text);
+      if (!this.runners.get(threadId)) {
+        this._item(t, turn, { type: 'userMessage', id: nid('it'), content: input }, true);
+        this._genericScript(t, turn, input[0].text);
+        return { turnId: turn.id };
+      }
+      t.inbox = [...(t.inbox || []), { id: nid('in'), text: input[0].text, delivery: delivery === 'queue' ? 'queue' : 'steer' }];
+      this._inbox(t);
       return { turnId: turn.id };
+    },
+    // Steering a waiting prompt wakes a session at rest.
+    'thread/inbox/update'({ threadId, inboxId, delivery }) {
+      const t = this._th(threadId), p = t.inbox?.find((x) => x.id === inboxId);
+      if (!p) throw { code: -32600, message: '이미 전달됐거나 취소된 메시지입니다' };
+      t.inbox = t.inbox.map((x) => (x === p ? { ...x, delivery } : x));
+      this._inbox(t);
+      if (delivery === 'steer') setTimeout(() => this._nextPrompt(t), 300);
+      return {};
+    },
+    'thread/inbox/cancel'({ threadId, inboxId }) {
+      const t = this._th(threadId), p = t.inbox?.find((x) => x.id === inboxId);
+      if (p) { t.inbox = t.inbox.filter((x) => x !== p); this._inbox(t); }
+      return { cancelled: !!p };
     },
     // Side questions (/btw) as the backend keeps them: "실패" in the question fails it, "길게" gets a long answer.
     'thread/aside/list'() { return { data: [...this.asides.values()].map((a) => ({ ...a })) }; },

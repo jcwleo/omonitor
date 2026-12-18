@@ -367,6 +367,17 @@ export function asideView(a, now) {
   };
 }
 
+// ── prompts not yet delivered (opencode2 inbox) ──
+// A steered prompt reaches the agent before its next model call, so it waits at the end of the conversation, where it
+// will land. Queued ones wait for the run to end and go one at a time, first one first.
+export function inboxView(T) {
+  const rows = (T?.inbox || []).map((p) => ({
+    ...viewItem({ type: 'userMessage', id: p.id, content: [{ type: 'text', text: p.text }] }),
+    key: `inbox-${p.id}`, inboxId: p.id, queued: p.delivery === 'queue',
+  }));
+  return { steer: rows.filter((r) => !r.queued), queue: rows.filter((r) => r.queued) };
+}
+
 // ── pasted images ──
 // Images travel as file paths in the message text and the agent opens them with its read tool. The block is parsed
 // back out so the timeline shows thumbnails instead of the paths.
@@ -1038,6 +1049,7 @@ export class Store {
         return;
       }
       case 'thread/commands/updated': if (T) T.commands = Array.isArray(p.commands) ? p.commands : []; break;
+      case 'thread/inbox/updated': if (T) T.inbox = Array.isArray(p.inbox) ? p.inbox : []; break;
       case 'serverRequest/resolved': {
         const r = this.s.requests.get(p.requestId);
         if (r) { this.s.requests.delete(p.requestId); if (!r.answeredHere) this.s.resolved = [{ threadId: r.params?.threadId, verdict: '다른 곳에서 처리됨', at: Date.now() }, ...this.s.resolved].slice(0, 20); }
@@ -1067,15 +1079,27 @@ export class Store {
     this.c.respond(reqId, { answers, ...(comment ? { comment } : {}) });
     this.mark(reqId, '답변함');
   }
-  async send(id, text) {
+  // delivery 'queue': a message sent while the session works waits until the work is done instead of steering it.
+  async send(id, text, delivery = 'steer') {
     const q = asideQuestion(text);
     if (q !== null) return this.aside(id, q);
     let T = this.T(id);
     const input = [{ type: 'text', text }];
+    const mode = delivery === 'queue' ? { delivery } : {};
     if (!T.subscribed) T = await this.resume(id, this.shown() === id);
     const cur = currentTurn(T);
-    if (cur && T.status?.type === 'active') return this.guard(this.c.request('turn/steer', { threadId: id, expectedTurnId: cur.id, input }), '끼어들기 실패', id);
-    return this.guard(this.c.request('turn/start', { threadId: id, input }), '메시지를 보내지 못했습니다', id);
+    if (cur && T.status?.type === 'active') return this.guard(this.c.request('turn/steer', { threadId: id, expectedTurnId: cur.id, input, ...mode }), mode.delivery ? '대기열에 넣지 못했습니다' : '끼어들기 실패', id);
+    return this.guard(this.c.request('turn/start', { threadId: id, input, ...mode }), '메시지를 보내지 못했습니다', id);
+  }
+  // A prompt waiting in the session's inbox: steer it into the run now, hold it until the run ends, or take it back.
+  moveInbox(id, inboxId, delivery) {
+    return this.guard(this.c.request('thread/inbox/update', { threadId: id, inboxId, delivery }), delivery === 'queue' ? '대기열로 옮기지 못했습니다' : '끼어들기로 바꾸지 못했습니다');
+  }
+  // false: the agent had already received it.
+  async cancelInbox(id, inboxId) {
+    const r = await this.guard(this.c.request('thread/inbox/cancel', { threadId: id, inboxId }), '메시지를 취소하지 못했습니다');
+    if (!r?.cancelled) this.toast('이미 에이전트에게 전달된 메시지입니다', 'info');
+    return !!r?.cancelled;
   }
   async aside(id, question) {
     if (!question) { this.toast('/btw 뒤에 물어볼 내용을 적어 주세요'); return null; }

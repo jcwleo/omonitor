@@ -345,3 +345,100 @@ test('the cache hit rate follows the last model call, and only for models or ses
     ]);
   });
 });
+
+test('prompts sent during a run stay visible until delivered, and keep their steer or queue delivery', async () => {
+  const { inboxView } = await import('./app/store.js');
+  const model = { providerID: 'x', id: 'm', variant: 'high' };
+  const sessions = [
+    { id: 'run', title: '실행 중', location: { directory: '/project' }, model, time: { created: 1, updated: 1 } },
+    { id: 'rest', title: '쉬는 중', location: { directory: '/project' }, model, time: { created: 2, updated: 2 } },
+  ];
+  const user = (id: string, text: string, delivery: string) => ({ id, type: 'user', delivery, payload: { text } });
+  const writes: { method: string; path: string; body?: any }[] = [];
+  let restRead = 0;
+  const restInbox = Promise.withResolvers<void>();
+  await withBridge(sessions, (url, init) => {
+    const path = url.pathname, method = init?.method || 'GET';
+    if (path === '/api/session/active') return Response.json({ data: { run: {} } });
+    if (/\/(permission|form)$/.test(path)) return Response.json({ data: [] });
+    if (path === '/api/session/run/inbox') return Response.json({ data: [user('q1', '끝나면 테스트도', 'queue')] });
+    if (path === '/api/session/rest/inbox') {
+      // The first read races a delivery and is read again.
+      if (++restRead === 1) { restInbox.resolve(); return Response.json({ data: [user('old', '멈춘 뒤 남은 메시지', 'queue'), user('gone', '곧 전달됨', 'steer')] }); }
+      return Response.json({ data: [user('old', '멈춘 뒤 남은 메시지', 'queue')] });
+    }
+    if (method !== 'GET') {
+      writes.push({ method, path, ...(init?.body && { body: JSON.parse(String(init.body)) }) });
+      return method === 'POST' ? Response.json({ data: {} }) : new Response(null, { status: 204 });
+    }
+    return null;
+  }, async ({ bridge, client, sent, emit }) => {
+    let n = 0;
+    const call = async (method: string, params: object) => {
+      const id = ++n;
+      await bridge.message(client, JSON.stringify({ id, method, params }));
+      const reply = sent.find((m: any) => m.id === id) as any;
+      if (reply?.error) throw new Error(reply.error.message);
+      return reply?.result;
+    };
+    const inboxOf = (threadId: string) => sent.filter((m) => m.method === 'thread/inbox/updated' && m.params.threadId === threadId).at(-1)?.params.inbox;
+
+    // A running session's undelivered prompts are read at connect and come with the thread.
+    const opened = await call('thread/resume', { threadId: 'run' });
+    expect(opened.thread.inbox).toEqual([{ id: 'q1', text: '끝나면 테스트도', delivery: 'queue' }]);
+
+    await emit('session.inbox.enqueued', { sessionID: 'run', inboxID: 's1', item: { type: 'user', delivery: 'steer', payload: { text: '방향 바꿔', skills: [{ id: 'review' }] } } });
+    expect(inboxOf('run')).toEqual([
+      { id: 'q1', text: '끝나면 테스트도', delivery: 'queue' },
+      { id: 's1', text: '/skill:review 방향 바꿔', delivery: 'steer' },
+    ]);
+    const view = inboxView({ inbox: inboxOf('run') });
+    expect(view.steer.map((r: any) => [r.inboxId, r.text, r.skills.map((k: any) => k.name)])).toEqual([['s1', '방향 바꿔', ['review']]]);
+    expect(view.queue.map((r: any) => r.inboxId)).toEqual(['q1']);
+
+    await emit('session.inbox.delivery.changed', { sessionID: 'run', inboxID: 'q1', delivery: 'steer' });
+    expect(inboxOf('run').map((p: any) => p.delivery)).toEqual(['steer', 'steer']);
+
+    // Delivery turns the prompt into the user message, under the same id, and takes it off the list.
+    const before = sent.length;
+    await emit('session.inbox.delivered', { sessionID: 'run', inboxID: 's1' });
+    const after = sent.slice(before).filter((m: any) => m.method !== 'turn/started');
+    expect(after.map((m: any) => m.method)).toEqual(['item/completed', 'thread/inbox/updated']);
+    expect((after[0] as any).params.item).toMatchObject({ type: 'userMessage', id: 's1', content: [{ type: 'text', text: '/skill:review 방향 바꿔' }] });
+    expect(inboxOf('run').map((p: any) => p.id)).toEqual(['q1']);
+
+    // While running, a prompt steers unless queued; the dashboard can move or take back a waiting one.
+    await emit('session.execution.started', { sessionID: 'run' });
+    const input = [{ type: 'text', text: '다음 것' }];
+    await call('turn/steer', { threadId: 'run', expectedTurnId: '', input });
+    await call('turn/steer', { threadId: 'run', expectedTurnId: '', input, delivery: 'queue' });
+    await call('thread/inbox/update', { threadId: 'run', inboxId: 'q1', delivery: 'queue' });
+    await expect(call('thread/inbox/update', { threadId: 'run', inboxId: 'nope', delivery: 'queue' })).rejects.toThrow('이미 전달됐거나 취소된');
+
+    const cancel = (inboxId: string) => bridge.message(client, JSON.stringify({ id: 900 + inboxId.length, method: 'thread/inbox/cancel', params: { threadId: 'run', inboxId } }));
+    await emit('session.inbox.enqueued', { sessionID: 'run', inboxID: 'late', item: { type: 'user', delivery: 'steer', payload: { text: '늦은 취소' } } });
+    const cancelled = cancel('q1');
+    await emit('session.inbox.cancelled', { sessionID: 'run', inboxID: 'q1' });
+    await cancelled;
+    const tooLate = cancel('late');
+    await emit('session.inbox.delivered', { sessionID: 'run', inboxID: 'late' });
+    await tooLate;
+    expect(sent.find((m: any) => m.id === 902)).toMatchObject({ result: { cancelled: true } });
+    expect(sent.find((m: any) => m.id === 904)).toMatchObject({ result: { cancelled: false } });
+    expect(writes).toEqual([
+      { method: 'POST', path: '/api/session/run/prompt', body: { text: '다음 것', delivery: 'steer' } },
+      { method: 'POST', path: '/api/session/run/prompt', body: { text: '다음 것', delivery: 'queue' } },
+      { method: 'PATCH', path: '/api/session/run/inbox/q1', body: { delivery: 'queue' } },
+      { method: 'DELETE', path: '/api/session/run/inbox/q1' },
+      { method: 'DELETE', path: '/api/session/run/inbox/late' },
+    ]);
+    expect(inboxOf('run')).toEqual([]);
+
+    // A session at rest is read when opened; a read raced by an inbox event is read again.
+    const resting = call('thread/resume', { threadId: 'rest' });
+    await restInbox.promise;
+    await emit('session.inbox.delivered', { sessionID: 'rest', inboxID: 'gone' });
+    expect((await resting).thread.inbox).toEqual([{ id: 'old', text: '멈춘 뒤 남은 메시지', delivery: 'queue' }]);
+    expect(restRead).toBe(2);
+  });
+});

@@ -440,6 +440,13 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <sc-for list="{{ earlierItems }}" as="it"><dc-import name="McItem" it="{{ it }}" agent-name="{{ agentName }}" on-image="{{ openImage }}" on-open="{{ openHere }}" on-user="{{ onUserMsg }}" on-agent="{{ openAgentResult }}" on-steps="{{ toggleSteps }}" hint-size="100%,36px"></dc-import></sc-for>
 <sc-if value="{{ selNotSubNote }}"><div style="border-radius:var(--r);background:var(--tint);padding:8px 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--fg2)"><span style="flex:1">구독하지 않은 세션이라 실시간 알림이 오지 않고, 승인 요청은 자동으로 거절됩니다.</span><button class="btn btn-secondary" onClick="{{ subscribeSel }}" style="min-height:36px;font-size:12.5px;color:var(--fg)">구독</button></div></sc-if>
 <sc-for list="{{ selItems }}" as="it" hint-placeholder-count="6"><dc-import name="McItem" it="{{ it }}" agent-name="{{ agentName }}" on-image="{{ openImage }}" on-open="{{ openHere }}" on-user="{{ onUserMsg }}" on-agent="{{ openAgentResult }}" on-steps="{{ toggleSteps }}" hint-size="100%,36px"></dc-import></sc-for>
+<sc-for list="{{ steerRows }}" as="p"><div class="mc-prompt mc-pending" role="group" aria-label="에이전트에게 아직 전달되지 않은 메시지">
+<span class="mc-pending-head"><span class="mc-pending-spin" aria-hidden="true"></span>끼어들기 대기 중<small>{{ p.when }}</small></span>
+<sc-if value="{{ p.hasSkills }}"><div class="mc-pending-skills"><sc-for list="{{ p.skills }}" as="k"><span>스킬 <b>{{ k.name }}</b></span></sc-for></div></sc-if>
+<sc-if value="{{ p.hasText }}"><div class="mc-pending-text">{{ p.text }}</div></sc-if>
+<sc-if value="{{ p.hasImages }}"><span class="mc-pending-meta">{{ p.imageNote }}</span></sc-if>
+<div class="mc-pending-acts"><button type="button" disabled="{{ p.busy }}" onClick="{{ p.onQueue }}" title="지금 작업이 끝난 뒤에 전달합니다">대기열로</button><button type="button" disabled="{{ p.busy }}" onClick="{{ p.onEdit }}" title="보내기를 취소하고 입력창으로 되돌립니다">수정</button><button type="button" class="mc-pending-drop" disabled="{{ p.busy }}" onClick="{{ p.onCancel }}" title="보내지 않습니다">취소</button></div>
+</div></sc-for>
 <sc-if value="{{ hasRevert }}"><div role="status" style="border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:9px 12px;display:flex;flex-direction:column;gap:7px;font-family:var(--font-body)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--acc-fg);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg><span style="flex:1 1 180px;font-size:13.5px;font-weight:500;color:var(--fg)">{{ revertTitle }}</span><button class="btn btn-secondary" onClick="{{ unrevertSel }}" disabled="{{ revertBusy }}" style="min-height:36px;font-size:12.5px;color:var(--acc-fg)">되살리기</button></div><sc-if value="{{ revertHasFiles }}"><div style="display:flex;flex-direction:column;gap:2px;padding-left:24px"><sc-for list="{{ revertFiles }}" as="f"><div style="display:flex;align-items:center;gap:6px;min-width:0;font:12px var(--mono)"><span style="flex:none;font:12px var(--font-body);color:var(--fg3)">{{ f.kind }}</span><span title="{{ f.path }}" style="flex:0 1 auto;min-width:0;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.path }}</span><sc-if value="{{ f.hasAdd }}"><span style="flex:none;color:var(--add-fg)">+{{ f.add }}</span></sc-if><sc-if value="{{ f.hasDel }}"><span style="flex:none;color:var(--err-fg)">−{{ f.del }}</span></sc-if></div></sc-for></div></sc-if><span style="padding-left:24px;font-size:12px;line-height:1.45;color:var(--fg3)">다음 메시지를 보내면 확정됩니다. 그 전까지는 되살릴 수 있습니다.</span></div></sc-if>
 <sc-if value="{{ hasSelReqs }}"><div style="display:flex;flex-direction:column;gap:8px;padding:6px 0 4px"><sc-for list="{{ selReqs }}" as="r"><dc-import name="McRequestCard" r="{{ r }}" hint-size="100%,220px"></dc-import></sc-for></div></sc-if>
 <sc-if value="{{ hasCmds }}"><div role="status" aria-label="실행 중인 명령" class="mc-live-command"><button data-press="row" onClick="{{ toggleCmds }}" aria-expanded="{{ cmdExpanded }}" title="{{ cmdHint }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;min-height:{{ cmdHeadH }};padding:0 8px;box-sizing:border-box;border-radius:var(--r-md);min-width:0" style-hover="background:var(--hover)"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ terminalIcon }}"></path></svg><span style="flex:none;font:600 13.5px var(--font-heading);color:var(--fg)">실행 중인 명령</span><span style="flex:none;font:500 12px var(--font-ui);color:var(--mc-muted)">{{ cmdCount }}</span><span style="flex:1;min-width:0;font:12px var(--mono);color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ cmdPeek }}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s;transform:rotate({{ cmdRot }})"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{ cmdOpen }}"><div style="display:flex;flex-direction:column"><sc-if value="{{ cmdIdleNote }}"><div style="padding:0 8px 4px;font-size:12px;line-height:1.45;color:var(--fg3)">에이전트는 이 명령이 끝나기를 기다립니다. 끝나면 결과를 받아 이어서 작업합니다.</div></sc-if><sc-for list="{{ cmds }}" as="c"><div title="{{ c.command }}" style="display:flex;flex-direction:column;gap:2px;padding:6px 8px;border-top:1px solid var(--line-soft)"><span style="font:12.5px/1.45 var(--mono);color:var(--fg);white-space:pre-wrap;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden">{{ c.command }}</span><span style="font-size:11.5px;color:var(--fg3)">{{ c.meta }}</span></div></sc-for></div></sc-if></div></sc-if>
@@ -490,6 +497,13 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 </div></sc-for>
 </div>
 </div></sc-if>
+<sc-if value="{{ hasQueue }}"><div role="region" aria-label="대기열" class="mc-queue-region" style="max-height:{{ asideMaxH }}"><div class="mc-queue">
+<button type="button" data-press="row" class="mc-queue-head" onClick="{{ toggleQueue }}" aria-expanded="{{ queueExpanded }}" title="{{ queueHint }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 12H3 M16 6H3 M16 18H3 M18 9v6 M21 12h-6"></path></svg><span class="mc-queue-title">대기열</span><span class="mc-queue-count">{{ queueCount }}</span><span class="mc-queue-peek">{{ queuePeek }}</span><svg class="mc-queue-chev" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transform:rotate({{ queueRot }})"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{ queueOpen }}"><div class="mc-queue-list">
+<sc-for list="{{ queueRows }}" as="q"><div class="mc-queue-row"><span class="mc-queue-n">{{ q.n }}</span><span class="mc-queue-text">{{ q.label }}</span><div class="mc-pending-acts"><button type="button" class="mc-pending-go" disabled="{{ q.busy }}" onClick="{{ q.onSteer }}" title="기다리지 않고 다음 단계 전에 전달합니다">끼어들기</button><button type="button" disabled="{{ q.busy }}" onClick="{{ q.onEdit }}" title="보내기를 취소하고 입력창으로 되돌립니다">수정</button><button type="button" class="mc-pending-drop" disabled="{{ q.busy }}" onClick="{{ q.onCancel }}" title="보내지 않습니다">취소</button></div></div></sc-for>
+<div class="mc-queue-note">{{ queueNote }}</div>
+</div></sc-if>
+</div></div></sc-if>
 <sc-if value="{{ showComposer }}"><div class="mc-compose-wrap"><dc-import name="McComposer" c="{{ composer }}" hint-size="100%,110px"></dc-import></div></sc-if>
 </div>
 <sc-if value="{{ showRightRail }}"><button onClick="{{ toggleRight }}" title="Todo·에이전트·목표·변경 펼치기" style="all:unset;cursor:pointer;width:36px;flex:none;border-left:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;box-sizing:border-box;background:var(--tint);color:var(--fg2)" style-hover="background:var(--hover)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m15 6-6 6 6 6"></path></svg><span style="writing-mode:vertical-rl;font:600 13px var(--font-heading);letter-spacing:.02em">Todo · 에이전트 · 목표 · 변경</span></button></sc-if>
@@ -905,7 +919,7 @@ const SAVED_THEME = (() => {
 class Component extends DCLogic {
   state = { v: 0, now: Date.now(), w: window.innerWidth, view: 'board', selId: null, backTo: 'board', drawer: false, drawerMounted: false,
     theme: SAVED_THEME.scheme || null, themeName: SAVED_THEME.name || 'omonitor', themeMode: SAVED_THEME.mode || 'dark', themeVivid: !!SAVED_THEME.vivid, themePick: false,
-    ipadEnterSends: false, notices: false,
+    ipadEnterSends: false, notices: false, sendMode: 'steer', queueOpen: true,
     pal: null, sheet: null, dialog: null, viewer: null, menu: false, umenu: null, selMode: false, sel: {}, multiText: '', grouped: false, groupOpen: {}, bgC: {}, far: {}, lg: true, lgC: {}, lgOpen: {}, lgWt: {}, panels: { left: false, right: false }, colC: {}, secC: { archived: true },
     exp: {}, agentOpen: {}, stepsOpen: {}, doneOpen: null, runFold: false, escArmed: null, allC: false, rtab: 'todo', ptab: 'tl', q: '', lf: 'all', focus: -1, pf: null, speedIdx: 0,
     asideOpen: {}, asideCopied: null, composeFocus: false,
@@ -1181,6 +1195,7 @@ class Component extends DCLogic {
     try { this.setState({ favs: JSON.parse(localStorage.getItem('mc.favCwds') || '[]') }); } catch {}
     try { this.setState({ favModels: JSON.parse(localStorage.getItem('mc.favModels') || '[]') }); } catch {}
     if (IPAD) this.setState({ ipadEnterSends: localStorage.getItem('mc.ipadEnterSends') === '1' });
+    try { if (localStorage.getItem('mc.sendMode') === 'queue') this.setState({ sendMode: 'queue' }); } catch {}
     try { this.setState({ panels: { left: false, right: false, ...JSON.parse(localStorage.getItem('mc.panels') || '{}') } }); } catch {}
     try { const l = JSON.parse(localStorage.getItem('mc.sessionList') || '{}'); this.setState({ lg: l.grouped ?? true, lgC: l.folded || {} }); } catch {}
     try { const b = JSON.parse(localStorage.getItem('mc.board') || '{}'); this.setState({ grouped: !!b.grouped, bgC: b.folded || {} }); } catch {}
@@ -1696,7 +1711,7 @@ class Component extends DCLogic {
   }
   // A send can finish after the composer has switched sessions or unmounted.
   // Only an acknowledgement releases the original draft and its image URLs.
-  async sendDraft(id, text, images) {
+  async sendDraft(id, text, images, delivery) {
     const st = this.store, status = this.deliveries.get(id);
     if (status?.sending || status?.uncertain || st.s.conn.state !== 'open') return;
     const q = this.S.asideQuestion(text);
@@ -1708,7 +1723,7 @@ class Component extends DCLogic {
     const draft = this.draftOf(id);
     this.setDelivery(id, { sending: true });
     try {
-      await st.send(id, this.S.withImages(text, images.map((m) => m.path)));
+      await st.send(id, this.S.withImages(text, images.map((m) => m.path)), delivery);
     } catch (e) {
       const uncertain = !!e?.data?.deliveryUncertain;
       this.setDelivery(id, { uncertain, error: uncertain
@@ -1756,6 +1771,26 @@ class Component extends DCLogic {
     this.saveDraft(id, { text: [d.text, um.prompt].filter(Boolean).join('\n\n'), images: [...d.images, ...images] });
     this.draftRevs.set(id, (this.draftRevs.get(id) || 0) + 1);
     this.focusComposer();
+  }
+  // One action at a time per waiting prompt. The inbox notification redraws it once opencode has applied the change; an
+  // edit puts the text back in the message box only if the prompt was taken back before the agent got it.
+  inboxBusy = new Set();
+  async inboxAct(id, p, act) {
+    if (this.inboxBusy.has(p.inboxId)) return;
+    this.inboxBusy.add(p.inboxId);
+    this.setState((s) => ({ v: s.v + 1 }));
+    try {
+      if (act === 'steer' || act === 'queue') await this.store.moveInbox(id, p.inboxId, act);
+      else if ((await this.store.cancelInbox(id, p.inboxId)) && act === 'edit') this.restorePrompt(id, p);
+    } catch {}
+    finally {
+      this.inboxBusy.delete(p.inboxId);
+      this.setState((s) => ({ v: s.v + 1 }));
+    }
+  }
+  setSendMode(mode) {
+    this.setState({ sendMode: mode });
+    try { localStorage.setItem('mc.sendMode', mode); } catch {}
   }
   async revertTo(um) {
     this.setState({ umenu: null });
@@ -2890,7 +2925,8 @@ class Component extends DCLogic {
           phone: isPhone, offline: connState !== 'open', delivery: this.deliveries.get(T.id),
           onResize: this.pinTimeline, activityCode: live?.code,
           onChecked: () => this.setDelivery(T.id, null),
-          onSend: (text, images) => this.sendDraft(T.id, text, images),
+          onSend: (text, images, delivery) => this.sendDraft(T.id, text, images, delivery),
+          sendMode: s.sendMode, onSendMode: (mode) => this.setSendMode(mode),
           onUpload: st.c.backend?.upload ? (file) => st.upload(file) : null, imageFiles: S.imageFiles,
           onInterrupt: () => this.confirm('interrupt', T.id), onEscape: () => this.escStop(T.id), escArmed: s.escArmed === T.id,
           onSettings: (patch) => { st.setSettings(T.id, patch).catch(() => {}); },
@@ -2912,6 +2948,23 @@ class Component extends DCLogic {
             onFold: () => setOpen(false), onClose: () => st.dismissAside(a.id),
             copyLabel: s.asideCopied === a.id ? '복사됨' : '복사', onCopy: () => this.copyAside(a) };
         }),
+      });
+      // Prompts the agent has not received yet: a steered one waits at the end of the conversation, queued ones above the
+      // message box, folded like the side questions while a phone's keyboard is up.
+      const inbox = S.inboxView(T), queueOpen = !kbFold && s.queueOpen;
+      const act = (p, kind) => () => this.inboxAct(T.id, p, kind);
+      const label = (p) => [p.prompt, p.images.length && `이미지 ${p.images.length}장`].filter(Boolean).join(' · ');
+      Object.assign(vals, {
+        steerRows: inbox.steer.map((p) => ({ ...p, busy: this.inboxBusy.has(p.inboxId), imageNote: `이미지 ${p.images.length}장`,
+          when: running ? '다음 단계 전에 전달됩니다' : '다음 실행이 시작되면 전달됩니다',
+          onQueue: act(p, 'queue'), onEdit: act(p, 'edit'), onCancel: act(p, 'cancel') })),
+        hasQueue: inbox.queue.length > 0 && (!isPhone || ptab === 'tl'),
+        queueCount: String(inbox.queue.length), queueOpen, queueExpanded: queueOpen ? 'true' : 'false', queueRot: queueOpen ? '0deg' : '-90deg',
+        queueHint: queueOpen ? '접기' : '펼치기', queuePeek: queueOpen ? '' : label(inbox.queue[0] || { prompt: '', images: [] }),
+        queueNote: running ? '지금 작업이 끝나면 위에서부터 하나씩 전달합니다.' : '작업이 멈춰 있어 기다리는 중입니다. 끼어들기를 누르면 바로 전달합니다.',
+        toggleQueue: () => { if (kbFold) { document.activeElement?.blur?.(); this.setState({ queueOpen: true }); return; } this.setState({ queueOpen: !queueOpen }); },
+        queueRows: inbox.queue.map((p, i) => ({ key: p.key, n: String(i + 1), label: label(p), busy: this.inboxBusy.has(p.inboxId),
+          onSteer: act(p, 'steer'), onEdit: act(p, 'edit'), onCancel: act(p, 'cancel') })),
       });
       vals.menuItems = [
         { icon: ICONS.rename, label: '이름 변경', hint: '', fg: 'var(--fg)', onTap: () => this.confirm('rename', T.id, { input: T.name || '' }) },
