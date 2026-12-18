@@ -42,14 +42,7 @@
 .mc-compose-stop>span{background:var(--err-tint);color:var(--err-fg)}
 .mc-compose-stop:hover>span{background:color-mix(in oklab,var(--err) 23%,var(--card))}
 .mc-compose-info{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 4px;font-size:12px;color:var(--fg2)}
-.mc-compose-mode{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mc-send-mode{flex:none;display:flex;padding:1px;border-radius:7px;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line-soft)}
-.mc-send-mode button{all:unset;position:relative;cursor:pointer;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font:500 11.5px var(--font-ui);color:var(--mc-muted);white-space:nowrap;transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease}
-/* The switch is drawn as small as the status text beside it; the tap area reaches the row's full height. */
-.mc-send-mode button::after{content:"";position:absolute;inset:-5px 0}
-.mc-send-mode button:hover{color:var(--fg)}
-.mc-send-mode button[aria-checked="true"]{background:var(--seg);box-shadow:var(--seg-shadow);color:var(--acc-fg);font-weight:600}
-.mc-send-mode button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc-compose-mode{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mc-compose-keys{flex:none;color:var(--mc-muted);font:11.5px var(--font-ui)}
 .mc-compose-usage{display:flex;align-items:center;flex:none;gap:5px;margin-left:auto;color:var(--mc-muted);font:11.5px var(--font-ui);font-variant-numeric:tabular-nums}
 .mc-compose-usage svg{width:14px;height:14px;rotate:-90deg}
@@ -66,6 +59,22 @@
   .mc-attach span,.mc-compose-usage .mc-ctx-name,.mc-compose-cache .mc-ctx-name{display:none}
   .mc-compose-info .mc-attach{justify-content:center;width:44px;padding:0}
 }
+/* While the agent works, send asks whether the message steers the run or waits in the queue. Same floating surface as
+   the model picker, opened over the send button's side. */
+.mc-send-dismiss{position:fixed;inset:0;z-index:19}
+.mc-send-menu{position:absolute;z-index:20;bottom:100%;right:10px;width:min(300px,100% - 20px);display:flex;flex-direction:column;gap:2px;padding:5px;box-sizing:border-box;background:var(--bg2);border-radius:13px;border:1px solid var(--line2);box-shadow:var(--shadow-lg);animation:mcPop var(--dur) var(--ease-out);transform-origin:right bottom}
+.mc-send-opt{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px;box-sizing:border-box;border-radius:9px;transition:background-color var(--dur-fast) ease}
+.mc-send-opt:hover{background:var(--hover)}
+.mc-send-opt[data-active="true"]{background:var(--mc-active)}
+.mc-send-opt:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mc-send-menu .mc-send-opt .mc-symbol{width:16px;height:16px;flex:none;color:var(--mc-muted)}
+.mc-send-menu .mc-send-opt[data-active="true"] .mc-symbol{color:var(--acc-fg)}
+.mc-send-opt-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.mc-send-opt-name{font:600 13.5px/1.3 var(--font-ui);color:var(--fg)}
+.mc-send-opt[data-active="true"] .mc-send-opt-name{color:var(--acc-fg)}
+.mc-send-opt-desc{font:400 12px/1.35 var(--font-ui);color:var(--mc-muted)}
+.mc-send-opt kbd{flex:none;font:500 11.5px var(--mono);color:var(--mc-muted)}
+@media (max-width:699px){.mc-send-menu{width:calc(100% - 20px);max-width:360px}}
 /* Slash command & skill palette: shares the model picker's floating surface and session row geometry. */
 .mc-slash-pal{position:absolute;z-index:18;bottom:100%;left:10px;width:min(560px,100% - 20px);max-height:min(340px,var(--app-h,100dvh) - 100% - 12px - env(safe-area-inset-top));display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--bg2);border-radius:13px;border:1px solid var(--line2);box-shadow:var(--shadow-lg);animation:mcPop var(--dur) var(--ease-out);transform-origin:left bottom}
 .mc-slash-head{flex:none;display:flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border-bottom:1px solid var(--line-soft);color:var(--fg)}
@@ -169,10 +178,6 @@
 <div class="mc-compose-info">
 <span style="width:6px;height:6px;border-radius:50%;flex:none;background:{{ modeDot }};animation:{{ modeAnim }}"></span>
 <span class="mc-compose-mode" title="{{ modeTitle }}" style="color:{{ modeColor }}">{{ modeHint }}</span>
-<sc-if value="{{ showSendMode }}"><div class="mc-send-mode" role="radiogroup" aria-label="작업 중에 보낼 때">
-<button type="button" role="radio" aria-checked="{{ steerOn }}" onMouseDown="{{ keepFocus }}" onClick="{{ pickSteer }}" title="다음 단계 전에 지금 작업에 반영합니다">끼어들기</button>
-<button type="button" role="radio" aria-checked="{{ queueOn }}" onMouseDown="{{ keepFocus }}" onClick="{{ pickQueue }}" title="지금 작업이 끝난 뒤 하나씩 차례로 전달합니다">대기열</button>
-</div></sc-if>
 <sc-if value="{{ stopKeys }}"><span class="mc-compose-keys">{{ runKeys }}</span></sc-if>
 <sc-if value="{{ hasCache }}"><span class="mc-compose-cache" title="{{ cacheTitle }}" aria-label="{{ cacheTitle }}" role="img">
 <svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.75"></ellipse><path d="M4.5 5.5v13c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75v-13 M4.5 12c0 1.5 3.4 2.75 7.5 2.75s7.5-1.25 7.5-2.75"></path></svg>
@@ -182,7 +187,18 @@
 <span class="mc-ctx-name">컨텍스트</span>{{ usageLabel }}</span></sc-if>
 <sc-if value="{{ canAttach }}"><button class="mc-attach" type="button" onClick="{{ pickImage }}" aria-label="이미지 첨부" title="이미지 첨부 — 붙여넣기(⌘V)나 끌어다 놓기도 됩니다"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 16-5-5-9 9"></path></svg><span>이미지</span></button><input ref="{{ fileRef }}" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange="{{ onPick }}" style="display:none"></sc-if>
 </div>
-<sc-if value="{{ hasImages }}"><div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 6px 2px 0"><sc-for list="{{ imageChips }}" as="im"><div title="{{ im.title }}" style="position:relative;width:56px;height:56px;flex:none;border:1px solid {{ im.bd }};border-radius:var(--r-md);background:var(--tint)"><img src="{{ im.preview }}" alt="붙여넣은 이미지" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;opacity:{{ im.opacity }}"><sc-if value="{{ im.hasNote }}"><span style="position:absolute;left:0;right:0;bottom:0;padding:1px 0;font-size:11px;text-align:center;background:rgba(10,11,12,.72);color:{{ im.noteColor }}">{{ im.note }}</span></sc-if><button onClick="{{ im.onRemove }}" title="첨부 빼기" style="all:unset;cursor:pointer;position:absolute;top:-8px;right:-8px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);font-size:14px;line-height:1;color:var(--fg)">×</button></div></sc-for></div></sc-if>
+<sc-if value="{{ hasImages }}"><div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 6px 2px 0"><sc-for list="{{ imageChips }}" as="im"><div title="{{ im.title }}" style="position:relative;width:56px;height:56px;flex:none;border:1px solid {{ im.bd }};border-radius:var(--r-md);background:var(--tint)"><img src="{{ im.preview }}" alt="붙여넣은 이미지" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;opacity:{{ im.opacity }}"><sc-if value="{{ im.hasNote }}"><span style="position:absolute;left:0;right:0;bottom:0;padding:1px 0;font-size:11px;text-align:center;background:rgba(10,11,12,.72);color:{{ im.noteColor }}">{{ im.note }}</span></sc-if><button onClick="{{ im.onRemove }}" title="첨부 빼기" style="all:unset;cursor:pointer;position:absolute;top:-8px;right:-8px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);font-size:14px;line-height:1;color:var(--fg)">×</button></div></sc-for></div></sc-if><sc-if value="{{ menuShow }}">
+<div class="mc-send-dismiss" onMouseDown="{{ keepFocus }}" onClick="{{ closeMenu }}"></div>
+<div class="mc-send-menu" role="menu" aria-label="작업 중에 보내기" onKeyDown="{{ menuKey }}">
+<sc-for list="{{ menuItems }}" as="m">
+<button type="button" class="mc-send-opt" role="menuitem" data-active="{{ m.active }}" data-pick="{{ m.key }}" onMouseDown="{{ keepFocus }}" onMouseEnter="{{ m.onHover }}" onClick="{{ m.onPick }}">
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ m.icon }}"></path></svg>
+<span class="mc-send-opt-main"><span class="mc-send-opt-name">{{ m.label }}</span><span class="mc-send-opt-desc">{{ m.desc }}</span></span>
+<sc-if value="{{ m.hasKey }}"><kbd>{{ m.keyHint }}</kbd></sc-if>
+</button>
+</sc-for>
+</div>
+</sc-if>
 <sc-if value="{{ sendError }}"><div role="alert" style="display:flex;align-items:center;gap:8px;color:var(--warn);font-size:13px;line-height:1.45"><span style="overflow-wrap:anywhere;max-height:15vh;overflow:auto">{{ sendError }}</span><sc-if value="{{ uncertain }}"><button type="button" class="btn btn-secondary" disabled="{{ c.offline }}" onClick="{{ c.onChecked }}" style="flex:none;margin-left:auto;min-height:44px;padding:0 8px">기록 확인함</button></sc-if></div></sc-if>
 <div class="mc-compose-dock" style="grid-template-areas:{{ areas }}">
 <button class="btn mc-compose-model" type="button" ref="{{ modelButtonRef }}" onClick="{{ toggleModel }}" onKeyDown="{{ modelKey }}" title="{{ modelTitle }}" aria-label="{{ modelButtonLabel }}" aria-haspopup="dialog" aria-expanded="{{ modelOpen }}">
@@ -192,7 +208,7 @@
 <svg class="mc-symbol mc-model-down" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg>
 </button>
 <textarea ref="{{ taRef }}" rows="1" autocomplete="off" aria-label="메시지" readOnly="{{ sending }}" class="mc-compose-ta" value="{{ text }}" onChange="{{ onChange }}" onKeyDown="{{ onKey }}" onCompositionEnd="{{ onCompEnd }}" onPaste="{{ onPaste }}" placeholder="{{ placeholder }}" style="grid-area:input;display:block;min-height:44px;height:44px;max-height:150px;resize:none;overflow-y:auto;padding:11px 6px;font-size:{{ inputSize }};line-height:20px;color:var(--fg);min-width:0;width:100%;box-sizing:border-box"></textarea>
-<button type="button" class="btn mc-compose-action mc-compose-send" disabled="{{ sendDisabled }}" onClick="{{ send }}" title="{{ sendLabel }}" aria-label="{{ sendLabel }}" aria-busy="{{ sendBusy }}"><span><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ sendIcon }}"></path></svg></span></button>
+<button type="button" class="btn mc-compose-action mc-compose-send" ref="{{ sendRef }}" disabled="{{ sendDisabled }}" onMouseDown="{{ sendDown }}" onClick="{{ sendClick }}" title="{{ sendLabel }}" aria-label="{{ sendLabel }}" aria-busy="{{ sendBusy }}" aria-haspopup="{{ sendPopup }}" aria-expanded="{{ sendExpanded }}"><span><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="{{ sendIcon }}"></path></svg></span></button>
 <sc-if value="{{ c.running }}"><button type="button" class="btn mc-compose-action mc-compose-stop" onClick="{{ c.onInterrupt }}" aria-label="중단" title="{{ stopTitle }}"><span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" rx="2.5" fill="currentColor"></rect></svg></span></button></sc-if>
 <sc-if value="{{ showKeys }}"><span class="mc-compose-keys" style="grid-area:ctx;justify-self:center;align-self:center">↵ 보내기 · ⇧↵ 줄바꿈</span></sc-if>
 </div>
@@ -204,12 +220,16 @@ const GROUP = { command: '명령', skill: '스킬', keyword: '키워드' };
 // Touch devices default to newline; virtual keyboards can emit the same codes as physical keyboards.
 const TOUCH_KEYBOARD = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const INLINE = '"model input send stop"';
-const OTHER_MODE = { steer: 'queue', queue: 'steer' };
 const QUEUE_ICON = 'M11 12H3 M16 6H3 M16 18H3 M18 9v6 M21 12h-6';
+// How a message sent while the agent works reaches it, in the order the send menu lists them.
+const DELIVERIES = [
+  { key: 'steer', label: '끼어들기', desc: '다음 단계 전에 지금 작업에 반영합니다', icon: 'M5 19 19 5 M9 5h10v10' },
+  { key: 'queue', label: '대기열', desc: '지금 작업이 끝난 뒤 차례로 전달합니다', icon: QUEUE_ICON },
+];
 const HANGUL = /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/;
 const fmtK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 class Component extends DCLogic {
-  state = { text: '', idx: 0, wide: false, modelOpen: false, allModels: false, images: [], drag: false };
+  state = { text: '', idx: 0, wide: false, modelOpen: false, allModels: false, images: [], drag: false, sendMenu: false, sendPick: 0 };
   fileRef = React.createRef();
   // The draft (text and attached images) lives with the parent per session: switching to the inbox or board unmounts
   // this component, and switching sessions reuses it, so it loads the session's draft and saves every change back.
@@ -221,6 +241,8 @@ class Component extends DCLogic {
   // draftRev changes when the parent rewrote the draft itself (a reverted message put back in the box).
   componentDidUpdate() {
     this.takeFocus();
+    // The question is moot once the work is over; it must not come back with the next run.
+    if (this.state.sendMenu && !this.props.c?.running) this.setState({ sendMenu: false });
     const id = this.props.c?.threadId;
     if (this.draftFor !== id || this.draftRev !== (this.props.c?.draftRev || 0)) { this.loadDraft(); return; }
     const { text, images } = this.state;
@@ -232,7 +254,7 @@ class Component extends DCLogic {
     this.draftFor = this.props.c?.threadId;
     this.draftRev = this.props.c?.draftRev || 0;
     this.saved = { text, images };
-    this.setState({ text, images, wide: text.includes('\n'), idx: 0 }, () => requestAnimationFrame(() => this.fit()));
+    this.setState({ text, images, wide: text.includes('\n'), idx: 0, sendMenu: false }, () => requestAnimationFrame(() => this.fit()));
   }
   // Pasted images upload right away; send waits until every one has a saved path.
   attach(files) {
@@ -316,14 +338,28 @@ class Component extends DCLogic {
       else if (bottom > box.scrollTop + vis) box.scrollTop = bottom - vis;
     });
   }
-  // other: the send-mode switch's other side (⌥↵), for this message only. It matters only while the session works.
-  send(text = this.state.text, other = false) {
+  sendable(text) {
     const { images } = this.state;
-    const t = text.trim();
-    if (images.some((m) => m.status !== 'ready') || this.palOpen(text) || (!t && !images.length)) return;
-    const mode = this.props.c?.sendMode === 'queue' ? 'queue' : 'steer';
-    this.props.c?.onSend?.(t, images, other ? OTHER_MODE[mode] : mode);
+    return !(images.some((m) => m.status !== 'ready') || this.palOpen(text) || (!text.trim() && !images.length));
   }
+  // delivery matters only while the session works: steer goes in before its next step, queue after the work is done.
+  send(text = this.state.text, delivery = 'steer') {
+    if (this.sendable(text)) this.props.c?.onSend?.(text.trim(), this.state.images, delivery);
+  }
+  // While the agent works, sending first asks how the message should reach it. A /btw question goes neither way.
+  asks(text = this.state.text) { return !!this.props.c?.running && !/^\/btw\s/.test(text); }
+  submit(text = this.state.text) {
+    if (!this.sendable(text)) return;
+    if (!this.asks(text)) return this.send(text);
+    this.menuAt = performance.now();
+    this.setState({ sendMenu: true, sendPick: 0 });
+  }
+  deliver(delivery) {
+    this.setState({ sendMenu: false });
+    this.send(this.state.text, delivery);
+  }
+  sendRef = React.createRef();
+  closeMenu = () => { if (this.state.sendMenu) this.setState({ sendMenu: false }); };
   renderVals() {
     const c = this.props.c || {};
     const { text } = this.state;
@@ -378,9 +414,8 @@ class Component extends DCLogic {
     // A /btw side question neither steers a running turn nor starts one, so the hint and the button say so.
     const aside = /^\/btw\s/.test(text);
     const retry = sendError && !uncertain;
-    // While the session works a message either steers the run or waits in its queue; the switch shows which.
-    const queue = !!c.running && !aside && c.sendMode === 'queue';
-    const pickMode = (mode) => () => { if (c.sendMode !== mode) c.onSendMode?.(mode); };
+    const asks = !!c.running && !aside;
+    const menuShow = this.state.sendMenu && asks && !sending, pickAt = this.state.sendPick;
     return {
       c, text, palShow: show, palEmpty: show && flat.length === 0, hasPalQuery, palQuery, palCount, groups, palRef: this.palRef, taRef: this.taRef,
       placeholder: c.placeholder || (c.phone ? '메시지' : c.onUpload ? '메시지 · / 명령·스킬 · 이미지 붙여넣기' : '메시지 · / 명령·스킬'),
@@ -417,20 +452,48 @@ class Component extends DCLogic {
       modeHint: c.offline ? '연결이 복구되면 보낼 수 있습니다' : failedUpload ? '업로드에 실패한 이미지를 빼고 다시 첨부하세요' : c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.phone ? (c.activity || (c.running ? '작업 중' : '대기 중 · 새 메시지')) : c.running ? c.activity || '작업 중' : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
       modeTitle: [c.activity, c.activityCode].filter(Boolean).join(' · '),
       modeColor: c.running && c.escArmed ? 'var(--err-fg)' : 'inherit', stopKeys: c.running && !TOUCH_KEYBOARD && !c.phone,
-      runKeys: aside ? 'Esc×2 중단' : `⌥↵ ${c.sendMode === 'queue' ? '끼어들기' : '대기열'} · Esc×2 중단`,
-      showSendMode: !!c.running && !aside && !!c.onSendMode,
-      steerOn: queue ? 'false' : 'true', queueOn: queue ? 'true' : 'false',
-      pickSteer: pickMode('steer'), pickQueue: pickMode('queue'),
-      // A tap on the switch must not take the keyboard away from the message box.
+      runKeys: aside ? 'Esc×2 중단' : '⌥↵ 대기열 · Esc×2 중단',
+      // A tap on the menu must not take the keyboard away from the message box.
       keepFocus: (e) => e.preventDefault(),
+      menuShow, closeMenu: this.closeMenu, sendRef: this.sendRef,
+      menuItems: DELIVERIES.map((d, i) => ({
+        key: d.key, label: d.label, desc: d.desc, icon: d.icon, active: i === pickAt ? 'true' : 'false',
+        // Enter takes the highlighted one; ⌥↵ queues without the menu.
+        hasKey: !TOUCH_KEYBOARD && (i === pickAt || d.key === 'queue'), keyHint: i === pickAt ? '↵' : '⌥↵',
+        onHover: () => { if (this.state.sendPick !== i) this.setState({ sendPick: i }); },
+        onPick: () => this.deliver(d.key),
+      })),
+      menuKey: (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const n = 1 - this.state.sendPick;
+          this.setState({ sendPick: n });
+          e.currentTarget.querySelectorAll('button')[n]?.focus();
+        } else if (e.key === 'Escape') {
+          e.preventDefault(); e.stopPropagation();
+          this.closeMenu();
+          this.sendRef.current?.focus({ preventScroll: true });
+        }
+      },
+      sendPopup: asks ? 'menu' : 'false', sendExpanded: menuShow ? 'true' : 'false',
+      sendDown: (e) => { if (asks) e.preventDefault(); },
+      sendClick: (e) => {
+        if (!asks) return this.send();
+        if (this.state.sendMenu) return this.closeMenu();
+        this.submit();
+        const ta = this.taRef.current;
+        // A keyboard press moves into the menu; a click leaves the cursor where it was, in the box when it is there.
+        if (e.detail === 0) requestAnimationFrame(() => document.querySelector('.mc-send-menu button')?.focus());
+        else if (!TOUCH_KEYBOARD && ta && document.activeElement !== ta) ta.focus({ preventScroll: true });
+      },
       stopTitle: TOUCH_KEYBOARD ? '중단' : '중단 (Esc 두 번)',
       showKeys: wide && !c.phone && !TOUCH_KEYBOARD && c.enterSends,
       modeDot: c.running || c.activity ? 'var(--acc)' : 'var(--idle)',
       modeAnim: c.running ? 'mcPulse 1.4s infinite' : 'none',
       sending, sendError, uncertain,
-      sendLabel: sending ? '전송 중…' : retry ? '다시 보내기' : aside ? '묻기' : queue ? '대기열에 넣기' : c.running ? '끼어들기' : '보내기',
+      sendLabel: sending ? '전송 중…' : retry ? '다시 보내기' : aside ? '묻기' : asks ? '보내기 — 끼어들기 또는 대기열' : '보내기',
       sendBusy: String(sending),
-      sendIcon: sending ? 'M21 12a9 9 0 1 1-9-9' : retry ? 'M4 10a8 8 0 1 1 1 7 M4 4v6h6' : queue ? QUEUE_ICON : 'M12 19V5 M5.5 11.5 12 5l6.5 6.5',
+      sendIcon: sending ? 'M21 12a9 9 0 1 1-9-9' : retry ? 'M4 10a8 8 0 1 1 1 7 M4 4v6h6' : 'M12 19V5 M5.5 11.5 12 5l6.5 6.5',
       sendDisabled: !!(c.offline || sending || uncertain || (!text.trim() && !imgs.length) || show || imgs.some((m) => m.status !== 'ready')),
       inputSize: c.phone ? '16px' : '14.5px',
       areas: wide ? '"input input input input" "model ctx send stop"' : INLINE,
@@ -475,11 +538,11 @@ class Component extends DCLogic {
       effortItems: efforts.map((e) => ({ label: e, active: e === effort ? 'true' : 'false', onTap: () => { c.onSettings?.({ effort: e }); this.closeModel(); } })),
       onChange: (e) => {
         const v = e.target.value;
-        if (c.phone) return this.setState({ text: v, idx: 0 }, () => this.fit());
+        if (c.phone) return this.setState({ text: v, idx: 0, sendMenu: false }, () => this.fit());
         this.fit();
         const el = this.taRef.current;
         const w = v.includes('\n') || (this.state.wide ? v.length > 0 : (el && el.scrollHeight > 46));
-        this.setState({ text: v, idx: 0, wide: !!w }, () => requestAnimationFrame(() => this.fit()));
+        this.setState({ text: v, idx: 0, wide: !!w, sendMenu: false }, () => requestAnimationFrame(() => this.fit()));
       },
       // A key code cannot identify a physical keyboard: iPhone software Return also reports code "Enter".
       // Touch defaults to a line break; iPad users can opt into sending without guessing the keyboard source.
@@ -489,16 +552,27 @@ class Component extends DCLogic {
       // keydown, which then still carries keyCode 229.
       onKey: (e) => {
         const sendKey = e.key === 'Enter' && !e.shiftKey && !e.altKey && (e.metaKey || e.ctrlKey || c.enterSends);
-        // ⌥↵ sends this one message the other way (queue instead of steer, or back).
-        const otherKey = e.key === 'Enter' && e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && !!c.running && !aside;
+        // ⌥↵ queues a message for after the work without asking.
+        const queueKey = e.key === 'Enter' && e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey && asks;
         const justComposed = !e.nativeEvent?.isComposing && performance.now() - (this.compEndAt || 0) < 100;
         if ((e.nativeEvent?.isComposing || e.keyCode === 229) && !justComposed) {
-          if (sendKey || otherKey) { this.sendOnCompose = e.metaKey || e.ctrlKey || otherKey ? 'always' : 'hangul'; this.composeOther = otherKey; }
-          if ((sendKey && (e.metaKey || e.ctrlKey)) || otherKey) e.preventDefault();
+          if (sendKey || queueKey) { this.sendOnCompose = e.metaKey || e.ctrlKey || queueKey ? 'always' : 'hangul'; this.composeQueue = queueKey; }
+          if ((sendKey && (e.metaKey || e.ctrlKey)) || queueKey) e.preventDefault();
           return;
         }
         this.sendOnCompose = false;
-        if (otherKey) { e.preventDefault(); if (!e.repeat) this.send(undefined, true); return; }
+        if (queueKey) { e.preventDefault(); if (!e.repeat) this.deliver('queue'); return; }
+        if (menuShow) {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); this.setState({ sendPick: 1 - pickAt }); return; }
+          if (e.key === 'Escape') { e.preventDefault(); this.closeMenu(); return; }
+          // The Enter that opened the menu can arrive twice (Chrome repeats it after a Hangul syllable commits); only a
+          // later press picks. On a touch keyboard, Return keeps typing a line break unless it sends.
+          if (e.key === 'Enter' && !e.shiftKey && (!TOUCH_KEYBOARD || sendKey)) {
+            e.preventDefault();
+            if (!e.repeat && performance.now() - (this.menuAt || 0) > 200) this.deliver(DELIVERIES[pickAt].key);
+            return;
+          }
+        }
         if (this.palOpen(this.state.text) && flat.length) {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
@@ -514,18 +588,20 @@ class Component extends DCLogic {
           else if (c.running) c.onEscape?.(); // a second press within a moment stops the turn (parent's escStop)
           return;
         }
-        if (sendKey) { e.preventDefault(); if (!e.repeat) this.send(); }
+        if (sendKey) { e.preventDefault(); if (!e.repeat) this.submit(); }
       },
       // The committed syllable reaches the textarea around compositionend, so the send reads the box right after it.
       // A plain Enter only sends for Hangul: in Japanese or Chinese input, Enter confirms the conversion.
       onCompEnd: (e) => {
         this.compEndAt = performance.now();
-        const mode = this.sendOnCompose, other = !!this.composeOther;
-        this.sendOnCompose = this.composeOther = false;
+        const mode = this.sendOnCompose, queue = !!this.composeQueue;
+        this.sendOnCompose = this.composeQueue = false;
         if (!mode || (mode === 'hangul' && !HANGUL.test(e?.data || ''))) return;
-        setTimeout(() => this.send(this.taRef.current?.value ?? this.state.text, other), 0);
+        setTimeout(() => {
+          const text = this.taRef.current?.value ?? this.state.text;
+          if (queue) this.send(text, 'queue'); else this.submit(text);
+        }, 0);
       },
-      send: () => this.send(),
     };
   }
 }

@@ -919,7 +919,7 @@ const SAVED_THEME = (() => {
 class Component extends DCLogic {
   state = { v: 0, now: Date.now(), w: window.innerWidth, view: 'board', selId: null, backTo: 'board', drawer: false, drawerMounted: false,
     theme: SAVED_THEME.scheme || null, themeName: SAVED_THEME.name || 'omonitor', themeMode: SAVED_THEME.mode || 'dark', themeVivid: !!SAVED_THEME.vivid, themePick: false,
-    ipadEnterSends: false, notices: false, sendMode: 'steer', queueOpen: true,
+    ipadEnterSends: false, notices: false, queueOpen: true,
     pal: null, sheet: null, dialog: null, viewer: null, menu: false, umenu: null, selMode: false, sel: {}, multiText: '', grouped: false, groupOpen: {}, bgC: {}, far: {}, lg: true, lgC: {}, lgOpen: {}, lgWt: {}, panels: { left: false, right: false }, colC: {}, secC: { archived: true },
     exp: {}, agentOpen: {}, stepsOpen: {}, doneOpen: null, runFold: false, escArmed: null, allC: false, rtab: 'todo', ptab: 'tl', q: '', lf: 'all', focus: -1, pf: null, speedIdx: 0,
     asideOpen: {}, asideCopied: null, composeFocus: false,
@@ -1195,7 +1195,6 @@ class Component extends DCLogic {
     try { this.setState({ favs: JSON.parse(localStorage.getItem('mc.favCwds') || '[]') }); } catch {}
     try { this.setState({ favModels: JSON.parse(localStorage.getItem('mc.favModels') || '[]') }); } catch {}
     if (IPAD) this.setState({ ipadEnterSends: localStorage.getItem('mc.ipadEnterSends') === '1' });
-    try { if (localStorage.getItem('mc.sendMode') === 'queue') this.setState({ sendMode: 'queue' }); } catch {}
     try { this.setState({ panels: { left: false, right: false, ...JSON.parse(localStorage.getItem('mc.panels') || '{}') } }); } catch {}
     try { const l = JSON.parse(localStorage.getItem('mc.sessionList') || '{}'); this.setState({ lg: l.grouped ?? true, lgC: l.folded || {} }); } catch {}
     try { const b = JSON.parse(localStorage.getItem('mc.board') || '{}'); this.setState({ grouped: !!b.grouped, bgC: b.folded || {} }); } catch {}
@@ -1787,10 +1786,6 @@ class Component extends DCLogic {
       this.inboxBusy.delete(p.inboxId);
       this.setState((s) => ({ v: s.v + 1 }));
     }
-  }
-  setSendMode(mode) {
-    this.setState({ sendMode: mode });
-    try { localStorage.setItem('mc.sendMode', mode); } catch {}
   }
   async revertTo(um) {
     this.setState({ umenu: null });
@@ -2926,7 +2921,6 @@ class Component extends DCLogic {
           onResize: this.pinTimeline, activityCode: live?.code,
           onChecked: () => this.setDelivery(T.id, null),
           onSend: (text, images, delivery) => this.sendDraft(T.id, text, images, delivery),
-          sendMode: s.sendMode, onSendMode: (mode) => this.setSendMode(mode),
           onUpload: st.c.backend?.upload ? (file) => st.upload(file) : null, imageFiles: S.imageFiles,
           onInterrupt: () => this.confirm('interrupt', T.id), onEscape: () => this.escStop(T.id), escArmed: s.escArmed === T.id,
           onSettings: (patch) => { st.setSettings(T.id, patch).catch(() => {}); },
