@@ -80,12 +80,12 @@ code{font:12px var(--mono);color:var(--fg2);white-space:nowrap}
 @keyframes sheet{from{translate:0 100%}}
 @keyframes fade{from{opacity:0}}
 @keyframes pulse{0%,100%{opacity:.45}50%{opacity:.9}}
-@media (max-width:699px){
-  dialog{align-items:flex-end;padding:max(12px,env(safe-area-inset-top)) 0 0}
+@container mc (width < 700px){
+  dialog{align-items:flex-end;padding:max(12px,var(--safe-top)) 0 0}
   .surface{width:100%;max-height:100%;border-width:1px 0 0;border-radius:var(--r-lg) var(--r-lg) 0 0;animation:sheet var(--dur-slow) var(--ease-out)}
-  .note{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  .note{padding-bottom:max(14px,var(--safe-bottom))}
 }
-@media (max-width:360px){.time{order:1;flex-basis:100%}}
+@container mc (width <= 360px){.time{order:1;flex-basis:100%}}
 @media (max-width:699px),(pointer:coarse){
   .btn,.icon{min-height:44px;min-width:44px}
   .more{min-height:44px}

@@ -323,7 +323,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-reset::before { content:'('; opacity:.65 }
 .mc .mc-reset::after { content:')'; opacity:.65 }
 .mc .mc-usage[aria-expanded="true"] { background:var(--sel) }
-@media (max-width:1599px) {
+@container mc (width < 1600px) {
   .mc .mc-usage { --split:9px; font-size:11.5px }
   .mc .mc-usage-group { display:grid; grid-template-columns:auto auto; gap:1px 7px }
   .mc .mc-plan-logo { grid-row:1/span 2; align-self:center }
@@ -332,12 +332,12 @@ textarea.input { min-height: 90px; resize: vertical; }
   .mc .mc-reset { font-size:11px }
   .mc .mc-usage-error { grid-row:1/span 2 }
 }
-@media (min-width:700px) and (max-width:1339px) {
+@container mc (700px <= width < 1340px) {
   .mc .mc-head:has(.mc-usage) .mc-brand { display:none }
   .mc .mc-head:has(.mc-usage) .mc-navigation button { padding-inline:6px }
   .mc .mc-head:has(.mc-usage) .mc-tools { gap:3px }
 }
-@media (min-width:700px) and (max-width:1099px) {
+@container mc (700px <= width < 1100px) {
   .mc .mc-head:has(.mc-usage) .mc-navigation svg,
   .mc .mc-head:has(.mc-usage) .mc-nav-search>span:first-of-type { display:none }
   .mc .mc-head:has(.mc-usage) .mc-navigation { gap:0 }
@@ -347,7 +347,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-limits {
   display:flex; gap:8px 30px; justify-content:center; flex:none; flex-wrap:wrap; padding:9px 14px;
   background:var(--mc-canvas); border-bottom:1px solid var(--line); font:12px/1.6 var(--font-ui);
-  max-height:32vh; overflow:auto; overscroll-behavior:contain; animation:mcDrop var(--dur) var(--ease-out);
+  max-height:32%; overflow:auto; overscroll-behavior:contain; animation:mcDrop var(--dur) var(--ease-out);
 }
 .mc .mc-limits>div { flex:1; min-width:0; max-width:360px }
 .mc .mc-limits strong { display:flex; align-items:center; gap:6px; margin-bottom:4px }
@@ -396,12 +396,12 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-notice-info span,.mc .mc-notice strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .mc .mc-notice strong { font-size:14px; font-weight:600 }
 .mc .mc-notice-body { color:var(--fg2); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
-@media (max-width:699px) {
+@container mc (width < 700px) {
   .mc .mc-bell { width:44px; height:44px }
   .mc .mc-bell>span { right:3px; top:3px }
   .mc .mc-notice-backdrop { align-items:flex-end; padding:0; background:rgb(0 0 0 / .4) }
   .mc .mc-notices {
-    width:100%; max-height:85%; padding-bottom:env(safe-area-inset-bottom);
+    width:100%; max-height:85%; padding-bottom:var(--safe-bottom);
     border:0; border-radius:16px 16px 0 0; animation:mcSheet var(--dur) var(--ease-out);
   }
 }
@@ -575,7 +575,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-bot-title .mc-symbol { vertical-align:middle; width:12px; height:12px }
 .mc .mc-bot-editor {
   position:fixed; inset:0; padding:0; margin:auto; color:var(--fg); background:var(--bg2); width:min(460px,96%);
-  bottom:max(0px,100dvh - var(--app-h,100dvh)); transform:var(--app-shift,none);
+  bottom:max(0px,100dvh / var(--mc-zoom) - var(--app-h)); transform:var(--app-shift,none);
   max-height:calc(var(--app-h,100dvh) - 28px); border:1px solid var(--line2); border-radius:var(--r-lg); box-shadow:var(--shadow-lg);
 }
 .mc .mc-bot-editor::backdrop { background:rgba(0,0,0,.5); backdrop-filter:blur(4px) }
@@ -647,7 +647,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-bot-editor [data-remove] { margin-right:auto; color:var(--err-fg) }
 .mc .mc-bot-editor [role=alert] { color:var(--err-fg); padding:6px 16px 10px; overflow-wrap:anywhere }
 .mc .mc-bot-editor .mc-delete { background:var(--err); color:var(--on-err) }
-@media (max-width:1099px) {
+@container mc (width < 1100px) {
   .mc .mc-bots { flex:1; width:auto; border:none }
   .mc .mc-bot-scroll { padding-inline:12px }
   .mc .mc-bots-head { min-height:52px }
@@ -658,18 +658,18 @@ textarea.input { min-height: 90px; resize: vertical; }
   .mc .mc-bot-fields .input { min-height:44px; font-size:16px }
   .mc .mc-bot-fields .mc-bot-proactive-toggle { min-height:44px; padding:9px 12px }
 }
-@media (max-width:699px) {
+@container mc (width < 700px) {
   .mc .mc-bot-editor { margin:0; top:auto; width:100%; max-width:none; border-radius:var(--r-lg) var(--r-lg) 0 0 }
-  .mc .mc-bot-editor .mc-form-actions { padding-bottom:max(8px,env(safe-area-inset-bottom)) }
+  .mc .mc-bot-editor .mc-form-actions { padding-bottom:max(8px,var(--safe-bottom)) }
 }
-@media (max-width:429px) {
+@container mc (width < 430px) {
   .mc .mc-personal-head ~ .mc-chat-status>span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
 }
-@media (max-width:369px) {
+@container mc (width < 370px) {
   .mc .mc-personal-head>span[aria-hidden] { display:none }
   .mc .mc-personal-head { gap:0 }
 }
-@media (max-width:359px) {
+@container mc (width < 360px) {
   .mc .mc-bot-proactive-row { grid-template-columns:minmax(0,1fr) }
 }
 @media (prefers-reduced-motion:reduce) {
@@ -800,6 +800,31 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc [data-theme-list] { border-top:1px solid var(--line-soft); scrollbar-width:thin }
 .mc .mc-settings,.mc .mc-drawer { overscroll-behavior:contain; scrollbar-width:thin }
 .mc .mc-settings>.mc-option,.mc .mc-settings>.mc-enter-pref { min-height:max(39px,var(--mc-target)) }
+.mc .mc-zoom {
+  display:flex; align-items:center; flex:none; gap:9px; padding:2px 4px 2px 10px;
+  font:450 13.5px/1.4 var(--font-ui); white-space:nowrap;
+}
+.mc .mc-zoom .mc-symbol { color:var(--mc-muted) }
+.mc .mc-zoom>div {
+  margin-left:auto; display:flex; align-items:center; min-width:0; border-radius:var(--r-md);
+  background:var(--tint); box-shadow:inset 0 0 0 1px var(--line);
+}
+.mc .mc-zoom button {
+  all:unset; cursor:pointer; text-align:center; width:max(40px,var(--mc-target)); height:var(--mc-target);
+  border-radius:var(--r-md); font-weight:600; touch-action:manipulation;
+}
+.mc .mc-zoom button:first-child { font-size:12px }
+.mc .mc-zoom button:last-child { font-size:19px }
+.mc .mc-zoom button[aria-live] { flex:none; width:53px; color:var(--acc-fg); font-size:13px; font-variant-numeric:tabular-nums }
+.mc .mc-zoom button:enabled:hover { background:var(--hover) }
+.mc .mc-zoom button:enabled:active { background:var(--sel) }
+.mc .mc-zoom button:disabled { cursor:default; color:var(--fg3); opacity:.55 }
+.mc .mc-zoom button:focus-visible { outline:2px solid var(--acc); outline-offset:-2px }
+@container mc (width < 310px) {
+  .mc .mc-zoom .mc-symbol { display:none }
+  .mc .mc-zoom { padding-inline:3px; gap:4px }
+  .mc .mc-drawer .mc-option { white-space:nowrap; gap:5px; padding-inline:4px }
+}
 .mc .mc-pref-note { color:var(--mc-muted); font-size:12px; line-height:1.5; padding:0 12px 7px 35px; word-break:keep-all }
 .mc .mc-switch {
   width:30px; height:18px; margin-left:auto; background:var(--line3); border-radius:9px; flex:none;
@@ -815,17 +840,17 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-drawer-head { padding:0 0 0 9px; border:none }
 .mc .mc-drawer .mc-brand { border:none; padding:0 }
 .mc .mc-drawer .mc-section-label { border-top:1px solid var(--line); margin:5px 0 0 }
-.mc .mc-phone-head { white-space:nowrap; display:flex; align-items:center; flex:none; padding:max(4px,env(safe-area-inset-top)) 4px 2px }
+.mc .mc-phone-head { white-space:nowrap; display:flex; align-items:center; flex:none; padding:max(4px,var(--safe-top)) 4px 2px }
 .mc .mc-phone-title { font:650 16px var(--font-heading); color:var(--fg) }
 .mc .mc-phone-title small { font:12px var(--font-ui); margin-left:5px; color:var(--fg3) }
-.mc .mc-phone-head .mc-tools { flex:1; gap:0; justify-content:flex-end }
+.mc .mc-phone-head .mc-tools { flex:1; min-width:0; gap:0; justify-content:flex-end }
 .mc .mc-open-drawer,.mc .mc-reload { all:unset; cursor:pointer; position:relative; flex:none; display:grid; place-items:center; width:34px; height:34px; color:var(--fg2); border-radius:var(--r-md) }
 .mc .mc-open-drawer,.mc .mc-phone-head .mc-reload { width:44px; height:44px }
 .mc .mc-open-drawer .mc-symbol { width:22px; height:22px; stroke-width:1.5 }
 .mc .mc-reload .mc-symbol { width:18px; height:18px }
 .mc .mc-reload:hover,.mc .mc-open-drawer:hover { color:var(--fg); background:var(--hover) }
 .mc .mc-phone-head button:focus-visible { outline:2px solid var(--acc); outline-offset:-2px }
-.mc .mc-phone-head .mc-usage { padding:0; justify-content:center; flex:1 }
+.mc .mc-phone-head .mc-usage { padding:0; justify-content:safe center; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none }
 .mc .mc-phone-action {
   all:unset; display:grid; place-items:center; min-width:44px; min-height:44px; cursor:pointer;
   padding:0 5px; border-radius:7px; color:var(--fg2); font:500 12.5px var(--font-ui); box-sizing:border-box;
@@ -833,36 +858,53 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-phone-action[aria-pressed="true"] { background:var(--acc-tint) }
 .mc .mc-phone-action:focus-visible { outline:2px solid var(--acc); outline-offset:-2px }
 .mc .mc-phone-action svg { display:none }
-@media (max-width:539px) {
+@container mc (width < 540px) {
   .mc .mc-phone-action svg+span { display:none }
   .mc .mc-phone-action svg { display:block; width:18px; height:18px }
   .mc .mc-phone-head:has(.mc-usage) .mc-phone-title small { display:none }
 }
-@media (max-width:459px) {
+@container mc (width < 460px) {
   .mc .mc-phone-head:has(.mc-usage) .mc-phone-title { display:none }
 }
-@media (max-width:519px), (min-width:700px) and (max-width:839px) {
+@container mc (width < 520px) or (700px <= width < 840px) {
   .mc .mc-usage { --split:5px; font-size:11px }
   .mc .mc-usage-group { column-gap:4px }
   .mc .mc-usage .mc-plan-logo { width:16px; height:16px }
   .mc .mc-meter { grid-template-columns:20px minmax(32px,max-content) auto; gap:2px }
   .mc .mc-reset { font-size:10.5px }
 }
-@media (max-width:379px), (min-width:700px) and (max-width:789px) {
+@container mc (width < 380px) or (700px <= width < 790px) {
   .mc .mc-usage { --split:4px; padding-inline:0 }
   .mc .mc-usage-group { column-gap:3px }
   .mc .mc-reset { padding-left:1px; letter-spacing:-.035em }
   .mc .mc-reset::before,.mc .mc-reset::after { content:none }
 }
-@media (max-width:339px) {
+@container mc (width < 340px) {
   .mc .mc-phone-head { padding-inline:0 }
 }
-@media (min-width:1600px) and (max-width:1659px) {
+@container mc (width < 320px) {
+  /* One row per provider keeps both reset times visible without making the header taller. */
+  .mc .mc-phone-head .mc-usage { display:grid; grid-template-rows:repeat(2,auto); grid-auto-flow:column; align-content:center; gap:2px 6px }
+  .mc .mc-usage-group { display:flex; gap:6px }
+  .mc .mc-usage-group+.mc-usage-group { padding:0; border:0 }
+  .mc .mc-meter { display:flex }
+  .mc .mc-meter:first-of-type { min-width:58px }
+  .mc .mc-phone-head :is(.mc-bell,.mc-open-drawer) { width:36px }
+  .mc .mc-chat-status>span { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .mc div:has(>.mc-chat-status) { gap:2px!important }
+  .mc div:has(>.mc-chat-status)>button { width:36px!important }
+  .mc div:has(>.mc-chat-status)>div { overflow:hidden }
+}
+@container mc (width < 245px) {
+  .mc .mc-meter>span:first-child { display:none }
+  .mc .mc-meter:first-of-type { min-width:42px }
+}
+@container mc (1600px <= width < 1660px) {
   .mc .mc-usage { --split:8px; padding-inline:0 }
   .mc .mc-usage-group { gap:7px }
   .mc .mc-meter { gap:4px }
 }
-@media (min-width:700px) and (max-width:939px) {
+@container mc (700px <= width < 940px) {
   /* Override the tablet header's blanket button padding without shrinking tap targets. */
   .mc .mc-head:has(.mc-usage) :is(.mc-usage,.mc-reload) { padding-inline:0!important }
   .mc .mc-head:has(.mc-usage) .mc-navigation button {
@@ -873,13 +915,13 @@ textarea.input { min-height: 90px; resize: vertical; }
   .mc .mc-head:has(.mc-usage) .mc-nav-search svg { display:none }
   .mc .mc-head:has(.mc-usage) .mc-tools { gap:1px }
 }
-@media (min-width:700px) and (max-width:749px) {
+@container mc (700px <= width < 750px) {
   .mc .mc-head:has(.mc-usage) .mc-navigation button { padding-inline:3px!important }
   .mc .mc-head:has(.mc-usage) .mc-tools>span[role="status"] { padding-inline:2px!important }
 }
 .mc .mc-bottom {
   display:grid; grid-template-columns:repeat(5,1fr); border-top:1px solid var(--line);
-  padding:0 6px max(3px, env(safe-area-inset-bottom)); background:var(--bg); flex:none;
+  padding:0 6px max(3px, var(--safe-bottom)); background:var(--bg); flex:none;
 }
 .mc .mc-bottom button {
   all:unset; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center;
@@ -1015,7 +1057,7 @@ textarea.input { min-height: 90px; resize: vertical; }
   .mc [data-theme-pick] .mc-effort button { min-width:44px }
   .mc .mc-shell-actions .btn,.mc .dialog-actions .btn { min-height:44px!important }
 }
-@media (max-width:699px) {
+@container mc (width < 700px) {
   .mc .mc-shell-row { grid-template-columns:minmax(0,1fr); gap:2px }
   .mc .mc-shell-heading small { order:1; width:100% }
   .mc .mc-shell-heading small:empty { display:none }
@@ -1062,7 +1104,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-model-dismiss { position:fixed; inset:0; z-index:19 }
 .mc .mc-model-picker {
   position:absolute; z-index:20; bottom:100%; left:10px; width:min(354px,100% - 20px);
-  max-height:min(476px,var(--app-h,100dvh) - 100% - 12px - env(safe-area-inset-top));
+  max-height:min(476px,var(--app-h,100dvh) - 100% - 12px - var(--safe-top));
   display:flex; flex-direction:column; overflow:auto; box-sizing:border-box;
   background:var(--bg2); border-radius:13px; border:1px solid var(--line2); box-shadow:var(--shadow-lg);
   animation:mcPop var(--dur) var(--ease-out); transform-origin:left bottom; scrollbar-width:thin;
@@ -1109,7 +1151,7 @@ textarea.input { min-height: 90px; resize: vertical; }
 .mc .mc-model-picker button:focus-visible,.mc .mc-effort button:focus-visible,.mc .mc-model-toggle:focus-visible {
   outline:2px solid var(--acc); outline-offset:-2px;
 }
-@media (max-width:699px) {
+@container mc (width < 700px) {
   .mc .mc-model-picker { width:calc(100% - 20px); max-width:420px }
   .mc .mc-model-dismiss { background:rgb(0 0 0 / .2) }
 }
@@ -1117,17 +1159,16 @@ textarea.input { min-height: 90px; resize: vertical; }
   .mc .mc-effort button,.mc .mc-model-choice,.mc .mc-model-toggle { min-height:44px }
   .mc .mc-model-icon-button { width:44px; height:44px }
 }
-@media (max-width:1099px) {
+@container mc (width < 1100px) {
   .mc .mc-head { gap:10px; padding-inline:10px }
   .mc .mc-navigation button { gap:5px; padding-inline:7px; font-size:13px }
   .mc .mc-panel-tabs button { min-height:42px }
 }
-@media (max-width:699px) {
+@container mc (width < 700px) {
   .mc .mc-board-tools { min-height:44px; padding:0 6px 0 10px; gap:3px }
   .mc .mc-board-actions { gap:0 }
   .mc .mc-panel-tabs button { height:42px; font-size:13px }
-  .mc { --mc-gap:6px }
-  .mc .mc-conversation { padding:5px 12px 12px }
+  .mc .mc-conversation { --mc-gap:6px; padding:5px 12px 12px }
   .mc .mc-compose-wrap { padding-inline:0 }
   .mc .mc-prompt { max-width:95%; padding:7px 11px 9px }
   .mc .mc-limits { flex-direction:column; flex-wrap:nowrap; justify-content:flex-start }

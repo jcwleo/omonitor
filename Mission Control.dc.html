@@ -32,7 +32,7 @@
 .mc .agent-chat::backdrop{background:rgba(0,0,0,.5);backdrop-filter:blur(4px)}
 .mc .agent-chat button{min-height:44px!important}
 .mc .agent-chat [data-agent-history] [style*="word-break"]{word-break:keep-all!important;overflow-wrap:anywhere}
-@media(max-width:699px){.mc .agent-chat{top:0;left:0;translate:none;width:100%;height:var(--app-h,100dvh);margin:0;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+@container mc (width < 700px){.mc .agent-chat{top:0;left:0;translate:none;width:100%;height:var(--app-h,100dvh);margin:0;border:0;border-radius:0;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}}
 /* The app is one fixed screen; only its panels scroll. Without this, iOS (home-screen web app) drags and rubber-bands
    the whole page, header and composer included, whenever a panel is pushed past its end. */
 html,body{margin:0;height:var(--root-h, 100%);background:#161618;overflow:hidden;overscroll-behavior:none}
@@ -122,7 +122,17 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 /* 100vh is taller than the visible area on iOS (Safari toolbars, home-screen web app status bar) and pushes the
    composer off-screen; dvh tracks the viewport actually shown. --app-h and --app-shift fit it to the visual viewport
    while an on-screen keyboard or iPadOS's floating shortcut bar covers part of the screen (see fitViewport). */
-.mc{height:100vh;height:100dvh;height:var(--app-h, 100dvh);transform:var(--app-shift, none)}
+/* Zoom reflows the app, not the viewport. Keep the breakpoints, keyboard and hardware insets in app pixels. */
+.mc{
+  container:mc / inline-size;zoom:var(--mc-zoom);
+  --app-h:calc(var(--viewport-h,100dvh) / var(--mc-zoom));
+  --app-shift:translateY(calc(var(--viewport-top) / var(--mc-zoom)));
+  --safe-top:calc(env(safe-area-inset-top) / var(--mc-zoom));
+  --safe-right:calc(env(safe-area-inset-right) / var(--mc-zoom));
+  --safe-bottom:calc(env(safe-area-inset-bottom) / var(--mc-zoom));
+  --safe-left:calc(env(safe-area-inset-left) / var(--mc-zoom));
+  height:100vh;height:var(--app-h);transform:var(--app-shift,none)
+}
 /* iOS 27 home-screen apps: WebKit drops the blur over the top edge only while a fixed element across that edge lends the
    status bar a color, and only when the bar is not black-translucent. It reads the element's computed background-color,
    so background-clip:text on an empty box lends --bg without painting a band. Over 10px tall (below that WebKit does not
@@ -144,7 +154,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 .mc .mc-updates button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .mc .mc-updates button:disabled{cursor:default;opacity:.75}
 .mc button[data-news="yes"]::after{content:"";position:absolute;top:4px;right:4px;width:8px;height:8px;box-shadow:0 0 0 2px var(--bg);border-radius:50%;background:var(--acc)}
-@media(min-width:700px) and (max-width:939px){
+@container mc (700px <= width < 940px){
   .mc .mc-head>div:first-child{display:none}
   .mc .mc-head{gap:6px!important;padding-left:8px!important}
   .mc .mc-head button{min-height:40px!important;padding-inline:6px!important}
@@ -154,7 +164,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 .mc [data-chips]::-webkit-scrollbar{display:none}
 </style>
 </helmet>
-<div class="mc" data-theme="{{ theme }}" style="display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:var(--font-body);overflow:hidden;position:relative;padding-top:{{ safeTop }}">
+<div class="mc" data-theme="{{ theme }}" style="--mc-zoom:{{ zoomScale }};display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:var(--font-body);overflow:hidden;position:relative;padding-top:{{ safeTop }}">
 <div class="ios-status-color" aria-hidden="true"></div>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute;pointer-events:none"><defs>
 <path id="mc-logo-claude" fill="#d97757" d="{{ planLogos.claude }}"></path>
@@ -556,13 +566,19 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 
 <sc-if value="{{ drawerMounted }}">
 <div onClick="{{ closeDrawer }}" style="position:absolute;inset:0;background:rgba(10,11,12,.6);opacity:{{ drawerO }};pointer-events:{{ drawerPE }};transition:opacity .22s;z-index:40"></div>
-<div class="mc-drawer" style="position:absolute;top:0;bottom:0;left:0;width:318px;max-width:86vw;background:var(--side);border-right:1px solid var(--line);border-radius:0 var(--r-lg) var(--r-lg) 0;transform:translateX({{ drawerX }});transition:transform .26s cubic-bezier(.2,.8,.2,1);z-index:41;display:flex;flex-direction:column;padding:max(7px, env(safe-area-inset-top)) 7px max(14px, env(safe-area-inset-bottom));overflow:auto;box-sizing:border-box">
+<div class="mc-drawer" style="position:absolute;top:0;bottom:0;left:0;width:318px;max-width:max(86%,min(280px,100% - 16px));background:var(--side);border-right:1px solid var(--line);border-radius:0 var(--r-lg) var(--r-lg) 0;transform:translateX({{ drawerX }});transition:transform .26s cubic-bezier(.2,.8,.2,1);z-index:41;display:flex;flex-direction:column;padding:max(7px, var(--safe-top)) 7px max(14px, var(--safe-bottom));overflow:auto;box-sizing:border-box">
 <div class="mc-drawer-head"><div class="mc-brand"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2"><g transform="rotate(-34 16 16)"><ellipse cx="11" cy="16" rx="5" ry="11"></ellipse><ellipse cx="16" cy="16" rx="5" ry="11"></ellipse><ellipse cx="21" cy="16" rx="5" ry="11"></ellipse></g></svg>omonitor</div><button class="mc-dismiss" aria-label="메뉴 닫기" onClick="{{ closeDrawer }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12 M6 18 18 6"></path></svg></button></div>
 <div style="padding:0 12px 7px;font:12px var(--mono);color:var(--fg3)">127.0.0.1 · <span style="color:{{ connDot }}">{{ connLabel }}</span></div>
 <div class="mc-section-label">프로젝트</div>
 <button class="mc-option" data-press="row" onClick="{{ clearProjectFilter }}" style="background:{{ allProjBg }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"></path></svg>전체</button>
 <sc-for list="{{ projects }}" as="p"><button class="mc-option" data-press="row" onClick="{{ p.onTap }}" style="background:{{ p.bg }};color:{{ p.fg }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg><span class="mc-truncate">{{ p.name }}</span><small>{{ p.count }}</small></button></sc-for>
 <div class="mc-section-label">설정</div>
+<div class="mc-zoom" role="group" aria-label="화면 크기">
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"></path></svg>화면 크기
+<div><button type="button" aria-label="화면 축소" title="화면 축소" onClick="{{ zoomOut }}" disabled="{{ zoomMin }}">가</button>
+<button type="button" aria-live="polite" aria-label="{{ zoomResetLabel }}" title="100%로 재설정" onClick="{{ zoomReset }}">{{ zoomLabel }}</button>
+<button type="button" aria-label="화면 확대" title="화면 확대" onClick="{{ zoomIn }}" disabled="{{ zoomMax }}">가</button></div>
+</div>
 <sc-if value="{{ drawerReload }}"><button class="mc-option" type="button" onClick="{{ reloadPage }}"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5 M20 12a8 8 0 1 0-2.3 5.7M20 7l-2.3-2.7"></path></svg>페이지 새로고침</button></sc-if>
 <sc-if value="{{ isIPad }}"><label class="mc-enter-pref"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 5v10H4m5-5-5 5 5 5"></path></svg>Enter로 전송<small>{{ enterHint }}</small><input type="checkbox" role="switch" aria-label="Enter로 전송" checked="{{ ipadEnterSends }}" onChange="{{ changeEnter }}"></label></sc-if>
 <button class="mc-option" data-press="row" type="button" onClick="{{ openThemePick }}" aria-haspopup="dialog"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 3v18 M15 7v10 M18 10v4"></path></svg>테마<small>{{ themeLabel }}</small><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></svg></button>
@@ -708,7 +724,13 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 
 <sc-if value="{{ prefsOpen }}">
 <div onClick="{{ closePrefs }}" style="position:absolute;inset:0;z-index:45">
-<div class="mc-settings" onClick="{{ stop }}" style="animation:mcPop var(--dur) var(--ease-out);transform-origin:100% 0;position:absolute;top:{{ prefsTop }};max-height:calc(100% - {{ prefsTop }} - 12px);overflow:auto;right:10px;width:304px;padding:6px;box-sizing:border-box;background:var(--bg2);border:1px solid var(--line2);border-radius:13px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column">
+<div class="mc-settings" onClick="{{ stop }}" style="animation:mcPop var(--dur) var(--ease-out);transform-origin:100% 0;position:absolute;top:{{ prefsTop }};max-height:calc(100% - {{ prefsTop }} - 12px);overflow:auto;right:10px;width:min(304px,100% - 20px);padding:6px;box-sizing:border-box;background:var(--bg2);border:1px solid var(--line2);border-radius:13px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column">
+<div class="mc-zoom" role="group" aria-label="화면 크기">
+<svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"></path></svg>화면 크기
+<div><button type="button" aria-label="화면 축소" title="화면 축소" onClick="{{ zoomOut }}" disabled="{{ zoomMin }}">가</button>
+<button type="button" aria-live="polite" aria-label="{{ zoomResetLabel }}" title="100%로 재설정" onClick="{{ zoomReset }}">{{ zoomLabel }}</button>
+<button type="button" aria-label="화면 확대" title="화면 확대" onClick="{{ zoomIn }}" disabled="{{ zoomMax }}">가</button></div>
+</div>
 <sc-if value="{{ isIPad }}"><label class="mc-enter-pref"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 5v10H4m5-5-5 5 5 5"></path></svg>Enter로 전송<small>{{ enterHint }}</small><input type="checkbox" role="switch" aria-label="Enter로 전송" checked="{{ ipadEnterSends }}" onChange="{{ changeEnter }}"></label></sc-if>
 <button class="mc-option" data-press="row" type="button" onClick="{{ openThemePick }}" aria-haspopup="dialog"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 3v18 M15 7v10 M18 10v4"></path></svg>테마<small>{{ themeLabel }}</small><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"></path></svg></button>
 <div class="mc-rule"></div>
@@ -781,8 +803,8 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 
 <sc-if value="{{ viewerOpen }}">
 <div data-exit="pop" onClick="{{ closeViewer }}" style="animation:mcFade var(--dur-fast) ease-out;position:absolute;inset:0;z-index:75;background:rgba(10,11,12,.94);color:#ececee">
-<div style="position:absolute;inset:calc(max(8px, env(safe-area-inset-top)) + 52px) 0 0;display:flex;overflow:auto;padding:0 env(safe-area-inset-right) max(8px, env(safe-area-inset-bottom)) env(safe-area-inset-left)"><img data-surface="1" src="{{ viewerUrl }}" alt="{{ viewerAlt }}" onLoad="{{ onViewerLoad }}" onClick="{{ onViewerImage }}" style="animation:mcPop var(--dur) var(--ease-out);display:block;flex:none;margin:auto;max-width:{{ viewerMax }};max-height:{{ viewerMax }};cursor:{{ viewerCursor }}"></div>
-<div class="mc-view-tools" style="position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:6px;padding:max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left))">
+<div style="position:absolute;inset:calc(max(8px, var(--safe-top)) + 52px) 0 0;display:flex;overflow:auto;padding:0 var(--safe-right) max(8px, var(--safe-bottom)) var(--safe-left)"><img data-surface="1" src="{{ viewerUrl }}" alt="{{ viewerAlt }}" onLoad="{{ onViewerLoad }}" onClick="{{ onViewerImage }}" style="animation:mcPop var(--dur) var(--ease-out);display:block;flex:none;margin:auto;max-width:{{ viewerMax }};max-height:{{ viewerMax }};cursor:{{ viewerCursor }}"></div>
+<div class="mc-view-tools" style="position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:6px;padding:max(8px, var(--safe-top)) max(8px, var(--safe-right)) 0 max(14px, var(--safe-left))">
 <span style="flex:1;min-width:0;font-size:12.5px;color:rgba(236,236,238,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ viewerHint }}</span>
 <sc-if value="{{ viewerNewTab }}"><a href="{{ viewerUrl }}" target="_blank" rel="noopener" onClick="{{ viewerOpenTab }}" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:7px;background:transparent;font-size:13px;color:#ececee;white-space:nowrap" style-hover="background:rgba(255,255,255,.17)"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5H4v15h15v-6 M13 4h7v7 M20 4 10 14"></path></svg>새 창에서 열기</a></sc-if>
 <button onClick="{{ closeViewer }}" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 11px;border-radius:7px;background:transparent;font-size:13px;color:#ececee;white-space:nowrap" style-hover="background:rgba(255,255,255,.17)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.8;stroke-linecap:round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>닫기<sc-if value="{{ modalKeys }}"><span style="font:11.5px var(--mono);color:rgba(236,236,238,.6)">Esc</span></sc-if></button>
@@ -916,8 +938,19 @@ function paintTheme(css, bg) {
 const SAVED_THEME = (() => {
   try { const t = JSON.parse(localStorage.getItem('mc.theme') || 'null'); if (t?.css) paintTheme(t.css, t.bg); return t || {}; } catch { return {}; }
 })();
+const ZOOM_LEVELS = [80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150];
+function loadZoom() {
+  try {
+    const zoom = Number(localStorage.getItem('mc.zoom'));
+    if (ZOOM_LEVELS.includes(zoom)) return zoom;
+  } catch {}
+  return 100;
+}
+function zoomLayout(zoom) {
+  return { zoom, scale: zoom / 100, w: window.innerWidth * 100 / zoom };
+}
 class Component extends DCLogic {
-  state = { v: 0, now: Date.now(), w: window.innerWidth, view: 'board', selId: null, backTo: 'board', drawer: false, drawerMounted: false,
+  state = { v: 0, now: Date.now(), ...zoomLayout(loadZoom()), view: 'board', selId: null, backTo: 'board', drawer: false, drawerMounted: false,
     theme: SAVED_THEME.scheme || null, themeName: SAVED_THEME.name || 'omonitor', themeMode: SAVED_THEME.mode || 'dark', themeVivid: !!SAVED_THEME.vivid, themePick: false,
     ipadEnterSends: false, notices: false, queueOpen: true,
     pal: null, sheet: null, dialog: null, viewer: null, menu: false, umenu: null, selMode: false, sel: {}, multiText: '', grouped: false, groupOpen: {}, bgC: {}, far: {}, lg: true, lgC: {}, lgOpen: {}, lgWt: {}, panels: { left: false, right: false }, colC: {}, secC: { archived: true },
@@ -1037,7 +1070,7 @@ class Component extends DCLogic {
       this.exits = new MutationObserver((recs) => { for (const r of recs) for (const n of r.removedNodes) if (n.nodeType === 1 && n.dataset.exit) this.ghostOut(r.target, n, r.nextSibling); });
       this.exits.observe(root, { childList: true });
     }
-    this.onResize = () => this.setState({ w: window.innerWidth });
+    this.onResize = () => this.setState(zoomLayout(this.state.zoom));
     this.onKey = (e) => this.key(e);
     this.onModalKey = (e) => this.modalKey(e);
     window.addEventListener('resize', this.onResize);
@@ -1071,25 +1104,25 @@ class Component extends DCLogic {
       document.body.append(inset);
       this.fitViewport = () => {
         const root = document.documentElement;
-        if (vv.scale > 1.01) { for (const p of ['--app-h', '--app-shift', '--root-h']) root.style.removeProperty(p); return; }
+        if (vv.scale > 1.01) { for (const p of ['--viewport-h', '--viewport-top', '--root-h']) root.style.removeProperty(p); return; }
         if (window.scrollY) window.scrollTo(0, 0);
         if (vv.width !== rest.w) rest = { w: vv.width, h: 0 };
         rest.h = Math.max(rest.h, vv.height);
         // After an app switch WebKit can keep reporting the old keyboard height and pan until the next edit.
         const useLayout = interruptedKeyboard && vv.scale >= 0.99;
         if (navigator.standalone === true && parseFloat(getComputedStyle(inset).paddingTop) > 0 && (useLayout || vv.height >= rest.h - 1)) {
-          root.style.setProperty('--app-h', '100vh'); root.style.setProperty('--root-h', '100vh'); root.style.removeProperty('--app-shift');
+          root.style.setProperty('--viewport-h', '100vh'); root.style.setProperty('--root-h', '100vh'); root.style.removeProperty('--viewport-top');
           return;
         }
         root.style.removeProperty('--root-h');
         if (useLayout) {
-          root.style.removeProperty('--app-h'); // fall back to 100dvh, including any toolbar or orientation change
-          root.style.removeProperty('--app-shift');
+          root.style.removeProperty('--viewport-h'); // fall back to 100dvh, including any toolbar or orientation change
+          root.style.removeProperty('--viewport-top');
           return;
         }
-        root.style.setProperty('--app-h', `${Math.round(vv.height)}px`);
+        root.style.setProperty('--viewport-h', `${Math.round(vv.height)}px`);
         const y = Math.round(vv.pageTop);
-        if (y > 0) root.style.setProperty('--app-shift', `translateY(${y}px)`); else root.style.removeProperty('--app-shift');
+        if (y > 0) root.style.setProperty('--viewport-top', `${y}px`); else root.style.removeProperty('--viewport-top');
       };
       vv.addEventListener('resize', this.fitViewport);
       vv.addEventListener('scroll', this.fitViewport);
@@ -1274,7 +1307,7 @@ class Component extends DCLogic {
     const el = this.detailRef.current;
     if (!el) return;
     el.style.transition = 'none';
-    el.style.transform = `translateX(${dx}px)`;
+    el.style.transform = `translateX(${dx / this.state.scale}px)`;
     el.style.boxShadow = '-10px 0 24px rgba(0,0,0,.35)';
   }
   settleDetail(go, back) {
@@ -1342,7 +1375,7 @@ class Component extends DCLogic {
       const on = s.themeMode === m;
       return { label: MODE_LABEL[m], on: on ? 'true' : 'false', onTap: () => this.setTheme({ mode: m }, true) };
     });
-    const top = `calc(${this.store?.s.conn.state === 'reconnecting' ? 97 : 52}px + env(safe-area-inset-top))`;
+    const top = `calc(${this.store?.s.conn.state === 'reconnecting' ? 97 : 52}px + var(--safe-top))`;
     return {
       themePickOpen: true, tpItems, tpModes, closeThemePick: () => this.setState({ themePick: false }),
       tpHasOnly: !!only, tpOnly: only ? `이 테마는 ${MODE_LABEL[only]} 모드만 있습니다` : '', tpKeys: !isPhone && !COARSE,
@@ -1350,7 +1383,7 @@ class Component extends DCLogic {
       tpVividHint: s.themeName === TH.DEFAULT ? '기본 테마는 이미 선명합니다' : s.theme === 'light' ? '배경은 밝게, 글자는 진하게' : '배경은 어둡게, 글자는 밝게',
       tpZ: isPhone ? '72' : '45',
       ...(isPhone
-        ? { tpTop: 'auto', tpRight: '0', tpBottom: '0', tpLeft: '0', tpW: 'auto', tpMaxH: '62%', tpRadius: 'var(--r-lg) var(--r-lg) 0 0', tpAnim: 'mcSheet var(--dur-slow) var(--ease-out)', tpOrigin: '50% 100%', tpPadBottom: 'max(12px, env(safe-area-inset-bottom))' }
+        ? { tpTop: 'auto', tpRight: '0', tpBottom: '0', tpLeft: '0', tpW: 'auto', tpMaxH: '62%', tpRadius: 'var(--r-lg) var(--r-lg) 0 0', tpAnim: 'mcSheet var(--dur-slow) var(--ease-out)', tpOrigin: '50% 100%', tpPadBottom: 'max(12px, var(--safe-bottom))' }
         : { tpTop: top, tpRight: '10px', tpBottom: 'auto', tpLeft: 'auto', tpW: '360px', tpMaxH: `calc(100% - ${top} - 56px)`, tpRadius: '13px', tpAnim: 'mcPop var(--dur) var(--ease-out)', tpOrigin: '100% 0', tpPadBottom: '4px' }),
     };
   }
@@ -1557,6 +1590,15 @@ class Component extends DCLogic {
     el.toggleAttribute('data-away', away && !this.stick);
   }
 
+  setZoom(zoom, button) {
+    if (!ZOOM_LEVELS.includes(zoom) || zoom === this.state.zoom) return;
+    try { localStorage.setItem('mc.zoom', String(zoom)); } catch {}
+    // The phone drawer can have many projects above settings. Keep the control under the finger.
+    const drawer = button.closest('.mc-drawer'), top = button.getBoundingClientRect().top;
+    this.setState(zoomLayout(zoom), () => {
+      if (drawer) drawer.scrollTop += (button.getBoundingClientRect().top - top) / this.state.scale;
+    });
+  }
   layout() { const w = this.state.w; return w < 700 ? 'phone' : w < 1100 ? 'tablet' : 'desktop'; }
   go(view) {
     if (view === 'agent') return this.openPersonal();
@@ -1760,7 +1802,7 @@ class Component extends DCLogic {
   openUserMenu = (it, at) => {
     const root = document.querySelector('.mc')?.getBoundingClientRect();
     if (!root) return;
-    this.setState({ umenu: { id: this.currentId(), key: it.key, prompt: it.prompt || '', images: it.images || [], x: at.x - root.left, y: at.y - root.top, keyboard: !!at.keyboard } });
+    this.setState({ umenu: { id: this.currentId(), key: it.key, prompt: it.prompt || '', images: it.images || [], x: (at.x - root.left) / this.state.scale, y: (at.y - root.top) / this.state.scale, keyboard: !!at.keyboard } });
   };
   // A reverted or forked message goes back in the message box after what is already typed there, attachments included.
   restorePrompt(id, um) {
@@ -2013,7 +2055,7 @@ class Component extends DCLogic {
   movePaneDrag(e) {
     const d = this.paneDrag;
     if (!d || e.pointerId !== d.id) return;
-    this.setPaneWidth(d.side, d.width + (e.clientX - d.x) * (d.side === 'left' ? 1 : -1));
+    this.setPaneWidth(d.side, d.width + (e.clientX - d.x) / this.state.scale * (d.side === 'left' ? 1 : -1));
   }
   endPaneDrag(e) {
     if (!this.paneDrag || e.pointerId !== this.paneDrag.id) return;
@@ -2428,7 +2470,7 @@ class Component extends DCLogic {
     const scrollTo = (n) => requestAnimationFrame(() => {
       const box = document.querySelector('[data-cwdlist]'); const el = box?.querySelector(`[data-cidx="${n}"]`);
       if (!el) return;
-      const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      const top = (el.getBoundingClientRect().top - box.getBoundingClientRect().top) / this.state.scale + box.scrollTop;
       if (top < box.scrollTop + 20) box.scrollTop = Math.max(0, top - 20);
       else if (top + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top + el.offsetHeight - box.clientHeight;
     });
@@ -2456,7 +2498,7 @@ class Component extends DCLogic {
       },
       cwdGroups: groups, cwdEmpty: flat.length === 0,
       cwdEmptyText: q ? '일치하는 폴더가 없습니다. 입력한 경로로 새 세션을 만듭니다.' : '아직 세션이 없어 추천할 폴더가 없습니다.',
-      cwdListH: window.innerHeight < 700 ? '160px' : isPhone ? '200px' : '240px',
+      cwdListH: window.innerHeight / this.state.scale < 700 ? '160px' : isPhone ? '200px' : '240px',
       cwdHint: hint, cwdHintColor: q && !absolute ? 'var(--err-fg)' : known ? 'var(--acc-fg)' : 'var(--fg3)',
       cwdBd: q && !absolute ? 'var(--err-line)' : 'var(--color-divider)',
       sheetDisabled: !valid,
@@ -2475,7 +2517,7 @@ class Component extends DCLogic {
       // With the default status bar style iOS keeps the home-screen app below the bar and the top inset is 0; the insets
       // stay for an iOS that still lays the page under it. Phone bars pad themselves; the wider layouts (iPad) start
       // below it here.
-      safeTop: isPhone ? '0px' : 'env(safe-area-inset-top)',
+      safeTop: isPhone ? '0px' : 'var(--safe-top)', zoomScale: s.scale,
       openThemePick: () => this.openThemePick(), themeLabel: `${s.themeName} · ${MODE_LABEL[s.themeMode] || '다크'}${s.themeVivid ? ' · 선명' : ''}`,
       ...this.themePickVals(s, isPhone),
       openPalette: () => this.setState({ pal: { q: '', idx: 0 } }), openNew: () => this.setState({ sheet: this.newSheet() }),
@@ -2586,8 +2628,14 @@ class Component extends DCLogic {
         localStorage.setItem('mc.ipadEnterSends', on ? '1' : '0');
         this.setState({ ipadEnterSends: on });
       },
-      prefsOpen: s.prefs && !isPhone, togglePrefs: () => this.setState((x) => ({ prefs: !x.prefs })), closePrefs: () => this.setState({ prefs: false }),
-      prefsBg: s.prefs ? 'var(--pick)' : 'transparent', prefsTop: `calc(${connState === 'reconnecting' ? 97 : 52}px + env(safe-area-inset-top))`,
+      zoomLabel: `${s.zoom}%`, zoomResetLabel: `화면 크기 ${s.zoom}%, 100%로 재설정`,
+      zoomMin: s.zoom === ZOOM_LEVELS[0], zoomMax: s.zoom === ZOOM_LEVELS.at(-1),
+      zoomOut: (e) => this.setZoom(ZOOM_LEVELS[ZOOM_LEVELS.indexOf(s.zoom) - 1], e.currentTarget),
+      zoomIn: (e) => this.setZoom(ZOOM_LEVELS[ZOOM_LEVELS.indexOf(s.zoom) + 1], e.currentTarget),
+      zoomReset: (e) => this.setZoom(100, e.currentTarget),
+      // Keep the open settings surface mounted even if zoom crosses the phone breakpoint.
+      prefsOpen: s.prefs, togglePrefs: () => this.setState((x) => ({ prefs: !x.prefs })), closePrefs: () => this.setState({ prefs: false }),
+      prefsBg: s.prefs ? 'var(--pick)' : 'transparent', prefsTop: `calc(${connState === 'reconnecting' ? 97 : 52}px + var(--safe-top))`,
       // Push on this device: finished, failed and waiting sessions reach it even with the app closed (app/push.js).
       pushOn: s.push.on,
       pushDisabled: !s.push.ready || s.push.busy || (!s.push.on && !!s.push.why),
@@ -2601,7 +2649,7 @@ class Component extends DCLogic {
       testPush: () => this.push?.testPush().then(() => st.toast('테스트 알림을 보냈습니다', 'info'), (e) => st.toast(`테스트 알림을 보내지 못했습니다: ${e?.message || e}`, 'error')),
       openDrawer: () => { this.setState({ drawerMounted: true }); requestAnimationFrame(() => this.setState({ drawer: true })); },
       closeDrawer: () => this.setState({ drawer: false }),
-      drawerMounted: s.drawerMounted && isPhone, drawerX: s.drawer ? '0%' : '-102%', drawerO: s.drawer ? '1' : '0', drawerPE: s.drawer ? 'auto' : 'none',
+      drawerMounted: s.drawerMounted && (isPhone || s.drawer), drawerX: s.drawer ? '0%' : '-102%', drawerO: s.drawer ? '1' : '0', drawerPE: s.drawer ? 'auto' : 'none',
       clearProjectFilter: () => this.pickProject(null), allProjBg: s.pf ? 'transparent' : 'var(--pick)',
       projects: Object.entries(allViews.reduce((m, { projectName: p }) => { m[p] = (m[p] || 0) + 1; return m; }, {})).map(([name, n]) => ({ name, count: String(n), bg: s.pf === name ? 'var(--pick)' : 'transparent', fg: s.pf === name ? 'var(--fg)' : 'var(--fg2)', onTap: () => this.pickProject(s.pf === name ? null : name) })),
       speedLabel: SPEEDS[s.speedIdx] === 0 ? '정지' : `${SPEEDS[s.speedIdx]}×`,
@@ -2855,7 +2903,7 @@ class Component extends DCLogic {
         hasSelReqs: st.reqsFor(T.id).length > 0,
         selNotSub: notSubscribed, selNotSubNote: notSubscribed, subscribeSel: () => st.resume(T.id),
         goBack: !personal && (IPAD || !isPhone) ? goBack : () => this.navVT('pop', backPatch),
-        detailHeadPad: isPhone ? `max(4px, env(safe-area-inset-top)) 4px 0 2px` : '7px 10px 7px 18px', detailTitleSize: isPhone ? '16px' : '18px',
+        detailHeadPad: isPhone ? `max(4px, var(--safe-top)) 4px 0 2px` : '7px 10px 7px 18px', detailTitleSize: isPhone ? '16px' : '18px',
         openMenu: () => this.setState({ menu: true }), renameSel: () => this.confirm('rename', T.id, { input: T.name || '' }),
         rtabs: tabsDef.map(mkTab(rtab, 'rtab')), ptabs: [['tl', '타임라인', ''], ...tabsDef].map(mkTab(ptab, 'ptab')),
         showRight: !personal && !isPhone && !s.panels.right, showRightRail: !personal && !isPhone && s.panels.right, rightW: `${sizes.right}px`,
@@ -2913,7 +2961,7 @@ class Component extends DCLogic {
           modelLogo, groupModels,
           enterSends: IPAD ? s.ipadEnterSends : !COARSE,
           running, activity: live ? [live.label, live.elapsed].filter(Boolean).join(' · ') : sel.col === 'working' ? sel.actLabel : '', model: T.settings?.model, effort: T.settings?.effort, models: st.s.models, favModels: s.favModels || [], onFavModel: (id) => this.toggleFavModel(id), skills: st.s.skills, usage: T.usage || null,
-          padBottom: isPhone ? 'max(10px, env(safe-area-inset-bottom))' : '10px',
+          padBottom: isPhone ? 'max(10px, var(--safe-bottom))' : '10px', scale: s.scale,
           threadId: T.id, draft: this.draftOf(T.id), draftRev: this.draftRevs.get(T.id) || 0, onDraft: (id, d) => this.saveDraft(id, d), patchDraftImage: (id, imgId, patch) => this.patchDraftImage(id, imgId, patch),
           takeFocus: () => { const w = this.wantFocus; this.wantFocus = false; return w; },
           phone: isPhone, offline: connState !== 'open', delivery: this.deliveries.get(T.id),
@@ -2972,7 +3020,7 @@ class Component extends DCLogic {
     Object.assign(vals, {
       menuOpen: s.menu && !!T, closeMenu: () => this.setState({ menu: false }),
       menuScrim: isPhone ? 'rgba(10,11,12,.5)' : 'transparent', menuJustify: isPhone ? 'stretch' : 'flex-end', menuAlign: isPhone ? 'flex-end' : 'flex-start',
-      menuPad: isPhone ? '0' : `calc(${54 + (vals.connBanner ? 40 : 0) + 44}px + env(safe-area-inset-top)) ${isDesk ? 330 : 310}px 0 0`, menuW: isPhone ? '100%' : '264px', menuAnim: isPhone ? 'mcSheet var(--dur-slow) var(--ease-out)' : 'mcPop var(--dur) var(--ease-out)', menuRadius: isPhone ? 'var(--r-lg) var(--r-lg) 0 0' : 'var(--r)', menuPadBottom: isPhone ? 'max(12px, env(safe-area-inset-bottom))' : '4px',
+      menuPad: isPhone ? '0' : `calc(${54 + (vals.connBanner ? 40 : 0) + 44}px + var(--safe-top)) ${isDesk ? 330 : 310}px 0 0`, menuW: isPhone ? '100%' : '264px', menuAnim: isPhone ? 'mcSheet var(--dur-slow) var(--ease-out)' : 'mcPop var(--dur) var(--ease-out)', menuRadius: isPhone ? 'var(--r-lg) var(--r-lg) 0 0' : 'var(--r)', menuPadBottom: isPhone ? 'max(12px, var(--safe-bottom))' : '4px',
     });
     // A user message's menu: beside the tap on wide screens (kept inside the window, above it near the bottom), a sheet
     // on a phone. Reverting needs the session to be idle; the server refuses it mid-turn.
@@ -2987,7 +3035,7 @@ class Component extends DCLogic {
         umOpen: true, closeUm: close, umScrim: isPhone ? 'rgba(10,11,12,.5)' : 'transparent',
         umL: isPhone ? '0' : `${left}px`, umR: isPhone ? '0' : 'auto', umT: isPhone ? 'auto' : below ? `${um.y + 6}px` : 'auto', umB: isPhone ? '0' : below ? 'auto' : `${rh - um.y + 6}px`,
         umW: isPhone ? 'auto' : `${W}px`, umOrigin: below ? '0 0' : '0 100%', umAnim: isPhone ? 'mcSheet var(--dur-slow) var(--ease-out)' : 'mcPop var(--dur) var(--ease-out)',
-        umRadius: isPhone ? 'var(--r-lg) var(--r-lg) 0 0' : 'var(--r)', umPadBottom: isPhone ? 'max(12px, env(safe-area-inset-bottom))' : '4px',
+        umRadius: isPhone ? 'var(--r-lg) var(--r-lg) 0 0' : 'var(--r)', umPadBottom: isPhone ? 'max(12px, var(--safe-bottom))' : '4px',
         umItems: [
           ...(!personal ? [item(ICONS.undo, '되돌리기', busy ? '작업 중에는 되돌릴 수 없습니다' : '이 메시지부터 대화와 파일 변경을 되돌립니다', () => this.revertTo(um), busy)] : []),
           item(ICONS.copy, '복사', '메시지 내용을 클립보드에 복사합니다', () => this.copyPrompt(um)),
@@ -3135,8 +3183,8 @@ class Component extends DCLogic {
         onRemove: () => { URL.revokeObjectURL(m.preview); this.setState((x) => (x.sheet ? { sheet: { ...x.sheet, images: (x.sheet.images || []).filter((y) => y.id !== m.id) } } : {})); },
       })),
       sheetDisabled: cw.sheetDisabled || shUploading,
-      sheetOpen: !!sh, closeSheet: () => { this.dropSheetImages(sh); this.setState({ sheet: null }); }, sheetAlign: isPhone ? 'flex-end' : 'center', sheetExit: isPhone ? 'down' : 'pop', sheetAnim: isPhone ? 'mcSheet var(--dur-slow) var(--ease-out)' : 'mcPop var(--dur) var(--ease-out)', sheetRadius: isPhone ? 'var(--r-lg) var(--r-lg) 0 0' : 'var(--r-lg)', sheetPadBottom: isPhone ? 'max(12px, env(safe-area-inset-bottom))' : '12px',
-      sheetOuterPad: isPhone ? 'max(12px, env(safe-area-inset-top)) 0 0' : '12px', sheetTextH: window.innerHeight < 700 ? '60px' : '90px',
+      sheetOpen: !!sh, closeSheet: () => { this.dropSheetImages(sh); this.setState({ sheet: null }); }, sheetAlign: isPhone ? 'flex-end' : 'center', sheetExit: isPhone ? 'down' : 'pop', sheetAnim: isPhone ? 'mcSheet var(--dur-slow) var(--ease-out)' : 'mcPop var(--dur) var(--ease-out)', sheetRadius: isPhone ? 'var(--r-lg) var(--r-lg) 0 0' : 'var(--r-lg)', sheetPadBottom: isPhone ? 'max(12px, var(--safe-bottom))' : '12px',
+      sheetOuterPad: isPhone ? 'max(12px, var(--safe-top)) 0 0' : '12px', sheetTextH: window.innerHeight / s.scale < 700 ? '60px' : '90px',
       sheetText: sh?.text || '', onSheetText: (e) => this.setState({ sheet: { ...sh, text: e.target.value } }),
       sheetCta: sh?.text?.trim() || shPaths.length ? '만들고 보내기' : '만들기',
       createSession: async () => {
