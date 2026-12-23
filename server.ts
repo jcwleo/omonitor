@@ -1,7 +1,7 @@
 // omonitor local backend: serves the dashboard and bridges /ws to the shared OpenCode 2 server.
 // bun server.ts --mock runs the in-browser simulator instead.
 // Env: PORT (4800), OMONITOR_ORIGINS, OPENCODE_SERVICE_FILE
-import { mkdir, realpath, stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import { PushError, PushService, watchSessions } from './push.ts';
 import { TerminalError, TerminalManager } from './terminal.ts';
 import type { SocketData } from './terminal.ts';
 import { UnreadStore } from './unread.ts';
+import { UPLOAD_PATH, saveUpload } from './uploads.ts';
 import type { ServerWebSocket } from 'bun';
 import { applySelf, checkSelf, isServiceProcess } from './update.ts';
 import { createPlanUsage } from './usage.ts';
@@ -125,26 +126,7 @@ const omonitorUpdate = () => (selfUpdating ??= updateOmonitor().finally(() => { 
 const usageAuth = new UsageAuth(await UsageAuthStore.open(process.env.OMONITOR_USAGE_DIR || join(homedir(), '.omonitor/usage-auth')));
 const planUsage = createPlanUsage(usageAuth);
 
-// ── pasted images ──
-// Pasted images are saved locally; their paths go into the message text for the agent to read.
 const UPLOADS = join(homedir(), '.omonitor/uploads');
-const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
-const MAX_UPLOAD = 20 * 1024 * 1024;
-const UPLOAD_PATH = /^\/uploads\/([0-9a-f-]{36}\.(?:png|jpg|gif|webp))$/;
-async function saveUpload(req: Request) {
-  const ext = IMAGE_EXT[(req.headers.get('content-type') || '').split(';')[0].trim()];
-  if (!ext) return new Response('png, jpeg, gif, webp 이미지만 첨부할 수 있습니다', { status: 415 });
-  const tooBig = new Response(`이미지는 ${MAX_UPLOAD / 1024 / 1024}MB 이하만 첨부할 수 있습니다`, { status: 413 });
-  if (Number(req.headers.get('content-length') || 0) > MAX_UPLOAD) return tooBig;
-  const body = await req.arrayBuffer();
-  if (!body.byteLength) return new Response('빈 이미지입니다', { status: 400 });
-  if (body.byteLength > MAX_UPLOAD) return tooBig;
-  await mkdir(UPLOADS, { recursive: true });
-  const name = `${crypto.randomUUID()}.${ext}`;
-  const path = join(UPLOADS, name);
-  await Bun.write(path, body);
-  return Response.json({ path, url: `/uploads/${name}` });
-}
 
 // ── links and files opened on this Mac ──
 // The installed dashboard app is a Chrome window, so a link opened from it lands in that app's Chrome rather than the
@@ -402,7 +384,7 @@ const server = Bun.serve<SocketData>({
           throw error;
         }
       }
-      if (url.pathname === '/api/uploads' && req.method === 'POST') return await saveUpload(req).catch((e) => new Response(String(e?.message || e), { status: 500 }));
+      if (url.pathname === '/api/uploads' && req.method === 'POST') return await saveUpload(req, UPLOADS).catch((e) => new Response(String(e?.message || e), { status: 500 }));
       try {
         if (url.pathname === '/api/skills' && req.method === 'GET') return Response.json(await opencode.palette());
         if (url.pathname === '/api/threads/activity' && req.method === 'GET') return Response.json(await opencode.activity());

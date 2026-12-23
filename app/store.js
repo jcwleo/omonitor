@@ -378,24 +378,51 @@ export function inboxView(T) {
   return { steer: rows.filter((r) => !r.queued), queue: rows.filter((r) => r.queued) };
 }
 
-// ── pasted images ──
-// Images travel as file paths in the message text and the agent opens them with its read tool. The block is parsed
-// back out so the timeline shows thumbnails instead of the paths.
+// ── attachments ──
+// Attached files travel as paths in the message text and the agent opens them itself. The block is parsed back out so
+// the timeline shows thumbnails and file names instead of the paths. Lists of them are called `images` throughout: they
+// held only pictures at first.
 export const IMAGES_HEAD = 'Attached images (open each with the read tool before answering):';
-export const withImages = (text, paths = []) => (paths.length ? [text, [IMAGES_HEAD, ...paths.map((p) => `- ${p}`)].join('\n')].filter(Boolean).join('\n\n') : text);
-// Image files from a paste, drop or file picker. For pastes, text on the clipboard wins: apps like Excel and Docs also
-// put a picture of the selection there.
-export function imageFiles(dt, { textWins = false } = {}) {
-  if (!dt || (textWins && (dt.getData?.('text/plain') || '').trim())) return [];
-  const fromItems = [...(dt.items || [])].filter((it) => it.kind === 'file' && it.type.startsWith('image/')).map((it) => it.getAsFile()).filter(Boolean);
-  return fromItems.length ? fromItems : [...(dt.files || [])].filter((f) => f.type.startsWith('image/'));
+export const FILES_HEAD = 'Attached files (open each before answering, with the read tool or another tool that suits its format):';
+const IMAGE_PATH = /\.(?:png|jpe?g|gif|webp)$/i;
+export const withImages = (text, paths = []) => (paths.length ? [text, [paths.every((p) => IMAGE_PATH.test(p)) ? IMAGES_HEAD : FILES_HEAD, ...paths.map((p) => `- ${p}`)].join('\n')].filter(Boolean).join('\n\n') : text);
+// Files from a paste, drop or file picker. For pastes, text on the clipboard wins: apps like Excel and Docs also put a
+// picture of the selection there. A file copied in Finder comes with its own name as the text, which does not count.
+export function attachedFiles(dt, { textWins = false } = {}) {
+  if (!dt) return [];
+  const fromItems = [...(dt.items || [])].filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean);
+  const files = fromItems.length ? fromItems : [...(dt.files || [])];
+  const text = textWins ? (dt.getData?.('text/plain') || '').trim() : '';
+  const names = new Set(files.map((f) => f.name.normalize('NFC')));
+  return text && !text.split(/[\r\n]+/).every((l) => names.has(l.trim().normalize('NFC'))) ? [] : files;
+}
+const PREVIEW_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+// A file waiting in a message box. `url` arrives with the upload when the saved file is a picture the page can show.
+export const newAttachment = (file) => ({
+  id: Math.random().toString(36).slice(2), name: file.name || '파일', preview: PREVIEW_TYPES.has(file.type) ? URL.createObjectURL(file) : '',
+  url: '', status: 'uploading', path: '', error: '',
+});
+export function attachmentChip(m) {
+  const src = m.preview || m.url, ready = m.status === 'ready', failed = m.status === 'error';
+  const note = ready ? '' : failed ? '실패' : '올리는 중';
+  return {
+    key: m.id, preview: src, isImage: !!src, isFile: !src, name: m.name, width: src ? '56px' : 'auto',
+    title: failed ? `${m.name} · 올리지 못했습니다: ${m.error}` : m.path || '올리는 중…',
+    bd: failed ? 'var(--err-line)' : 'var(--line2)', opacity: ready ? '1' : '.55',
+    hasNote: !!note, note, noteColor: failed ? 'var(--err-fg)' : 'var(--fg2)',
+    kind: note || m.name.match(/[^.]\.([^.\s]{1,8})$/)?.[1].toUpperCase() || '파일',
+  };
+}
+export function attachmentNote(list) {
+  const pics = list.filter((m) => m.isImage).length, files = list.length - pics;
+  return [pics && `이미지 ${pics}장`, files && `파일 ${files}개`].filter(Boolean).join(' · ');
 }
 const UPLOAD_NAME = /\/\.omonitor\/uploads\/([0-9a-f-]{36}\.(?:png|jpg|gif|webp))$/;
 export function splitImages(text = '') {
-  const i = text.lastIndexOf(IMAGES_HEAD);
+  const [i, head] = [IMAGES_HEAD, FILES_HEAD].map((h) => [text.lastIndexOf(h), h]).sort((a, b) => b[0] - a[0])[0];
   if (i < 0) return { text, images: [] };
-  const paths = text.slice(i + IMAGES_HEAD.length).split('\n').map((l) => l.match(/^- (.+)$/)?.[1]?.trim()).filter(Boolean);
-  return { text: text.slice(0, i).trim(), images: paths.map((path) => ({ path, url: path.match(UPLOAD_NAME) ? `/uploads/${path.match(UPLOAD_NAME)[1]}` : '' })) };
+  const paths = text.slice(i + head.length).split('\n').map((l) => l.match(/^- (.+)$/)?.[1]?.trim()).filter(Boolean);
+  return { text: text.slice(0, i).trim(), images: paths.map((path) => ({ path, url: path.match(UPLOAD_NAME) ? `/uploads/${path.match(UPLOAD_NAME)[1]}` : '', isImage: IMAGE_PATH.test(path) })) };
 }
 
 // ── skills ──
@@ -494,7 +521,7 @@ function viewItem(i) {
       const { text, images } = splitImages(asked);
       // prompt: the message as typed (skills as /skill: tokens, pictures apart), for copying it or sending it again.
       return { ...base, isUser: true, text, prompt: [...skills.map((name) => `/skill:${name}`), text].filter(Boolean).join(' '), hasText: !!text, hasSkills: skills.length > 0, skills: skills.map((name) => ({ key: name, name })), hasImages: images.length > 0,
-        images: images.map((m, k) => ({ ...m, key: String(k), hasUrl: !!m.url, noUrl: !m.url, name: m.path.split('/').pop() })) };
+        images: images.map((m, k) => ({ ...m, key: String(k), hasUrl: !!m.url, noUrl: !m.url, kind: m.isImage ? '이미지' : '파일', name: m.path.split('/').pop() })) };
     }
     case 'agentMessage': return { ...base, isAgent: true, text: i.text || '' };
     case 'reasoning': return { ...base, isReason: true, text: [...(i.summary || []), ...(i.content || [])].join('\n') || '…' };
@@ -1115,7 +1142,7 @@ export class Store {
     this.emit();
     this.c.request('thread/aside/dismiss', { asideId }).catch((e) => console.warn('[omonitor] /btw 답변을 닫지 못했습니다:', e?.message || e));
   }
-  upload(file) { return this.guard(this.c.backend.upload(file), '이미지를 올리지 못했습니다'); }
+  upload(file) { return this.guard(this.c.backend.upload(file), '파일을 올리지 못했습니다'); }
   open(target, cwd) { return this.guard(this.c.backend.open(target, cwd), '열지 못했습니다'); }
   async interrupt(id) {
     const cur = currentTurn(this.T(id));

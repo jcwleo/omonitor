@@ -185,9 +185,9 @@
 <sc-if value="{{ hasUsage }}"><span class="mc-compose-usage" title="{{ usageTitle }}" aria-label="{{ usageTitle }}" role="img">
 <svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" stroke="var(--line2)"></circle><circle cx="8" cy="8" r="6" stroke="{{ usageColor }}" stroke-dasharray="{{ usageDash }}"></circle></svg>
 <span class="mc-ctx-name">컨텍스트</span>{{ usageLabel }}</span></sc-if>
-<sc-if value="{{ canAttach }}"><button class="mc-attach" type="button" onClick="{{ pickImage }}" aria-label="이미지 첨부" title="이미지 첨부 — 붙여넣기(⌘V)나 끌어다 놓기도 됩니다"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 16-5-5-9 9"></path></svg><span>이미지</span></button><input ref="{{ fileRef }}" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange="{{ onPick }}" style="display:none"></sc-if>
+<sc-if value="{{ canAttach }}"><button class="mc-attach" type="button" onClick="{{ pickImage }}" aria-label="파일 첨부" title="파일 첨부 — 붙여넣기(⌘V)나 끌어다 놓기도 됩니다"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><path d="m21.4 11.1-9.2 9.1a6 6 0 0 1-8.5-8.4l9.2-9.2a4 4 0 0 1 5.7 5.6l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"></path></svg><span>파일</span></button><input ref="{{ fileRef }}" type="file" multiple onChange="{{ onPick }}" style="display:none"></sc-if>
 </div>
-<sc-if value="{{ hasImages }}"><div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 6px 2px 0"><sc-for list="{{ imageChips }}" as="im"><div title="{{ im.title }}" style="position:relative;width:56px;height:56px;flex:none;border:1px solid {{ im.bd }};border-radius:var(--r-md);background:var(--tint)"><img src="{{ im.preview }}" alt="붙여넣은 이미지" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;opacity:{{ im.opacity }}"><sc-if value="{{ im.hasNote }}"><span style="position:absolute;left:0;right:0;bottom:0;padding:1px 0;font-size:11px;text-align:center;background:rgba(10,11,12,.72);color:{{ im.noteColor }}">{{ im.note }}</span></sc-if><button onClick="{{ im.onRemove }}" title="첨부 빼기" style="all:unset;cursor:pointer;position:absolute;top:-8px;right:-8px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);font-size:14px;line-height:1;color:var(--fg)">×</button></div></sc-for></div></sc-if><sc-if value="{{ menuShow }}">
+<sc-if value="{{ hasImages }}"><div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 6px 2px 0"><sc-for list="{{ imageChips }}" as="im"><div title="{{ im.title }}" style="position:relative;width:{{ im.width }};max-width:min(168px,100%);height:56px;box-sizing:border-box;flex:none;border:1px solid {{ im.bd }};border-radius:var(--r-md);background:var(--tint)"><sc-if value="{{ im.isFile }}"><div style="display:flex;align-items:center;gap:8px;height:100%;padding:0 14px 0 10px;box-sizing:border-box"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z M14 3v5h5"></path></svg><span style="display:flex;flex-direction:column;gap:1px;min-width:0"><span style="font:500 13px/1.4 var(--font-ui);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ im.name }}</span><span style="font:400 11.5px/1.3 var(--font-ui);color:{{ im.noteColor }}">{{ im.kind }}</span></span></div></sc-if><sc-if value="{{ im.isImage }}"><img src="{{ im.preview }}" alt="{{ im.name }}" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;opacity:{{ im.opacity }}"><sc-if value="{{ im.hasNote }}"><span style="position:absolute;left:0;right:0;bottom:0;padding:1px 0;font-size:11px;text-align:center;background:rgba(10,11,12,.72);color:{{ im.noteColor }}">{{ im.note }}</span></sc-if></sc-if><button onClick="{{ im.onRemove }}" title="첨부 빼기" aria-label="{{ im.name }} 첨부 빼기" style="all:unset;cursor:pointer;position:absolute;top:-8px;right:-8px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);font-size:14px;line-height:1;color:var(--fg)">×</button></div></sc-for></div></sc-if><sc-if value="{{ menuShow }}">
 <div class="mc-send-dismiss" onMouseDown="{{ keepFocus }}" onClick="{{ closeMenu }}"></div>
 <div class="mc-send-menu" role="menu" aria-label="작업 중에 보내기" onKeyDown="{{ menuKey }}">
 <sc-for list="{{ menuItems }}" as="m">
@@ -231,7 +231,7 @@ const fmtK = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Mat
 class Component extends DCLogic {
   state = { text: '', idx: 0, wide: false, modelOpen: false, allModels: false, images: [], drag: false, sendMenu: false, sendPick: 0 };
   fileRef = React.createRef();
-  // The draft (text and attached images) lives with the parent per session: switching to the inbox or board unmounts
+  // The draft (text and attached files) lives with the parent per session: switching to the inbox or board unmounts
   // this component, and switching sessions reuses it, so it loads the session's draft and saves every change back.
   // DCLogic calls componentDidUpdate with prevProps only, so changes are detected against what was last saved.
   componentDidMount() { this.mounted = true; this.loadDraft(); this.takeFocus(); }
@@ -256,15 +256,15 @@ class Component extends DCLogic {
     this.saved = { text, images };
     this.setState({ text, images, wide: text.includes('\n'), idx: 0, sendMenu: false }, () => requestAnimationFrame(() => this.fit()));
   }
-  // Pasted images upload right away; send waits until every one has a saved path.
+  // Attached files upload right away; send waits until every one has a saved path.
   attach(files) {
     const up = this.props.c?.onUpload;
     if (!up || this.props.c.delivery?.sending) return;
     const tid = this.props.c?.threadId;
     for (const file of files) {
-      const id = Math.random().toString(36).slice(2);
-      this.setState((s) => ({ images: [...s.images, { id, preview: URL.createObjectURL(file), status: 'uploading', path: '', error: '' }] }));
-      up(file).then((r) => this.setImage(tid, id, { status: 'ready', path: r.path }), (e) => this.setImage(tid, id, { status: 'error', error: e?.message || String(e) }));
+      const item = this.props.c.newAttachment(file), { id } = item;
+      this.setState((s) => ({ images: [...s.images, item] }));
+      up(file).then((r) => this.setImage(tid, id, { status: 'ready', path: r.path, url: r.url }), (e) => this.setImage(tid, id, { status: 'error', error: e?.message || String(e) }));
     }
   }
   // An upload can finish after the user left this session's composer; the result then goes to that session's draft.
@@ -418,24 +418,19 @@ class Component extends DCLogic {
     const menuShow = this.state.sendMenu && asks && !sending, pickAt = this.state.sendPick;
     return {
       c, text, palShow: show, palEmpty: show && flat.length === 0, hasPalQuery, palQuery, palCount, groups, palRef: this.palRef, taRef: this.taRef,
-      placeholder: c.placeholder || (c.phone ? '메시지' : c.onUpload ? '메시지 · / 명령·스킬 · 이미지 붙여넣기' : '메시지 · / 명령·스킬'),
+      placeholder: c.placeholder || (c.phone ? '메시지' : c.onUpload ? '메시지 · / 명령·스킬 · 파일 첨부' : '메시지 · / 명령·스킬'),
       hasImages: imgs.length > 0,
-      imageChips: imgs.map((m) => ({
-        key: m.id, preview: m.preview, title: m.status === 'error' ? `올리지 못했습니다: ${m.error}` : m.path || '올리는 중…',
-        bd: m.status === 'error' ? 'var(--err-line)' : 'var(--line2)', opacity: m.status === 'ready' ? '1' : '.55',
-        hasNote: m.status !== 'ready', note: m.status === 'error' ? '실패' : '올리는 중', noteColor: m.status === 'error' ? 'var(--err-fg)' : 'var(--fg2)',
-        onRemove: () => this.removeImage(m.id),
-      })),
-      canAttach: !!(c.onUpload && c.imageFiles), fileRef: this.fileRef,
+      imageChips: imgs.map((m) => ({ ...c.attachmentChip(m), onRemove: () => this.removeImage(m.id) })),
+      canAttach: !!c.onUpload, fileRef: this.fileRef,
       pickImage: () => this.fileRef.current?.click(),
-      onPick: (e) => { const files = c.imageFiles?.(e.target) || []; e.target.value = ''; this.attach(files); },
+      onPick: (e) => { const files = c.attachedFiles(e.target); e.target.value = ''; this.attach(files); },
       onPaste: (e) => {
-        const files = c.onUpload ? c.imageFiles?.(e.clipboardData, { textWins: true }) || [] : [];
+        const files = c.onUpload ? c.attachedFiles(e.clipboardData, { textWins: true }) : [];
         if (!files.length) return;
         e.preventDefault();
         this.attach(files);
       },
-      // Any file drop is handled here so a stray non-image never makes the browser navigate away to the file.
+      // Any file drop is handled here so it never makes the browser navigate away to the file.
       onDragOver: (e) => {
         if (!c.onUpload || ![...(e.dataTransfer?.types || [])].includes('Files')) return;
         e.preventDefault();
@@ -446,10 +441,10 @@ class Component extends DCLogic {
         if (!c.onUpload || ![...(e.dataTransfer?.types || [])].includes('Files')) return;
         e.preventDefault();
         this.setState({ drag: false });
-        this.attach(c.imageFiles?.(e.dataTransfer) || []);
+        this.attach(c.attachedFiles(e.dataTransfer));
       },
       dropBg: this.state.drag ? 'var(--acc-tint)' : 'var(--bg)', dropRing: this.state.drag ? 'inset 0 0 0 1px var(--acc)' : 'none',
-      modeHint: c.offline ? '연결이 복구되면 보낼 수 있습니다' : failedUpload ? '업로드에 실패한 이미지를 빼고 다시 첨부하세요' : c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.phone ? (c.activity || (c.running ? '작업 중' : '대기 중 · 새 메시지')) : c.running ? c.activity || '작업 중' : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
+      modeHint: c.offline ? '연결이 복구되면 보낼 수 있습니다' : failedUpload ? '업로드에 실패한 파일을 빼고 다시 첨부하세요' : c.running && c.escArmed ? 'Esc를 한 번 더 누르면 중단합니다' : aside ? '/btw — 대화에 남지 않고, 하던 작업도 그대로 계속됩니다' : c.phone ? (c.activity || (c.running ? '작업 중' : '대기 중 · 새 메시지')) : c.running ? c.activity || '작업 중' : `${c.activity || '대기 중'} — 보내면 새 턴을 시작합니다`,
       modeTitle: [c.activity, c.activityCode].filter(Boolean).join(' · '),
       modeColor: c.running && c.escArmed ? 'var(--err-fg)' : 'inherit', stopKeys: c.running && !TOUCH_KEYBOARD && !c.phone,
       runKeys: aside ? 'Esc×2 중단' : '⌥↵ 대기열 · Esc×2 중단',

@@ -678,7 +678,7 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 </sc-if>
 </div>
 <div class="field"><label for="mc-first">첫 메시지 <small>(선택)</small></label><textarea id="mc-first" class="input" value="{{ sheetText }}" onChange="{{ onSheetText }}" onPaste="{{ onSheetPaste }}" onDragOver="{{ onSheetDragOver }}" onDrop="{{ onSheetDrop }}" placeholder="{{ sheetPlaceholder }}" style="min-height:{{ sheetTextH }};font-size:14px;color:var(--fg)"></textarea>
-<sc-if value="{{ canAttachSheet }}"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;padding-top:8px"><sc-for list="{{ sheetImages }}" as="im"><div title="{{ im.title }}" style="position:relative;width:56px;height:56px;flex:none;border:1px solid {{ im.bd }};border-radius:var(--r-md);background:var(--tint)"><img src="{{ im.preview }}" alt="붙여넣은 이미지" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;opacity:{{ im.opacity }}"><sc-if value="{{ im.hasNote }}"><span style="position:absolute;left:0;right:0;bottom:0;padding:1px 0;font-size:11px;text-align:center;background:rgba(10,11,12,.72);color:{{ im.noteColor }}">{{ im.note }}</span></sc-if><button onClick="{{ im.onRemove }}" title="첨부 빼기" style="all:unset;cursor:pointer;position:absolute;top:-8px;right:-8px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);font-size:14px;line-height:1;color:var(--fg)">×</button></div></sc-for><button onClick="{{ pickSheetImage }}" title="이미지 첨부 — 붙여넣기(⌘V)나 끌어다 놓기도 됩니다" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:32px;padding:0 8px;font-size:12.5px;color:var(--fg2);border-radius:var(--r-md);background:var(--tint)" style-hover="color:var(--fg)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="4" width="18" height="16" rx="1"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 16-5-5-9 9"></path></svg>이미지</button><input ref="{{ sheetFileRef }}" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange="{{ onSheetPick }}" style="display:none"></div></sc-if></div>
+<sc-if value="{{ canAttachSheet }}"><div style="display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;padding-top:8px"><sc-for list="{{ sheetImages }}" as="im"><div title="{{ im.title }}" style="position:relative;width:{{ im.width }};max-width:min(168px,100%);height:56px;box-sizing:border-box;flex:none;border:1px solid {{ im.bd }};border-radius:var(--r-md);background:var(--tint)"><sc-if value="{{ im.isFile }}"><div style="display:flex;align-items:center;gap:8px;height:100%;padding:0 14px 0 10px;box-sizing:border-box"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z M14 3v5h5"></path></svg><span style="display:flex;flex-direction:column;gap:1px;min-width:0"><span style="font:500 13px/1.4 var(--font-ui);color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ im.name }}</span><span style="font:400 11.5px/1.3 var(--font-ui);color:{{ im.noteColor }}">{{ im.kind }}</span></span></div></sc-if><sc-if value="{{ im.isImage }}"><img src="{{ im.preview }}" alt="{{ im.name }}" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;opacity:{{ im.opacity }}"><sc-if value="{{ im.hasNote }}"><span style="position:absolute;left:0;right:0;bottom:0;padding:1px 0;font-size:11px;text-align:center;background:rgba(10,11,12,.72);color:{{ im.noteColor }}">{{ im.note }}</span></sc-if></sc-if><button onClick="{{ im.onRemove }}" title="첨부 빼기" aria-label="{{ im.name }} 첨부 빼기" style="all:unset;cursor:pointer;position:absolute;top:-8px;right:-8px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--bg2);border:1px solid var(--line2);font-size:14px;line-height:1;color:var(--fg)">×</button></div></sc-for><button onClick="{{ pickSheetImage }}" title="파일 첨부 — 붙여넣기(⌘V)나 끌어다 놓기도 됩니다" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:4px;min-height:32px;padding:0 8px;font-size:12.5px;color:var(--fg2);border-radius:var(--r-md);background:var(--tint)" style-hover="color:var(--fg)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m21.4 11.1-9.2 9.1a6 6 0 0 1-8.5-8.4l9.2-9.2a4 4 0 0 1 5.7 5.6l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"></path></svg>파일</button><input ref="{{ sheetFileRef }}" type="file" multiple onChange="{{ onSheetPick }}" style="display:none"></div></sc-if></div>
 </div>
 <div class="mc-form-actions" style="padding-bottom:{{ sheetPadBottom }}"><button class="btn btn-secondary" onClick="{{ closeSheet }}" style="min-height:44px;color:var(--fg)">취소<sc-if value="{{ modalKeys }}"><span style="font:11.5px var(--mono);color:var(--fg3)">Esc</span></sc-if></button><button class="btn btn-primary" disabled="{{ sheetDisabled }}" onClick="{{ createSession }}" style="min-height:44px;font-size:13.5px;padding:0 13px">{{ sheetCta }}<sc-if value="{{ modalKeys }}"><span style="font:11.5px var(--mono);opacity:.7">↵</span></sc-if></button></div>
 </div>
@@ -1018,13 +1018,12 @@ class Component extends DCLogic {
       this.setState((s) => ({ v: s.v + 1 }));
     }
   };
-  // Images for the new-session sheet's first message, uploaded like the session composer's.
+  // Files for the new-session sheet's first message, uploaded like the session composer's.
   attachSheet(files) {
     for (const file of files) {
-      const id = Math.random().toString(36).slice(2);
-      const img = { id, preview: URL.createObjectURL(file), status: 'uploading', path: '', error: '' };
-      this.setState((x) => (x.sheet ? { sheet: { ...x.sheet, images: [...(x.sheet.images || []), img] } } : {}));
-      this.store.upload(file).then((r) => this.patchSheetImage(id, { status: 'ready', path: r.path }), (e) => this.patchSheetImage(id, { status: 'error', error: e?.message || String(e) }));
+      const item = this.S.newAttachment(file), { id } = item;
+      this.setState((x) => (x.sheet ? { sheet: { ...x.sheet, images: [...(x.sheet.images || []), item] } } : {}));
+      this.store.upload(file).then((r) => this.patchSheetImage(id, { status: 'ready', path: r.path, url: r.url }), (e) => this.patchSheetImage(id, { status: 'error', error: e?.message || String(e) }));
     }
   }
   patchSheetImage(id, patch) { this.setState((x) => (x.sheet ? { sheet: { ...x.sheet, images: (x.sheet.images || []).map((m) => (m.id === id ? { ...m, ...patch } : m)) } } : {})); }
@@ -1699,8 +1698,8 @@ class Component extends DCLogic {
     const r = await this.termAction(() => this.TM.closeSessionTerminal(id, true), '터미널을 정리하지 못했습니다');
     if (r && !r.closed && r.programs.length) this.store.toast(`터미널에서 ${[...new Set(r.programs.map(this.TM.programName))].join(', ')} 실행 중이라 열어 두었습니다. 터미널 화면에서 닫을 수 있습니다.`, 'info');
   }
-  // Composer drafts per session, so text and attached images survive switching tabs or sessions. Text is also kept in
-  // localStorage (reloads); image previews are page-lifetime blob URLs, so images are kept in memory only.
+  // Composer drafts per session, so text and attached files survive switching tabs or sessions. Text is also kept in
+  // localStorage (reloads); image previews are page-lifetime blob URLs, so attachments are kept in memory only.
   drafts = new Map();
   deliveries = new Map();
   setDelivery(id, status) {
@@ -1715,7 +1714,7 @@ class Component extends DCLogic {
     if (status?.sending || status?.uncertain || st.s.conn.state !== 'open') return;
     const q = this.S.asideQuestion(text);
     if (q !== null && (images.length || !q)) {
-      st.toast(images.length ? '/btw 질문에는 이미지를 붙일 수 없습니다' : '/btw 뒤에 물어볼 내용을 적어 주세요');
+      st.toast(images.length ? '/btw 질문에는 파일을 붙일 수 없습니다' : '/btw 뒤에 물어볼 내용을 적어 주세요');
       return;
     }
     if (q === null) this.followTimeline();
@@ -1763,10 +1762,10 @@ class Component extends DCLogic {
     if (!root) return;
     this.setState({ umenu: { id: this.currentId(), key: it.key, prompt: it.prompt || '', images: it.images || [], x: at.x - root.left, y: at.y - root.top, keyboard: !!at.keyboard } });
   };
-  // A reverted or forked message goes back in the message box after what is already typed there, pictures included.
+  // A reverted or forked message goes back in the message box after what is already typed there, attachments included.
   restorePrompt(id, um) {
     const d = this.draftOf(id);
-    const images = um.images.filter((m) => m.url).map((m) => ({ id: Math.random().toString(36).slice(2), preview: m.url, status: 'ready', path: m.path, error: '' }));
+    const images = um.images.map((m) => ({ id: Math.random().toString(36).slice(2), name: m.name, preview: '', url: m.url, status: 'ready', path: m.path, error: '' }));
     this.saveDraft(id, { text: [d.text, um.prompt].filter(Boolean).join('\n\n'), images: [...d.images, ...images] });
     this.draftRevs.set(id, (this.draftRevs.get(id) || 0) + 1);
     this.focusComposer();
@@ -2889,7 +2888,7 @@ class Component extends DCLogic {
             tc: t.status === 'completed' || t.status === 'abandoned' ? 'var(--fg3)' : t.status === 'in_progress' ? 'var(--fg)' : 'var(--fg2)', fw: t.status === 'in_progress' ? '500' : '400', deco: t.status === 'abandoned' ? 'line-through' : 'none' })) };
         }),
         todoNone: !todo?.phases.length,
-        hasAsk: !!ask, askText: ask ? [...ask.skills.map((k) => `/skill:${k.name}`), ask.text].filter(Boolean).join(' ') || `이미지 ${ask.images.length}장` : '', askClamp: s.askOpen === T.id ? 'none' : '4',
+        hasAsk: !!ask, askText: ask ? [...ask.skills.map((k) => `/skill:${k.name}`), ask.text].filter(Boolean).join(' ') || S.attachmentNote(ask.images) : '', askClamp: s.askOpen === T.id ? 'none' : '4',
         askHint: s.askOpen === T.id ? '눌러서 접기' : '눌러서 전체 보기', toggleAsk: () => this.setState({ askOpen: s.askOpen === T.id ? null : T.id }),
         // Finished agents stay folded until opened.
         agentGroups: [
@@ -2921,7 +2920,7 @@ class Component extends DCLogic {
           onResize: this.pinTimeline, activityCode: live?.code,
           onChecked: () => this.setDelivery(T.id, null),
           onSend: (text, images, delivery) => this.sendDraft(T.id, text, images, delivery),
-          onUpload: st.c.backend?.upload ? (file) => st.upload(file) : null, imageFiles: S.imageFiles,
+          onUpload: st.c.backend?.upload ? (file) => st.upload(file) : null, attachedFiles: S.attachedFiles, newAttachment: S.newAttachment, attachmentChip: S.attachmentChip,
           onInterrupt: () => this.confirm('interrupt', T.id), onEscape: () => this.escStop(T.id), escArmed: s.escArmed === T.id,
           onSettings: (patch) => { st.setSettings(T.id, patch).catch(() => {}); },
         },
@@ -2947,9 +2946,9 @@ class Component extends DCLogic {
       // message box, folded like the side questions while a phone's keyboard is up.
       const inbox = S.inboxView(T), queueOpen = !kbFold && s.queueOpen;
       const act = (p, kind) => () => this.inboxAct(T.id, p, kind);
-      const label = (p) => [p.prompt, p.images.length && `이미지 ${p.images.length}장`].filter(Boolean).join(' · ');
+      const label = (p) => [p.prompt, S.attachmentNote(p.images)].filter(Boolean).join(' · ');
       Object.assign(vals, {
-        steerRows: inbox.steer.map((p) => ({ ...p, busy: this.inboxBusy.has(p.inboxId), imageNote: `이미지 ${p.images.length}장`,
+        steerRows: inbox.steer.map((p) => ({ ...p, busy: this.inboxBusy.has(p.inboxId), imageNote: S.attachmentNote(p.images),
           when: running ? '다음 단계 전에 전달됩니다' : '다음 실행이 시작되면 전달됩니다',
           onQueue: act(p, 'queue'), onEdit: act(p, 'edit'), onCancel: act(p, 'cancel') })),
         hasQueue: inbox.queue.length > 0 && (!isPhone || ptab === 'tl'),
@@ -3126,15 +3125,13 @@ class Component extends DCLogic {
       sheetHasEfforts: shEfforts.length > 0,
       sheetEfforts: (shDefault ? shEfforts : ['', ...shEfforts]).map((e) => ({ label: e || '기본', active: e === (shEffort || shDefault) ? 'true' : 'false', onTap: () => this.setState({ sheet: { ...sh, effort: e } }) })),
       canAttachSheet, sheetFileRef: this.sheetFileRef, pickSheetImage: () => this.sheetFileRef.current?.click(),
-      sheetPlaceholder: canAttachSheet ? '무엇을 할까요? · 이미지 붙여넣기' : '무엇을 할까요?',
-      onSheetPick: (e) => { const files = S.imageFiles(e.target); e.target.value = ''; this.attachSheet(files); },
-      onSheetPaste: (e) => { if (!canAttachSheet) return; const files = S.imageFiles(e.clipboardData, { textWins: true }); if (!files.length) return; e.preventDefault(); this.attachSheet(files); },
+      sheetPlaceholder: canAttachSheet ? '무엇을 할까요? · 파일 첨부' : '무엇을 할까요?',
+      onSheetPick: (e) => { const files = S.attachedFiles(e.target); e.target.value = ''; this.attachSheet(files); },
+      onSheetPaste: (e) => { if (!canAttachSheet) return; const files = S.attachedFiles(e.clipboardData, { textWins: true }); if (!files.length) return; e.preventDefault(); this.attachSheet(files); },
       onSheetDragOver: (e) => { if (canAttachSheet && hasFiles(e)) e.preventDefault(); },
-      onSheetDrop: (e) => { if (!canAttachSheet || !hasFiles(e)) return; e.preventDefault(); this.attachSheet(S.imageFiles(e.dataTransfer)); },
+      onSheetDrop: (e) => { if (!canAttachSheet || !hasFiles(e)) return; e.preventDefault(); this.attachSheet(S.attachedFiles(e.dataTransfer)); },
       sheetImages: shImgs.map((m) => ({
-        key: m.id, preview: m.preview, title: m.status === 'error' ? `올리지 못했습니다: ${m.error}` : m.path || '올리는 중…',
-        bd: m.status === 'error' ? 'var(--err-line)' : 'var(--line2)', opacity: m.status === 'ready' ? '1' : '.55',
-        hasNote: m.status !== 'ready', note: m.status === 'error' ? '실패' : '올리는 중', noteColor: m.status === 'error' ? 'var(--err-fg)' : 'var(--fg2)',
+        ...S.attachmentChip(m),
         onRemove: () => { URL.revokeObjectURL(m.preview); this.setState((x) => (x.sheet ? { sheet: { ...x.sheet, images: (x.sheet.images || []).filter((y) => y.id !== m.id) } } : {})); },
       })),
       sheetDisabled: cw.sheetDisabled || shUploading,
@@ -3249,7 +3246,7 @@ class Component extends DCLogic {
       const turnOf = new Map((PT?.turns || []).flatMap((u, n) => (u.items || []).filter((i) => i.type === 'userMessage').map((i) => [i.id, { n: n + 1, at: u.askedAt || 0 }])));
       const prompts = PT ? S.viewItems(PT, now).filter((x) => x.isUser && (!q || x.prompt.toLowerCase().includes(q))).reverse().map((x) => {
         const t = turnOf.get(x.key) || {};
-        return { label: (x.prompt || `이미지 ${x.images.length}장`).replace(/\s+/g, ' '), hint: [t.n && `턴 ${t.n}`, t.at && S.clock(t.at, now)].filter(Boolean).join(' · '), icon: ICONS.session, ink: 'var(--acc-fg)', run: () => this.jumpTo(x.key) };
+        return { label: (x.prompt || S.attachmentNote(x.images)).replace(/\s+/g, ' '), hint: [t.n && `턴 ${t.n}`, t.at && S.clock(t.at, now)].filter(Boolean).join(' · '), icon: ICONS.session, ink: 'var(--acc-fg)', run: () => this.jumpTo(x.key) };
       }) : [];
       const flat = PT ? prompts : [...sess, ...actions];
       const idx = Math.min(pal.idx, Math.max(0, flat.length - 1));

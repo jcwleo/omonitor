@@ -59,9 +59,10 @@ export class RealClient {
         if (!r.ok) throw new Error(await r.text());
         return r.json();
       },
-      // A pasted image, saved by the backend → { path, url }; the message carries its path for the agent to open.
+      // An attached file, saved by the backend → { path, url }; the message carries its path for the agent to open. url is
+      // empty unless the file is a picture the page can show.
       upload: async (file) => {
-        const r = await fetch(api('api/uploads'), { method: 'POST', headers: { ...hdr(), 'content-type': file.type }, body: file });
+        const r = await fetch(api('api/uploads'), { method: 'POST', headers: { ...hdr(), 'content-type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name || '') }, body: file });
         if (!r.ok) throw new Error(await r.text());
         return r.json();
       },

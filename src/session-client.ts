@@ -23,8 +23,9 @@ export interface SessionClient {
     history(threadId: string, onRecent?: (turns: Turn[]) => void): Promise<Turn[]>;
     /** Thread id → last activity time in milliseconds. */
     activity(): Promise<Record<string, number>>;
-    /** Saves a pasted image; its path goes into the message text because turn input takes no image items. */
-    upload(file: Blob): Promise<{ path: string; url: string }>;
+    /** Saves an attached file; its path goes into the message text because turn input takes no file items. url is empty
+     * unless the file is a picture the page can show. */
+    upload(file: File): Promise<{ path: string; url: string }>;
     /** A URL to the default browser of the Mac running omonitor, a file or folder to its default app; refused unless the
      * page is served from that Mac. A relative path is taken from cwd, the session's folder. */
     open(target: string, cwd?: string): Promise<OpenResult>;
@@ -105,8 +106,8 @@ export class RealClient implements SessionClient {
       if (!r.ok) throw new Error(await r.text());
       return r.json();
     },
-    upload: async (file: Blob): Promise<{ path: string; url: string }> => {
-      const r = await fetch('/api/uploads', { method: 'POST', headers: { ...this.hdr(), 'content-type': file.type }, body: file });
+    upload: async (file: File): Promise<{ path: string; url: string }> => {
+      const r = await fetch('/api/uploads', { method: 'POST', headers: { ...this.hdr(), 'content-type': file.type || 'application/octet-stream', 'x-file-name': encodeURIComponent(file.name || '') }, body: file });
       if (!r.ok) throw new Error(await r.text());
       return r.json();
     },
