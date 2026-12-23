@@ -94,12 +94,14 @@ export interface FileChangeItem extends ItemBase { type: 'fileChange'; changes: 
 export interface McpToolCallItem extends ItemBase { type: 'mcpToolCall'; server: string; tool: string; arguments?: unknown; result?: { content?: { type: string; text?: string }[] } }
 /** contentItems: `inputText` with the result text, then one `inputImage` per image in the result (served by the backend). */
 export interface DynamicToolCallItem extends ItemBase { type: 'dynamicToolCall'; tool: string; arguments?: unknown; success?: boolean; contentItems?: { type: string; text?: string; imageUrl?: string }[] }
+/** A successful question replaces its pending tool call under the same id, not a new user prompt. */
+export interface QuestionAnswerItem extends ItemBase { type: 'questionAnswer'; pairs: { question: string; answers: string[] }[]; comment?: string }
 export interface WebSearchItem extends ItemBase { type: 'webSearch'; query?: string }
 export interface ContextCompactionItem extends ItemBase { type: 'contextCompaction' }
 /** opencode2 only: a subagent's result handed back to this session (a background result). childId is the subagent's
  * session ('' when unknown); state is how its run ended. The id is the message's, the same live and in saved history. */
 export interface SubagentResultItem extends ItemBase { type: 'subagentResult'; agent: string; description: string; childId: string; state: 'completed' | 'error' | 'cancelled' | (string & {}) }
-export type Item = UserMessageItem | AgentMessageItem | ReasoningItem | CommandExecutionItem | FileChangeItem | McpToolCallItem | DynamicToolCallItem | WebSearchItem | ContextCompactionItem | SubagentResultItem;
+export type Item = UserMessageItem | AgentMessageItem | ReasoningItem | CommandExecutionItem | FileChangeItem | McpToolCallItem | DynamicToolCallItem | QuestionAnswerItem | WebSearchItem | ContextCompactionItem | SubagentResultItem;
 
 /** delivery (opencode2): how a prompt sent while the session runs reaches it; steer when absent. Ignored at rest. */
 export interface TurnStartParams { threadId: string; input: TextInput[]; delivery?: Delivery }

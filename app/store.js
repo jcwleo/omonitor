@@ -442,7 +442,7 @@ const skillView = (i, names, key) => ({ key, isSkill: true, text: names.join(', 
 // Everything between two messages (thoughts, commands, edits, reads, skill loads, other tool calls) folds into one
 // summary row, as opencode2's terminal does at its default verbosity ("3 commands, 1 edit, 2 thoughts, 4 reads"), so
 // the answers read without the work in between. As there, the row counts finished steps in that order, and a running
-// step shows only as the row's pulse (the composer names it); compactions stand alone. Unlike there, failed,
+// step shows only as the row's pulse (the composer names it); compactions and answered questions stand alone. Unlike there, failed,
 // refused and interrupted steps are counted in red: exploring commands exit non-zero all the time (grep with no
 // match), but a real failure must not vanish. `open` maps the summary rows the user expanded (by key).
 const STEP_ORDER = ['명령', '수정', '생각', '읽기', '도구'];
@@ -524,6 +524,8 @@ function viewItem(i) {
         images: images.map((m, k) => ({ ...m, key: String(k), hasUrl: !!m.url, noUrl: !m.url, kind: m.isImage ? '이미지' : '파일', name: m.path.split('/').pop() })) };
     }
     case 'agentMessage': return { ...base, isAgent: true, text: i.text || '' };
+    case 'questionAnswer': return { ...base, isAnswer: true, comment: i.comment || '',
+      pairs: i.pairs.map(({ question, answers }) => ({ question, answer: answers.join(' · ') })) };
     case 'reasoning': return { ...base, isReason: true, text: [...(i.summary || []), ...(i.content || [])].join('\n') || '…' };
     case 'commandExecution': {
       const out = i.aggregatedOutput || '';

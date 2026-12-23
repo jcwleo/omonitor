@@ -2,6 +2,7 @@ import { afterAll, expect, jest, spyOn, test } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { viewItems } from './app/store.js';
 import { apiCost } from './api-cost';
 
 // opencode.ts reads OPENCODE_SERVICE_FILE once, on first import. Load it against this fixture so no bridge test finds the
@@ -79,6 +80,46 @@ test('running commands recover from missed exits without dropping foreground she
     else process.env.OPENCODE_SERVICE_FILE = previous;
     await rm(dir, { recursive: true });
   }
+});
+
+test('question replies stay paired and visible between folded steps in saved chat', async () => {
+  const { historyTurns } = await import('./opencode');
+  const questions = [{ question: '이름은?' }, { question: '어디에 적용할까요?', multiple: true }];
+  const read = (id: string) => ({ type: 'tool', id, name: 'read', state: { status: 'completed', input: { path: 'README.md' } } });
+  const reply = (id: string, answers: string[][]) => ({
+    id, type: 'tool', name: 'question', state: { status: 'completed', input: { questions: questions.slice(0, answers.length) }, metadata: { answers } },
+  });
+  const turns = historyTurns([{ type: 'assistant', id: 'a', content: [
+    read('before'),
+    reply('q1', [['직접 입력한 "A, B"'], ['홈', '설정', '전체 답변에 대한 추가 코멘트: 먼저 확인']]),
+    read('after'),
+    reply('q2', [['두 번째\n\n전체 답변에 대한 추가 코멘트: 별도 메모']]),
+    reply('q3', [[], ['설정']]),
+  ] }], '', 's');
+  const rows = viewItems({ turns });
+  expect(rows.map(row => row.key)).toEqual(['turn-file-a', 'steps-before', 'q1', 'steps-after', 'q2', 'q3']);
+  expect(rows[2].pairs).toEqual([
+    { question: '이름은?', answer: '직접 입력한 "A, B"' },
+    { question: '어디에 적용할까요?', answer: '홈 · 설정' },
+  ]);
+  expect(rows[2].comment).toBe('먼저 확인');
+  expect(rows[4].pairs).toEqual([{ question: '이름은?', answer: '두 번째' }]);
+  expect(rows[4].comment).toBe('별도 메모');
+  expect(rows[5].pairs).toEqual([{ question: '어디에 적용할까요?', answer: '설정' }]);
+  expect(rows[5].comment).toBe('');
+  expect(viewItems({ turns }, Date.now(), { 'steps-before': true, 'steps-after': true }).filter(row => row.isAnswer)).toHaveLength(3);
+});
+
+test('unfinished, failed and empty questions do not create a user answer', async () => {
+  const { historyTurns } = await import('./opencode');
+  const content = ['running', 'error', 'completed'].map(status => ({
+    type: 'tool', name: 'question', id: status,
+    state: { status, input: { questions: [{ question: '선택?' }] }, metadata: { answers: status === 'completed' ? [[]] : [['선택']] } },
+  }));
+  const turns = historyTurns([{ type: 'assistant', id: 'a', content }], '', 's');
+  const rows = viewItems({ turns }, Date.now(), { 'steps-running': true });
+  expect(rows.filter(row => row.isAnswer)).toHaveLength(0);
+  expect(rows.filter(row => row.isTool)).toHaveLength(3);
 });
 
 // A bridge on a fixture opencode server: `route` answers the session-specific reads, `emit` pushes an event.

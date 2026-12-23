@@ -12,6 +12,10 @@
 <link rel="stylesheet" href="app/styles.css">
 <style>
 .mc-it-detail,.mc-it-tool{display:flex;flex-direction:column;gap:4px;min-width:0;font-family:var(--font-body)}
+.mc-it-answers dl{margin:0;white-space:pre-wrap;word-break:keep-all;line-height:1.55}
+.mc-it-answers dt{font-size:13px;color:var(--fg2)}
+.mc-it-answers dt:not(:first-child){margin-top:7px}
+.mc-it-answers dd{margin:0;font-size:14px;font-weight:500;color:var(--fg)}
 .mc-it-row,.mc-it-row-btn{display:flex;align-items:center;gap:7px;min-width:0;box-sizing:border-box;font:400 12.5px/1.4 var(--font-ui);color:var(--mc-muted)}
 .mc-it-row{min-height:28px;padding:2px 8px}
 .mc-it-row-btn{all:unset;cursor:pointer;display:flex;align-items:center;gap:7px;width:100%;min-width:0;min-height:32px;padding:4px 8px;box-sizing:border-box;border-radius:7px;font:400 12.5px/1.4 var(--font-ui);color:var(--mc-muted);transition:background-color var(--dur-fast) ease,color var(--dur-fast) ease}
@@ -103,6 +107,13 @@
 <sc-if value="{{ it.hasSkills }}"><div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{ it.skills }}" as="s"><span style="display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:5px;background:var(--acc-tint);font-size:12px;line-height:20px"><span style="font-weight:600;color:var(--acc-fg)">스킬</span><span style="font-family:var(--mono);color:var(--fg)">{{ s.name }}</span></span></sc-for></div></sc-if>
 <sc-if value="{{ it.hasText }}"><div style="font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere">{{ it.text }}</div></sc-if>
 <sc-if value="{{ it.hasImages }}"><div style="display:flex;align-items:flex-start;gap:5px;flex-wrap:wrap;padding-top:2px"><sc-for list="{{ it.images }}" as="im"><sc-if value="{{ im.hasUrl }}"><a href="{{ im.url }}" target="_blank" rel="noopener" title="{{ im.path }}" onClick="{{ openImage }}" style="display:block;line-height:0;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden"><img src="{{ im.url }}" alt="첨부 이미지" loading="lazy" style="display:block;max-width:180px;max-height:140px;object-fit:contain"></a></sc-if><sc-if value="{{ im.noUrl }}"><sc-if value="{{ canOpen }}"><button type="button" data-path="{{ im.path }}" title="Mac에서 열기 · {{ im.path }}" aria-label="{{ im.kind }} {{ im.name }} 열기" onClick="{{ openFile }}" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:0 10px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r-md);background:var(--tint);font:500 12.5px/1.4 var(--font-ui);color:var(--fg)" style-hover="background:var(--hover)" style-focus-visible="outline:2px solid var(--acc)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z M14 3v5h5"></path></svg><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ im.name }}</span></button></sc-if><sc-if value="{{ noOpen }}"><span title="{{ im.path }}" style="display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:0 10px;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--r-md);background:var(--tint);font:500 12.5px/1.4 var(--font-ui);color:var(--fg)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="flex:none;color:var(--fg2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z M14 3v5h5"></path></svg><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ im.name }}</span></span></sc-if></sc-if></sc-for></div></sc-if>
+</div></sc-if>
+<sc-if value="{{ it.isAnswer }}"><div class="mc-prompt mc-it-answers" style="animation:{{ anim }}">
+<span style="font-size:12px;font-weight:600;color:var(--acc-fg)">내 답변</span>
+<dl>
+<sc-for list="{{ it.pairs }}" as="pair"><dt>{{ pair.question }}</dt><dd>{{ pair.answer }}</dd></sc-for>
+<sc-if value="{{ it.comment }}"><dt>추가 코멘트</dt><dd>{{ it.comment }}</dd></sc-if>
+</dl>
 </div></sc-if>
 <sc-if value="{{ it.isAgent }}"><div style="animation:{{ anim }};display:flex;flex-direction:column;gap:7px;padding:4px 1px;color:var(--fg)">
 <sc-if value="{{ it.named }}"><span class="mc-agent-label"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2"><g transform="rotate(-34 16 16)"><ellipse cx="11" cy="16" rx="5" ry="11"></ellipse><ellipse cx="16" cy="16" rx="5" ry="11"></ellipse><ellipse cx="21" cy="16" rx="5" ry="11"></ellipse></g></svg>{{ agentLabel }}</span></sc-if>

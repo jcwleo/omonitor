@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { apiCost, LONG_PROMPT, promptTokens, stepTokens, totalTokens, type SessionTokens } from './api-cost';
 import { agentHome, botSchedule, createBot, getBot, hideBot, isBotId, lastCheck, listBots, prepareAgentHome, saveCheck, topicMemory, updateBot } from './agent-home';
 import { checkPrompt, conversationTiming, decision, due, fingerprint, inWindow, outgoing, proactiveSettings, proactiveText } from './proactive';
-import type { AgentDraftRoleParams, AgentDraftRoleResult, AgentOpenParams, Bot } from './src/protocol';
+import type { AgentDraftRoleParams, AgentDraftRoleResult, AgentOpenParams, Bot, QuestionAnswerItem } from './src/protocol';
 
 export type BridgeClient = { send: (data: string) => void; close: (code: number, reason: string) => void; subs: Set<string>; ready: Promise<void> };
 export type RelayBridge = {
@@ -118,8 +118,12 @@ const toolImageItems = (threadId: string, messageId: string, callId: string, con
 function toolItem(id: string, name: string, input: any, state: any, cwd: string, images: any[] = []) {
   const failed = state?.status === 'error';
   const status = state?.status === 'completed' ? 'completed' : failed ? (state.error?.type === 'aborted' ? 'interrupted' : 'failed') : 'inProgress';
-  const out = clip(textOf(state?.content) || (failed ? String(state.error?.message || '') : ''));
   const args = input && typeof input === 'object' ? input : {};
+  if (name === 'question' && status === 'completed') {
+    const reply = questionAnswer(id, args.questions, state.metadata?.answers);
+    if (reply) return reply;
+  }
+  const out = clip(textOf(state?.content) || (failed ? String(state.error?.message || '') : ''));
   if (name === 'shell') {
     const exit = state?.metadata?.exit;
     return { type: 'commandExecution', id, command: String(args.command || ''), cwd, aggregatedOutput: out, exitCode: typeof exit === 'number' ? exit : null, status };
@@ -195,6 +199,39 @@ export function historyTurns(msgs: any[], cwd: string, threadId: string, agentOf
 }
 
 // ── forms (the question tool and plugin forms) → requestUserInput questions ──
+const COMMENT_PREFIX = '전체 답변에 대한 추가 코멘트: ';
+
+// Both tool.success and saved messages pair answers by index. The model-facing prose loses
+// the boundaries between choices and can be clipped, so only use structured results.
+function questionAnswer(id: string, questions: unknown, answers: unknown): QuestionAnswerItem | null {
+  if (!Array.isArray(questions) || !Array.isArray(answers)) return null;
+  const pairs: QuestionAnswerItem['pairs'] = [];
+  for (const [index, q] of questions.entries()) {
+    const values = answers[index];
+    if (typeof q?.question !== 'string' || !q.question || !Array.isArray(values)) continue;
+    const picked = values.filter((v): v is string => typeof v === 'string' && !!v.trim());
+    if (picked.length) pairs.push({ question: q.question, answers: picked });
+  }
+  const last = pairs.at(-1)?.answers;
+  if (!last) return null;
+
+  // Undo formAnswer's two encodings of the optional form-wide comment.
+  let comment = '';
+  const tail = last[last.length - 1];
+  if (last.length > 1 && tail.startsWith(COMMENT_PREFIX)) {
+    comment = tail.slice(COMMENT_PREFIX.length);
+    last.pop();
+  } else if (last.length === 1) {
+    const separator = `\n\n${COMMENT_PREFIX}`;
+    const at = tail.lastIndexOf(separator);
+    if (at > 0) {
+      comment = tail.slice(at + separator.length);
+      last[0] = tail.slice(0, at);
+    }
+  }
+  return { type: 'questionAnswer', id, status: 'completed', pairs, ...(comment && { comment }) };
+}
+
 function formQuestions(f: any) {
   return (f.fields || []).filter((fl: any) => !fl.hidden).map((fl: any) => {
     const options = fl.type === 'boolean' ? [{ label: YES }, { label: NO }]
@@ -230,7 +267,7 @@ function formAnswer(f: any, result: any) {
     const last = fields.findLast((fl: any) => fl.custom && out[fl.key] != null);
     if (last) {
       const answer = out[last.key];
-      const note = `전체 답변에 대한 추가 코멘트: ${comment}`;
+      const note = COMMENT_PREFIX + comment;
       out[last.key] = Array.isArray(answer) ? [...answer, note] : `${answer}\n\n${note}`;
     }
     return out;
@@ -1413,7 +1450,12 @@ export class OpencodeBridge extends EventEmitter {
     if (!s || this.#reqs.has(f.id)) return;
     const { top, subagent } = this.#askedIn(s);
     const questions = formQuestions(f);
-    const params = { threadId: top.id, turnId: top.turn?.id || '', itemId: f.metadata?.tool?.id || f.id, questions, waitForAnswer: true, ...(subagent && { subagent }) };
+    // On reconnect the pending form can predate the event stream, including tool.called.
+    const toolId = f.metadata?.tool?.id;
+    if (!subagent && f.metadata?.kind === 'question' && toolId && !s.tools.has(toolId)) {
+      s.tools.set(toolId, { name: 'question', input: { questions } });
+    }
+    const params = { threadId: top.id, turnId: top.turn?.id || '', itemId: toolId || f.id, questions, waitForAnswer: true, ...(subagent && { subagent }) };
     this.#ask({ id: f.id, threadId: top.id, sessionId: s.id, kind: 'form', form: f, msg: { id: f.id, method: 'item/tool/requestUserInput', params } },
       fresh && { kind: 'question', text: questions[0]?.question || f.title || '', ...(subagent && { subagent: subagent.name }) });
   }
