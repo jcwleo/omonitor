@@ -3,6 +3,7 @@
 // (/api/event). OpencodeBridge speaks the dashboard's app-server protocol to the browser. The wire shapes come from
 // the server's /openapi.json and the event types of @opencode/client; the event payloads are not in the OpenAPI document.
 import { EventEmitter } from 'node:events';
+import { mkdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -85,6 +86,18 @@ const HISTORY_TURNS = 60;
 const PREVIEW_MAX = 400;
 const YES = '예', NO = '아니오';
 const enc = encodeURIComponent;
+
+// OpenCode answers a location-scoped request that names no location from the service's working directory, which is
+// $HOME under launchd. Opening $HOME as a location reads the home tree (Desktop, Documents, iCloud Drive), and OpenCode
+// reopens it after each idle hour, so macOS asked for folder access about once an hour. Reads that have no session
+// directory go to this empty directory instead. It sits under $HOME, so the same global and home-level config applies.
+export const CATALOG_DIR = join(homedir(), '.omonitor', 'opencode-catalog');
+let catalogMade = false;
+const catalogLocation = () => {
+  if (!catalogMade) mkdirSync(CATALOG_DIR, { recursive: true });
+  catalogMade = true;
+  return `location%5Bdirectory%5D=${enc(CATALOG_DIR)}`;
+};
 const clip = (s: string, n = 4000) => (s.length > n ? `${s.slice(0, n)}\n… (${s.length - n}자 생략)` : s);
 const textOf = (content: any): string => (typeof content === 'string' ? content : Array.isArray(content) ? content.filter((c) => c?.type === 'text').map((c) => c.text).join('\n') : '');
 const inputText = (input: unknown) => (Array.isArray(input) ? input.map((i: any) => (i?.type === 'text' ? i.text : '')).filter(Boolean).join('\n') : '');
@@ -461,7 +474,7 @@ export class OpencodeBridge extends EventEmitter {
   // The `/` palette: the server's commands and skills. A skill goes in as `/skill:id`, which turn/start attaches.
   async palette() {
     await this.ready();
-    const [cmds, skills] = await Promise.all([this.#api('GET', '/api/command'), this.#api('GET', '/api/skill')]);
+    const [cmds, skills] = await Promise.all([this.#api('GET', `/api/command?${catalogLocation()}`), this.#api('GET', `/api/skill?${catalogLocation()}`)]);
     const commands = (cmds.data || []).map((c: any) => ({ kind: 'command', name: String(c.name), desc: String(c.description || ''), source: 'builtin' }));
     this.#commands = { at: Date.now(), names: Promise.resolve(new Set(commands.map((c: any) => c.name))) };
     // /btw is the dashboard's own (thread/aside/start), as it is the TUI's: the server has no such command.
@@ -675,7 +688,7 @@ export class OpencodeBridge extends EventEmitter {
 
   #modelList() {
     if (!this.#models || Date.now() - this.#models.at > 60_000) {
-      const data = this.#api('GET', '/api/model').then((r) => r.data || []);
+      const data = this.#api('GET', `/api/model?${catalogLocation()}`).then((r) => r.data || []);
       this.#models = { at: Date.now(), data };
       // A location opencode is still loading answers with no models (see #catalogChanged); that is read again, not kept.
       const drop = () => { if (this.#models?.data === data) this.#models = null; };
@@ -701,7 +714,7 @@ export class OpencodeBridge extends EventEmitter {
   }
   #commandNames() {
     if (!this.#commands || Date.now() - this.#commands.at > 10 * 60_000) {
-      const names = this.#api('GET', '/api/command').then((r) => new Set<string>((r.data || []).map((c: any) => String(c.name))));
+      const names = this.#api('GET', `/api/command?${catalogLocation()}`).then((r) => new Set<string>((r.data || []).map((c: any) => String(c.name))));
       this.#commands = { at: Date.now(), names };
       names.catch(() => { if (this.#commands?.names === names) this.#commands = null; });
     }
@@ -1475,7 +1488,7 @@ export class OpencodeBridge extends EventEmitter {
 
   async #resolveModel(base: Model | null, cwd?: string, effort?: string): Promise<Model | null> {
     if (base && (effort || base.variant)) return effort ? { ...base, variant: effort } : base;
-    const location = cwd ? `?location[directory]=${enc(cwd)}` : '';
+    const location = cwd ? `?location[directory]=${enc(cwd)}` : `?${catalogLocation()}`;
     const lookup = async () => base ? this.#modelOf(base)
       : (await this.#api('GET', `/api/model/default${location}`).catch(() => null))?.data;
     // A cold location returns null before its providers load. Don't let the first prompt race that load.

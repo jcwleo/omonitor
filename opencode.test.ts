@@ -442,3 +442,37 @@ test('prompts sent during a run stay visible until delivered, and keep their ste
     expect(restRead).toBe(2);
   });
 });
+
+test('catalog reads name a location, so the service never opens its home directory as one', async () => {
+  const { CATALOG_DIR } = await import('./opencode');
+  const { homedir } = await import('node:os');
+  const scoped = new Set(['/api/model', '/api/model/default', '/api/command', '/api/skill', '/api/agent', '/api/provider']);
+  const reads: URL[] = [];
+  const existing = { id: 'old', title: '기존 세션', location: { directory: '/project' }, model: { providerID: 'local', id: 'm' } };
+  await withBridge([existing], (url, init) => {
+    if (scoped.has(url.pathname)) reads.push(url);
+    if (url.pathname === '/api/model') return Response.json({ data: [{ providerID: 'local', id: 'm' }] });
+    if (url.pathname === '/api/model/default') return Response.json({ data: { providerID: 'local', id: 'm' } });
+    if (url.pathname === '/api/command') return Response.json({ data: [{ name: 'review' }] });
+    if (url.pathname === '/api/skill') return Response.json({ data: [] });
+    if (init?.method === 'POST' && url.pathname === '/api/session') return Response.json({ data: { id: 'new', title: '새 세션' } });
+    if (init?.method === 'POST') return Response.json({});
+    return null;
+  }, async ({ bridge, client, sent }) => {
+    const call = async (method: string, params: object) => {
+      await bridge.message(client, JSON.stringify({ id: 1, method, params }));
+      expect(sent.at(-1)).toMatchObject({ id: 1, result: expect.anything() });
+    };
+    await bridge.palette();
+    await call('thread/start', {});
+    await call('thread/resume', { threadId: 'old' });
+    await call('turn/start', { threadId: 'old', input: [{ type: 'text', text: '/review 지금' }] });
+  });
+  expect(new Set(reads.map((url) => url.pathname))).toEqual(new Set(['/api/model', '/api/model/default', '/api/command', '/api/skill']));
+  for (const url of reads) {
+    const directory = url.searchParams.get('location[directory]');
+    expect(directory).toBeTruthy();
+    expect(directory).not.toBe(homedir());
+  }
+  expect(reads.find((url) => url.pathname === '/api/command')?.searchParams.get('location[directory]')).toBe(CATALOG_DIR);
+});
