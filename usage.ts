@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UsageAuthError } from './usage-oauth.ts';
+import { providerTls, UsageAuthError } from './usage-oauth.ts';
 import type { UsageAuth } from './usage-auth.ts';
 import type { UsageCredential } from './usage-oauth.ts';
 import type { PlanUsage, UsageAccount, UsageProvider, UsageWindow } from './src/protocol.ts';
@@ -33,7 +33,7 @@ async function usageGet(provider: UsageProvider, credential: UsageCredential): P
       authorization: `Bearer ${credential.access}`, 'user-agent': 'omonitor/0.1.0', accept: 'application/json',
       ...(claude ? { 'anthropic-beta': 'oauth-2025-04-20' } : credential.accountId ? { 'chatgpt-account-id': credential.accountId } : {}),
     },
-    redirect: 'error', signal: AbortSignal.timeout(8000),
+    redirect: 'error', signal: AbortSignal.timeout(8000), tls: providerTls(),
   });
   if (!res.ok) throw new UsageError(res.status);
   return res.json();

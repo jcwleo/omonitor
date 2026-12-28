@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import tls from 'node:tls';
 import { z } from 'zod';
 import type { UsageProvider } from './src/protocol.ts';
 
@@ -84,11 +85,15 @@ export function authorizationCode(provider: UsageProvider, input: string, state:
   if (!code || returnedState !== state) throw new UsageAuthError('승인 코드가 이 로그인 요청과 일치하지 않습니다. 다시 로그인하세요');
   return code;
 }
+// Bun's fetch trusts only its bundled CAs, so it rejects providers behind company TLS inspection, whose root CA is in
+// the OS trust store. fetch ignores tls.setDefaultCACertificates, so provider requests pass both sets themselves.
+let ca: string[] | undefined;
+export const providerTls = () => ({ ca: ca ??= [...tls.getCACertificates('default'), ...tls.getCACertificates('system')] });
 async function tokenRequest(provider: UsageProvider, fields: Record<string, string>) {
   const c = config[provider];
   const body = { ...fields, client_id: c.client };
   const response = await fetch(c.token, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000), tls: providerTls(),
     headers: { 'content-type': provider === 'chatgpt' ? 'application/x-www-form-urlencoded' : 'application/json' },
     body: provider === 'chatgpt' ? new URLSearchParams(body) : JSON.stringify(body),
   });
