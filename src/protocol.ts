@@ -80,7 +80,10 @@ export interface Model { id: string; displayName?: string; defaultReasoningEffor
 
 // ── turns & items ──
 export type TurnStatus = 'inProgress' | 'completed' | 'failed' | 'interrupted' | (string & {});
-export interface Turn { id: string; status: TurnStatus; items: Item[]; error?: { message: string }; /** ms of the latest message in a saved turn */ lastAt?: number }
+/** policy: a provider's safety filter refused the request. area names the policy ('' when unknown), reason is the provider's
+ * explanation, model the provider/id that refused. retry is false where another model does not help, only another request. */
+export interface TurnError { message: string; policy?: { area: string; reason: string; model: string; retry: boolean } }
+export interface Turn { id: string; status: TurnStatus; items: Item[]; error?: TurnError; /** ms of the latest message in a saved turn */ lastAt?: number }
 export type TextInput = { type: 'text'; text: string };
 
 export type ItemStatus = 'inProgress' | 'completed' | 'failed' | 'declined' | 'interrupted' | (string & {});
@@ -101,7 +104,9 @@ export interface ContextCompactionItem extends ItemBase { type: 'contextCompacti
 /** opencode2 only: a subagent's result handed back to this session (a background result). childId is the subagent's
  * session ('' when unknown); state is how its run ended. The id is the message's, the same live and in saved history. */
 export interface SubagentResultItem extends ItemBase { type: 'subagentResult'; agent: string; description: string; childId: string; state: 'completed' | 'error' | 'cancelled' | (string & {}) }
-export type Item = UserMessageItem | AgentMessageItem | ReasoningItem | CommandExecutionItem | FileChangeItem | McpToolCallItem | DynamicToolCallItem | QuestionAnswerItem | WebSearchItem | ContextCompactionItem | SubagentResultItem;
+/** opencode2 only: the session moved from one model to another (provider/id). A new effort alone is not reported. */
+export interface ModelChangeItem extends ItemBase { type: 'modelChange'; from: string; to: string }
+export type Item = UserMessageItem | AgentMessageItem | ReasoningItem | CommandExecutionItem | FileChangeItem | McpToolCallItem | DynamicToolCallItem | QuestionAnswerItem | WebSearchItem | ContextCompactionItem | SubagentResultItem | ModelChangeItem;
 
 /** delivery (opencode2): how a prompt sent while the session runs reaches it; steer when absent. Ignored at rest. */
 export interface TurnStartParams { threadId: string; input: TextInput[]; delivery?: Delivery }
@@ -163,9 +168,11 @@ export interface NotificationMap {
   'item/agentMessage/delta': { threadId: string; turnId: string; itemId: string; delta: string };
   'item/reasoning/textDelta': { threadId: string; turnId: string; itemId: string; delta: string; contentIndex: number };
   'turn/diff/updated': { threadId: string; turnId: string; diff: string };
-  error: { threadId?: string; error?: { message: string }; message?: string };
+  error: { threadId?: string; error?: TurnError; message?: string };
   'thread/agents/updated': { threadId: string; agents: AgentTask[] };
   'thread/revert/updated': { threadId: string; revert: Revert | null };
+  /** opencode2 only: the model changed while the session was at rest; the item joins its last turn. */
+  'thread/model/changed': { threadId: string; item: ModelChangeItem };
   /** opencode2 only: every command still running in the session's shells (also on Thread as `commands`). */
   'thread/commands/updated': { threadId: string; commands: RunningCommand[] };
   /** opencode2 only: the session's undelivered prompts after one was sent, moved, cancelled or delivered; sent to every dashboard. */

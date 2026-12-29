@@ -461,6 +461,7 @@ function stepsView(run) {
 // rows change only with the turn's items, status, place, error, end time, the steps opened in it, or the day (the time
 // row drops its date today).
 const turnRowsMemo = new WeakMap();
+const policyTitle = (p) => ['정책 차단', p.area].filter(Boolean).join(' · ');
 function turnRows(u, ti, open, now, day) {
   const at = u.lastAt || toMs(u.completedAt), err = u.error?.message;
   const c = turnRowsMemo.get(u);
@@ -481,7 +482,11 @@ function turnRows(u, ti, open, now, day) {
     run = [];
   };
   const add = (v) => { if (stepKind(v)) return run.push(v); flush(); head.push(v); };
-  (u.items || []).filter((i) => !isEmptyReasoning(i)).forEach((i) => {
+  const items = (u.items || []).filter((i) => !isEmptyReasoning(i));
+  // A model picked after the turn ended goes below its error and end time, before the next turn.
+  let end = items.length;
+  while (u.status !== 'inProgress' && items[end - 1]?.type === 'modelChange') end--;
+  items.slice(0, end).forEach((i) => {
     // A read of a SKILL.md is a skill load and gets a skill row instead of a tool row.
     const own = i.type === 'dynamicToolCall' && /^read$/i.test(i.tool || '') ? skillOf(i.arguments?.path || i.arguments?.file_path) : '';
     if (own) return add(skillView(i, [own], i.id));
@@ -490,9 +495,12 @@ function turnRows(u, ti, open, now, day) {
     add(v);
   });
   flush();
-  if (err) tail.push({ key: `err-${u.id}`, isError: true, text: err });
+  const policy = u.error?.policy;
+  if (policy) tail.push({ key: `err-${u.id}`, isPolicy: true, title: policyTitle(policy), model: policy.model, by: `${policy.model.replace(/^.*\//, '') || '모델 제공자'} · 안전 정책에 따라 요청을 거부했습니다`, text: policy.reason, retry: policy.retry, hint: policy.retry ? '' : '모델을 바꿔도 풀리지 않을 수 있습니다. 요청 내용을 바꿔서 다시 보내세요.' });
+  else if (err) tail.push({ key: `err-${u.id}`, isError: true, text: err });
   // A finished turn ends with the time of its last message (file history: lastAt; live: last item event).
   if (u.status !== 'inProgress' && at) tail.push({ key: `at-${u.id}`, isTime: true, text: clock(at, now), title: new Date(at).toLocaleString('ko-KR') });
+  tail.push(...items.slice(end).map(viewItem));
   const rows = { items: u.items, status: u.status, ti, err, at, day, steps, head, tail };
   turnRowsMemo.set(u, rows);
   return rows;
@@ -552,6 +560,11 @@ function viewItem(i) {
     case 'mcpToolCall': return { ...base, isTool: true, text: `${i.server}.${i.tool}`, result: (i.result?.content || []).map((c) => c.text).join('\n') };
     case 'webSearch': return { ...base, isTool: true, text: `웹 검색 · ${i.query || ''}` };
     case 'contextCompaction': return { ...base, isCompact: true, text: base.live ? '컨텍스트 압축' : '컨텍스트를 압축했습니다' };
+    // Drawn as the compaction row is: a line across the conversation. Two providers can offer a model under one id.
+    case 'modelChange': {
+      const [from, to] = [i.from, i.to].map((m) => m.replace(/^.*\//, ''));
+      return { ...base, isCompact: true, text: `모델 변경: ${from === to ? `${i.from} → ${i.to}` : `${from} → ${to}`}` };
+    }
     case 'subagentResult': {
       const [label, fg, bg] = RESULT_STATE[i.state] || RESULT_STATE.completed;
       return { ...base, isResult: true, agent: i.agent || '서브에이전트', text: i.description || '', hasDesc: !!i.description, childId: i.childId || '', resultLabel: label, resultFg: fg, resultBg: bg };
@@ -1060,11 +1073,20 @@ export class Store {
         if (this.diffWatch?.id === T.id) this.diffWatch = { id: T.id };
         if (T.historyLoaded || this.historyReads.has(T.id)) this.loadHistory(T.id).catch(() => this.refreshDiff(T.id, true));
       } break;
+      // The model was changed at rest. A history read under way may have missed it, so it is read again.
+      case 'thread/model/changed': if (T?.turns.length) {
+        const u = T.turns.at(-1);
+        if (!u.items.some((i) => i.id === p.item.id)) u.items = [...u.items, p.item];
+        const read = this.historyReads.get(T.id);
+        if (read) read.settled = true;
+      } break;
       case 'error': {
         const msg = p.error?.message || p.message || (typeof p.error === 'string' ? p.error : '');
         if (!p.threadId) { console.warn('[omonitor] 서버 오류:', msg); break; }
         if (T) T.lastError = msg || '알 수 없는 오류';
-        if (!p.willRetry) this.toast(msg || '서버 오류');
+        // A refusal's card has the explanation and the retry button, which a toast over the open conversation would cover.
+        const policy = p.error?.policy;
+        if (!p.willRetry && !(policy && this.shown() === p.threadId)) this.toast(policy ? policyTitle(policy) : msg || '서버 오류');
         break;
       }
       case 'thread/agents/updated': if (T) T.tasks = parseTasks(p.agents); break;
@@ -1119,6 +1141,17 @@ export class Store {
     const cur = currentTurn(T);
     if (cur && T.status?.type === 'active') return this.guard(this.c.request('turn/steer', { threadId: id, expectedTurnId: cur.id, input, ...mode }), mode.delivery ? '대기열에 넣지 못했습니다' : '끼어들기 실패', id);
     return this.guard(this.c.request('turn/start', { threadId: id, input, ...mode }), '메시지를 보내지 못했습니다', id);
+  }
+  // Goes on with another model after a provider's policy refused the request. opencode cannot rerun a failed step, so a
+  // message asks for it; unlike a revert, that keeps the work and file changes made before the refusal.
+  async retryWith(id, model) {
+    if (this.T(id).settings?.model !== model) await this.setSettings(id, { model });
+    try { await this.send(id, '마지막 요청을 이어서 진행해 주세요.'); }
+    catch (e) {
+      // send leaves the error of the session on screen to its message box, which did not send this.
+      if (this.shown() === id) this.toast(`다시 시도하지 못했습니다: ${e?.message || e}`);
+      throw e;
+    }
   }
   // A prompt waiting in the session's inbox: steer it into the run now, hold it until the run ends, or take it back.
   moveInbox(id, inboxId, delivery) {

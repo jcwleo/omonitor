@@ -147,11 +147,40 @@ function subagentResult(id: string, p: any, agentOf: (childId: string) => string
     description: String(p.description || ''), state: String(meta.state || tag?.[2] || 'completed') };
 }
 
+// ── model changes and run errors ──
+const modelKey = (m: any) => (m?.providerID && m.id ? `${m.providerID}/${m.id}` : '');
+// The session moved to another model. Its first model, or a new effort on the same one, is not a change.
+function modelChange(id: string, previous: any, model: any) {
+  const from = modelKey(previous), to = modelKey(model);
+  return from && to && from !== to ? { type: 'modelChange', id, status: 'completed', from, to } : null;
+}
+// A provider's safety filter refused the request (Claude's `refusal`, the content filters of OpenAI and Google).
+// opencode reports it as its own prefix, the provider's explanation and Claude's category in parentheses; the last two
+// can be missing. The categories, and which of them another model does not help with:
+// https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/categories
+const POLICY_AREA: Record<string, string> = {
+  cyber: '사이버 보안', bio: '생물학·생명과학', cryptanalysis: '암호 해독 연구', frontier_llm: '최첨단 AI 개발',
+  reasoning_extraction: '추론 과정 출력', general_harms: '유해 콘텐츠',
+};
+const POLICY_REWORD = new Set(['reasoning_extraction', 'general_harms']);
+type RunError = { message: string; policy?: { area: string; reason: string; model: string; retry: boolean } };
+function runError(error: any, model?: any): RunError {
+  const message = String(error?.message || '오류로 실행이 끝났습니다');
+  if (error?.type !== 'provider.content-filter') return { message };
+  const detail = message.replace(/^Provider blocked the response(?:: )?/, '');
+  const m = detail.match(/^(?:([\s\S]+) \(([a-z_]+)\)|([a-z_]+))$/), category = m?.[2] || m?.[3] || '';
+  const area = POLICY_AREA[category] || '', reason = area ? m![1] || '' : detail;
+  return {
+    message: ['정책 차단', area, reason].filter(Boolean).join(' · '),
+    policy: { area, reason, model: modelKey(model), retry: !POLICY_REWORD.has(category) },
+  };
+}
+
 // Saved messages → turns, one per user message. Item ids match the live ones (message id plus the part's place among
 // the message's text or reasoning parts, tool call ids), so a running turn read from both places merges.
 export function historyTurns(msgs: any[], cwd: string, threadId: string, agentOf: (childId: string) => string = () => '') {
   const turns: any[] = [];
-  let cur: any = null;
+  let cur: any = null, model: any = null;
   const open = (id: string, at: number) => (cur = turns[turns.push({ id: `file-${id}`, status: 'completed', items: [], askedAt: at, lastAt: at }) - 1]);
   const push = (m: any, item: any) => (cur || open(m.id, m.time?.created || 0)).items.push(item);
   for (const m of msgs) {
@@ -159,6 +188,7 @@ export function historyTurns(msgs: any[], cwd: string, threadId: string, agentOf
       case 'user': open(m.id, m.time?.created || 0).items.push({ type: 'userMessage', id: m.id, content: [{ type: 'text', text: promptText(m) }] }); break;
       case 'assistant': {
         const n = { text: 0, reasoning: 0 };
+        model = m.model;
         for (const c of m.content || []) {
           if (c?.type === 'text') { const k = n.text++; if (c.text?.trim()) push(m, { type: 'agentMessage', id: `${m.id}:t${k}`, text: c.text, status: 'completed' }); }
           else if (c?.type === 'reasoning') { const k = n.reasoning++; if (c.text?.trim()) push(m, { type: 'reasoning', id: `${m.id}:r${k}`, content: [c.text], status: 'completed' }); }
@@ -188,9 +218,15 @@ export function historyTurns(msgs: any[], cwd: string, threadId: string, agentOf
       case 'idle':
         if (!cur) continue;
         cur.status = TURN_STATUS[m.outcome] || 'completed';
-        if (m.outcome === 'failed' && m.error?.message) cur.error = { message: m.error.message }; else delete cur.error;
+        if (m.outcome === 'failed' && m.error?.message) cur.error = runError(m.error, model); else delete cur.error;
         break;
-      default: continue; // system notices, agent/model/location switches
+      // Picking a model is not activity, so the turn keeps its end time.
+      case 'model-switched': {
+        const it = modelChange(m.id, m.previous, m.model);
+        if (it) cur?.items.push(it);
+        continue;
+      }
+      default: continue; // system notices, agent/location switches
     }
     const at = m.time?.completed || m.time?.created || 0;
     if (cur && at > (cur.lastAt || 0)) cur.lastAt = at;
@@ -295,7 +331,7 @@ function modelRef(name?: string): Model | null {
   if (at < 1 || at === name.length - 1) throw new OpencodeError(`모델은 provider/id 형식이어야 합니다: ${name}`);
   return { providerID: name.slice(0, at), id: name.slice(at + 1) };
 }
-type Turn = { id: string; status: string; items: any[]; error?: { message: string } };
+type Turn = { id: string; status: string; items: any[]; error?: RunError };
 // A staged revert (Session.Revert): the user message it starts at and the files it put back. count is how many of the
 // user's messages it takes back, read once for the dashboard.
 type Revert = { messageID: string; files?: any[]; count?: number };
@@ -1114,15 +1150,15 @@ export class OpencodeBridge extends EventEmitter {
     s.settledRun = finished || s.outcome === 'failed' ? Symbol() : null;
     if (s.settledRun && !s.shells.size) this.emit('settled', s.id, s.settledRun);
   }
-  #settled(s: Sess, outcome: string, error?: string) {
+  #settled(s: Sess, outcome: string, error?: RunError) {
     const was = s.running;
     Object.assign(s, { running: false, outcome, updatedAt: Date.now(), idleAt: Date.now(), compacting: null });
     s.tools.clear();
     for (const r of [...this.#reqs.values()]) if (r.sessionId === s.id) this.#resolve(r);
     if (s.parentID) { s.turn = null; this.#tasksChanged(s.parentID); return; }
-    if (s.turn && error) s.turn.error = { message: error };
+    if (s.turn && error) s.turn.error = error;
     this.#pushStatus(s);
-    if (error) this.#notifySubs(s.id, 'error', { threadId: s.id, error: { message: error }, willRetry: false });
+    if (error) this.#notifySubs(s.id, 'error', { threadId: s.id, error, willRetry: false });
     this.#endTurn(s, TURN_STATUS[outcome] || 'completed');
     if (was) this.#recordSettledRun(s);
   }
@@ -1263,10 +1299,15 @@ export class OpencodeBridge extends EventEmitter {
         return;
       case 'session.archived': s.archived = true; this.#notifyAll('thread/archived', { threadId: s.id }); return;
       case 'session.unarchived': s.archived = false; this.#notifyAll('thread/unarchived', { threadId: s.id }); return;
-      case 'session.model.selected':
+      case 'session.model.selected': {
         if (d.model) s.model = sessionModel(d.model);
         this.#notifyAll('thread/settings/updated', { threadId: s.id, threadSettings: { model: s.model?.id, modelProvider: s.model?.providerID, effort: s.model?.variant } });
+        // History names the message after its event. At rest there is no turn to put it in, and it must not start one.
+        const it = s.parentID ? null : modelChange(String(e.id || '').replace(/^evt_/, 'msg_'), d.previous, d.model);
+        if (it && s.turn) this.#item(s, 'item/completed', it);
+        else if (it) this.#notifySubs(s.id, 'thread/model/changed', { threadId: s.id, item: it });
         return;
+      }
       case 'session.agent.selected': s.agent = d.agent || s.agent; return;
       case 'session.usage.updated':
         // These are cumulative snapshots, not deltas. Subscription calls can report tokens but no cost.
@@ -1286,7 +1327,7 @@ export class OpencodeBridge extends EventEmitter {
         return;
       case 'session.execution.started': this.#began(s); return;
       case 'session.execution.succeeded': this.#settled(s, 'succeeded'); return;
-      case 'session.execution.failed': this.#settled(s, 'failed', d.error?.message || '오류로 실행이 끝났습니다'); return;
+      case 'session.execution.failed': this.#settled(s, 'failed', runError(d.error, s.model)); return;
       case 'session.execution.interrupted': this.#settled(s, 'interrupted'); return;
     }
     // The rest is the content of a run; a child session's run shows only in its parent's agents tab.
@@ -1375,7 +1416,7 @@ export class OpencodeBridge extends EventEmitter {
         }
         return;
       }
-      case 'session.step.failed': if (s.turn && d.error && d.error.type !== 'aborted') s.turn.error = { message: String(d.error.message || '오류') }; return;
+      case 'session.step.failed': if (s.turn && d.error && d.error.type !== 'aborted') s.turn.error = runError(d.error, s.model); return;
       case 'session.retry.scheduled':
         this.#notifySubs(s.id, 'error', { threadId: s.id, error: { message: `${d.error?.message || '오류'} · ${d.attempt || 1}번째 다시 시도합니다` }, willRetry: true });
         return;

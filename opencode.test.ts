@@ -125,7 +125,7 @@ test('unfinished, failed and empty questions do not create a user answer', async
 // A bridge on a fixture opencode server: `route` answers the session-specific reads, `emit` pushes an event.
 async function withBridge(sessions: object[], route: (url: URL, init?: RequestInit) => Response | null, run: (ctx: {
   bridge: any; client: any; sent: { method: string; params: any }[];
-  emit: (type: string, data: object) => Promise<void>; tick: (ms: number) => Promise<void>;
+  emit: (type: string, data: object) => Promise<void>; push: (event: object) => Promise<void>; tick: (ms: number) => Promise<void>;
 }) => Promise<void>) {
   let stream!: ReadableStreamDefaultController<Uint8Array>;
   const events = new ReadableStream<Uint8Array>({ start(controller) { stream = controller; } });
@@ -152,12 +152,13 @@ async function withBridge(sessions: object[], route: (url: URL, init?: RequestIn
     const sent: { method: string; params: any }[] = [];
     const client = bridge.addClient({ close() {}, send(raw) { sent.push(JSON.parse(raw)); } });
     await client.ready;
-    const emit = async (type: string, data: object) => {
-      stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type, data })}\n\n`));
+    const push = async (event: object) => {
+      stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
       await flush();
     };
+    const emit = (type: string, data: object) => push({ type, data });
     const tick = async (ms: number) => { jest.advanceTimersByTime(ms); await flush(); };
-    await run({ bridge, client, sent, emit, tick });
+    await run({ bridge, client, sent, emit, push, tick });
     bridge.removeClient(client);
   } finally {
     jest.useRealTimers();
@@ -516,4 +517,106 @@ test('catalog reads name a location, so the service never opens its home directo
     expect(directory).not.toBe(homedir());
   }
   expect(reads.find((url) => url.pathname === '/api/command')?.searchParams.get('location[directory]')).toBe(CATALOG_DIR);
+});
+
+const opus = { providerID: 'anthropic', id: 'claude-opus-5-5', variant: 'high' };
+const astra = { providerID: 'openai', id: 'gpt-6.3-astra', variant: 'high' };
+const refusal = (detail = '') => ({ type: 'provider.content-filter', message: `Provider blocked the response${detail && `: ${detail}`}` });
+
+test('a model change shows once, where it happened, and a new effort does not', async () => {
+  const { historyTurns } = await import('./opencode');
+  const { Store } = await import('./app/store.js');
+  const session = { id: 's', title: '세션', location: { directory: '/project' }, model: opus, time: { created: 1, updated: 1 } };
+  await withBridge([session], (url) => {
+    if (url.pathname === '/api/model') return Response.json({ data: [] });
+    if (/\/(permission|form|inbox)$/.test(url.pathname)) return Response.json({ data: [] });
+    return null;
+  }, async ({ bridge, client, sent, emit, push }) => {
+    await bridge.message(client, JSON.stringify({ id: 1, method: 'thread/resume', params: { threadId: 's' } }));
+    const select = (id: string, model: object, previous?: object) => push({ id, type: 'session.model.selected', data: { sessionID: 's', model, previous } });
+    const changes = () => sent.filter((m) => m.params?.item?.type === 'modelChange').map((m) => [m.method, m.params.item.id, m.params.item.from, m.params.item.to]);
+
+    await select('evt_first', opus);
+    await select('evt_effort', { ...opus, variant: 'max' }, opus);
+    expect(changes()).toEqual([]);
+    // At rest it must not look like a running turn.
+    await select('evt_rest', astra, opus);
+    expect(changes()).toEqual([['thread/model/changed', 'msg_rest', 'anthropic/claude-opus-5-5', 'openai/gpt-6.3-astra']]);
+    expect(sent.some((m) => m.method === 'turn/started')).toBe(false);
+    await emit('session.execution.started', { sessionID: 's' });
+    await select('evt_run', opus, astra);
+    expect(changes().at(-1)).toEqual(['item/completed', 'msg_run', 'openai/gpt-6.3-astra', 'anthropic/claude-opus-5-5']);
+  });
+
+  // The saved copy has the live one's id, so the row is not doubled when both are read.
+  const at = Date.parse('2026-12-23T14:59:00');
+  const turns = historyTurns([
+    { type: 'user', id: 'u', text: '질문', time: { created: at } },
+    { type: 'assistant', id: 'a', model: opus, content: [{ type: 'text', text: '답' }], time: { created: at, completed: at } },
+    { type: 'idle', id: 'i', outcome: 'succeeded', time: { created: at } },
+    { type: 'model-switched', id: 'msg_effort', model: { ...opus, variant: 'max' }, previous: opus, time: { created: at + 9e6 } },
+    { type: 'model-switched', id: 'msg_rest', model: astra, previous: opus, time: { created: at + 9e6 } },
+  ], '', 's');
+  expect(turns[0].lastAt).toBe(at);
+  const T = { id: 's', turns };
+  const store = Object.assign(Object.create(Store.prototype), { s: { threads: new Map([['s', T]]) }, historyReads: new Map(), emit() {} });
+  store.onNote({ method: 'thread/model/changed', params: { threadId: 's', item: turns[0].items.at(-1) } });
+  expect(viewItems(T).slice(-2).map((r) => r.isTime || r.text)).toEqual([true, '모델 변경: claude-opus-5-5 → gpt-6.3-astra']);
+});
+
+test('a policy refusal names its area, reason and model, live and in saved history; other errors stay plain', async () => {
+  const { historyTurns } = await import('./opencode');
+  const saved = (error: object) => historyTurns([
+    { type: 'user', id: 'u', text: '질문' }, { type: 'assistant', id: 'a', model: opus, content: [], error },
+    { type: 'idle', id: 'i', outcome: 'failed', error },
+  ], '', 's')[0].error;
+  const model = 'anthropic/claude-opus-5-5';
+  const why = 'This request was blocked. See https://example.com/a. (details)';
+  const cyber = { area: '사이버 보안', reason: why, model, retry: true };
+  expect(saved(refusal(`${why} (cyber)`))).toEqual({ message: `정책 차단 · 사이버 보안 · ${why}`, policy: cyber });
+  expect(saved(refusal('bio')).policy).toEqual({ area: '생물학·생명과학', reason: '', model, retry: true });
+  expect(saved(refusal('Why (reasoning_extraction)')).policy).toEqual({ area: '추론 과정 출력', reason: 'Why', model, retry: false });
+  // A category this version does not know stays readable in the reason.
+  expect(saved(refusal('Why (new_area)')).policy).toEqual({ area: '', reason: 'Why (new_area)', model, retry: true });
+  expect(saved(refusal())).toEqual({ message: '정책 차단', policy: { area: '', reason: '', model, retry: true } });
+  expect(saved({ type: 'provider.transport', message: 'WebSocket closed' })).toEqual({ message: 'WebSocket closed' });
+
+  const session = { id: 's', title: '세션', location: { directory: '/project' }, model: opus, time: { created: 1, updated: 1 } };
+  await withBridge([session], (url) => (/\/(permission|form|inbox)$/.test(url.pathname) || url.pathname === '/api/model' ? Response.json({ data: [] }) : null), async ({ bridge, client, sent, emit }) => {
+    await bridge.message(client, JSON.stringify({ id: 1, method: 'thread/resume', params: { threadId: 's' } }));
+    await emit('session.execution.started', { sessionID: 's' });
+    await emit('session.execution.failed', { sessionID: 's', error: refusal(`${why} (cyber)`) });
+    expect(sent.find((m) => m.method === 'turn/completed')?.params.turn.error.policy).toEqual(cyber);
+  });
+
+  // The toast leaves the long explanation to the conversation, and a refusal on screen to its card.
+  const { Store } = await import('./app/store.js');
+  const toasts: string[] = [];
+  const store = Object.assign(Object.create(Store.prototype), { s: { threads: new Map() }, shown: () => 'open', emit() {}, toast(text: string) { toasts.push(text); } });
+  for (const threadId of ['s', 'open']) for (const error of [saved(refusal(`${why} (cyber)`)), { message: 'WebSocket closed' }]) store.onNote({ method: 'error', params: { threadId, error, willRetry: false } });
+  expect(toasts).toEqual(['정책 차단 · 사이버 보안', 'WebSocket closed', 'WebSocket closed']);
+
+  const rows = (error: object) => viewItems({ turns: [{ id: 't', status: 'failed', items: [], error }] });
+  expect(rows(saved(refusal(`${why} (cyber)`))).at(-1)).toMatchObject({ isPolicy: true, title: '정책 차단 · 사이버 보안', text: why, retry: true, hint: '' });
+  expect(rows(saved(refusal('reasoning_extraction'))).at(-1).hint).toContain('요청 내용을 바꿔서');
+  expect(rows({ message: 'WebSocket closed' }).at(-1)).toMatchObject({ isError: true, text: 'WebSocket closed' });
+});
+
+test('a retry changes the model before it sends, and sends nothing when the change fails', async () => {
+  const { Store } = await import('./app/store.js');
+  const run = async (current: string, fail = '') => {
+    const calls: [string, any][] = [];
+    const T = { id: 's', turns: [], subscribed: true, status: { type: 'systemError' }, settings: { model: current } };
+    const store = Object.assign(Object.create(Store.prototype), {
+      s: { threads: new Map([['s', T]]) }, shown: () => 's', emit() {}, toast(text: string) { calls.push(['toast', text]); },
+      c: { request: async (method: string, params: any) => { calls.push([method, params.model || params.input?.[0].text]); if (method === fail) throw new Error('끊김'); return {}; } },
+    });
+    await store.retryWith('s', 'openai/gpt-6.3-astra').catch(() => {});
+    return calls;
+  };
+  const change = ['thread/settings/update', 'openai/gpt-6.3-astra'], send = ['turn/start', '마지막 요청을 이어서 진행해 주세요.'];
+  expect(await run('anthropic/claude-opus-5-5')).toEqual([change, send] as any);
+  expect(await run('openai/gpt-6.3-astra')).toEqual([send] as any);
+  expect(await run('anthropic/claude-opus-5-5', 'thread/settings/update')).toEqual([change, ['toast', '설정을 바꾸지 못했습니다: 끊김']] as any);
+  expect(await run('openai/gpt-6.3-astra', 'turn/start')).toEqual([send, ['toast', '다시 시도하지 못했습니다: 끊김']] as any);
 });

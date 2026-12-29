@@ -447,9 +447,9 @@ html[data-vt]::view-transition-old(root),html[data-vt]::view-transition-new(root
 <div data-tl="1" onScroll="{{ onTlScroll }}" style="flex:1;overflow:auto;min-height:0">
 <div class="mc-conversation">
 <sc-if value="{{ hasEarlier }}"><button type="button" class="btn btn-secondary" style="align-self:center;min-height:44px;font-size:13px" onClick="{{ showEarlier }}">이전 대화 보기</button></sc-if>
-<sc-for list="{{ earlierItems }}" as="it"><dc-import name="McItem" it="{{ it }}" agent-name="{{ agentName }}" on-image="{{ openImage }}" on-open="{{ openHere }}" on-user="{{ onUserMsg }}" on-agent="{{ openAgentResult }}" on-steps="{{ toggleSteps }}" hint-size="100%,36px"></dc-import></sc-for>
+<sc-for list="{{ earlierItems }}" as="it"><dc-import name="McItem" it="{{ it }}" agent-name="{{ agentName }}" on-image="{{ openImage }}" on-open="{{ openHere }}" on-user="{{ onUserMsg }}" retry="{{ policyRetry }}" on-agent="{{ openAgentResult }}" on-steps="{{ toggleSteps }}" hint-size="100%,36px"></dc-import></sc-for>
 <sc-if value="{{ selNotSubNote }}"><div style="border-radius:var(--r);background:var(--tint);padding:8px 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--fg2)"><span style="flex:1">구독하지 않은 세션이라 실시간 알림이 오지 않고, 승인 요청은 자동으로 거절됩니다.</span><button class="btn btn-secondary" onClick="{{ subscribeSel }}" style="min-height:36px;font-size:12.5px;color:var(--fg)">구독</button></div></sc-if>
-<sc-for list="{{ selItems }}" as="it" hint-placeholder-count="6"><dc-import name="McItem" it="{{ it }}" agent-name="{{ agentName }}" on-image="{{ openImage }}" on-open="{{ openHere }}" on-user="{{ onUserMsg }}" on-agent="{{ openAgentResult }}" on-steps="{{ toggleSteps }}" hint-size="100%,36px"></dc-import></sc-for>
+<sc-for list="{{ selItems }}" as="it" hint-placeholder-count="6"><dc-import name="McItem" it="{{ it }}" agent-name="{{ agentName }}" on-image="{{ openImage }}" on-open="{{ openHere }}" on-user="{{ onUserMsg }}" retry="{{ policyRetry }}" on-agent="{{ openAgentResult }}" on-steps="{{ toggleSteps }}" hint-size="100%,36px"></dc-import></sc-for>
 <sc-for list="{{ steerRows }}" as="p"><div class="mc-prompt mc-pending" role="group" aria-label="에이전트에게 아직 전달되지 않은 메시지">
 <span class="mc-pending-head"><span class="mc-pending-spin" aria-hidden="true"></span>끼어들기 대기 중<small>{{ p.when }}</small></span>
 <sc-if value="{{ p.hasSkills }}"><div class="mc-pending-skills"><sc-for list="{{ p.skills }}" as="k"><span>스킬 <b>{{ k.name }}</b></span></sc-for></div></sc-if>
@@ -1835,6 +1835,27 @@ class Component extends DCLogic {
     this.followTimeline();
     this.setState((s) => ({ v: s.v + 1 }));
   }
+  // A request a provider's policy refused, offered to another model from its card: the one picked there, else the one the
+  // session has moved to since, else the first starred one. With none of these the user picks first.
+  policyRetry(T, items) {
+    const it = items.findLast((x) => x.isPolicy), s = this.state, st = this.store;
+    if (!it?.retry || it.key !== `err-${T.turns.at(-1)?.id}` || T.archived || T.revert || T.status?.type === 'active') return null;
+    const models = st.s.models.filter((m) => m.id !== it.model);
+    const pick = s.retryPick?.key === it.key ? [s.retryPick.model] : [T.settings?.model, ...(s.favModels || [])];
+    const model = pick.find((id) => models.some((m) => m.id === id)) || '', busy = s.retrying === T.id;
+    return {
+      key: it.key, model, busy, logo: modelLogo(model), off: busy || !model || st.s.conn.state !== 'open', label: busy ? '보내는 중…' : '다시 시도',
+      groups: groupModels(models).map(({ label, items: list }) => ({ label, items: list.map((m) => ({ id: m.id, label: m.displayName || m.id })) })),
+      onModel: (e) => this.setState({ retryPick: { key: it.key, model: e.target.value } }),
+      onRun: async () => {
+        if (this.state.retrying) return;
+        this.setState({ retrying: T.id });
+        this.followTimeline();
+        try { await st.retryWith(T.id, model); } catch {}
+        finally { this.setState({ retrying: null }); }
+      },
+    };
+  }
   async forkAt(um) {
     this.setState({ umenu: null });
     let id;
@@ -2888,7 +2909,7 @@ class Component extends DCLogic {
       const waitingForHistory = empty && !T.historyLoaded;
       const notSubscribed = !T.subscribed && !T.archived && !sessionPending && !waitingForHistory;
       Object.assign(vals, {
-        sel, ...this.timelineRows(T, items), selItemsEmpty: empty && !!T.historyLoaded, agentName: personal ? vals.botName : 'opencode', onUserMsg: this.openUserMenu,
+        sel, ...this.timelineRows(T, items), selItemsEmpty: empty && !!T.historyLoaded, agentName: personal ? vals.botName : 'opencode', onUserMsg: this.openUserMenu, policyRetry: this.policyRetry(T, items),
         waitingForHistory, sessionPending,
         historyMessage: sessionPending ? '대화 기록을 불러오는 중…' : '대화 기록을 불러오지 못했습니다.',
         retryHistory: !sessionPending && waitingForHistory ? () => this.openSession(T.id, false) : null,

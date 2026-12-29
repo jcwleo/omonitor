@@ -86,9 +86,18 @@
 .mc-it-copy:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .mc-it-copy[data-result="ok"]{color:var(--add-fg)}
 .mc-it-copy[data-result="error"]{color:var(--err-fg)}
+.mc-it-policy{display:flex;flex-direction:column;gap:5px;min-width:0;padding:10px 12px;border-radius:var(--r-md);background:var(--warn-tint);font:400 13px/1.5 var(--font-body);color:var(--fg)}
+.mc-it-policy-head{display:flex;align-items:center;gap:7px;font-weight:600}
+.mc-stream-item .mc-it-policy-head .mc-symbol{width:16px;height:16px;flex:none;color:var(--warn);stroke-width:1.8}
+.mc-it-policy p{margin:0;word-break:keep-all;overflow-wrap:anywhere}
+.mc-it-policy-by{font-size:12.5px;color:var(--fg2)}
+.mc-it-policy-acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.mc .mc-it-policy-acts .mc-model-select{flex:1 1 190px;max-width:320px}
+.mc .mc-it-policy-acts select{min-height:36px}
+.mc-it-policy-acts .btn{flex:none;min-height:36px;font-size:13px}
 .mc .mc-it-card,.mc .mc-it-preview,.mc .mc-it-mono,.mc .mc-it-cmd-text,.mc .mc-it-cwd,.mc .mc-it-file-path,.mc .mc-it-file-dir,.mc .mc-it-file-name,.mc .mc-it-img-link{overscroll-behavior:auto}
 .mc .mc-it-diff-flat{overscroll-behavior-y:auto}
-@media (pointer:coarse){.mc-it-row-btn,.mc-it-cmd-head,.mc-it-more,.mc-it-copy{min-height:44px}}
+@media (pointer:coarse){.mc-it-row-btn,.mc-it-cmd-head,.mc-it-more,.mc-it-copy,.mc .mc-it-policy-acts select,.mc-it-policy-acts .btn{min-height:44px}}
 </style>
 </helmet>
 <div class="mc-stream-item" style="display:flex;flex-direction:column;gap:6px;min-width:0;margin-left:{{ nestM }};padding-left:{{ nestP }};border-left:{{ nestB }}">
@@ -158,6 +167,23 @@
 </button></sc-if>
 <sc-if value="{{ it.isCompact }}"><div style="animation:{{ anim }};font-size:12.5px;color:var(--fg3);display:flex;gap:6px;align-items:center;font-family:var(--font-body)"><span style="flex:1;height:1px;background:var(--line)"></span>{{ it.text }}<span style="flex:1;height:1px;background:var(--line)"></span></div></sc-if>
 <sc-if value="{{ it.isError }}"><div style="animation:{{ anim }};border-radius:var(--r-md);background:var(--err-tint);padding:7px 10px;font-size:12.5px;line-height:1.45;color:var(--err-fg);font-family:var(--font-body)">{{ it.text }}</div></sc-if>
+<sc-if value="{{ it.isPolicy }}"><div class="mc-it-policy" role="group" aria-label="{{ it.title }}" style="animation:{{ anim }}">
+<div class="mc-it-policy-head"><svg class="mc-symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6Z M12 8v4.5 M12 16h.01"></path></svg><span>{{ it.title }}</span></div>
+<p class="mc-it-policy-by">{{ it.by }}</p>
+<sc-if value="{{ it.text }}"><p>{{ it.text }}</p></sc-if>
+<sc-if value="{{ it.hint }}"><p>{{ it.hint }}</p></sc-if>
+<sc-if value="{{ canRetry }}"><div class="mc-it-policy-acts">
+<div class="mc-model-select">
+<svg class="mc-model-logo" aria-hidden="true" viewBox="0 0 24 24"><use href="{{ retry.logo }}"></use></svg>
+<select aria-label="다시 시도할 모델" value="{{ retry.model }}" disabled="{{ retry.busy }}" onChange="{{ retry.onModel }}">
+<option value="">모델 선택…</option>
+<sc-for list="{{ retry.groups }}" as="g"><optgroup label="{{ g.label }}"><sc-for list="{{ g.items }}" as="m"><option value="{{ m.id }}">{{ m.label }}</option></sc-for></optgroup></sc-for>
+</select>
+<svg class="mc-symbol mc-model-down" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></svg>
+</div>
+<button type="button" class="btn btn-secondary" disabled="{{ retry.off }}" title="이 모델로 바꾸고 이어서 진행하라는 메시지를 보냅니다" onClick="{{ retry.onRun }}">{{ retry.label }}</button>
+</div></sc-if>
+</div></sc-if>
 <sc-if value="{{ it.isCmd }}">
 <div class="mc-it-card mc-it-cmd" data-failed="{{ cmdFailed }}" style="animation:{{ anim }}">
 <button type="button" class="mc-it-cmd-head" disabled="{{ noLines }}" aria-expanded="{{ cmdExpanded }}" data-press="row" onClick="{{ toggle }}">
@@ -348,6 +374,8 @@ class Component extends DCLogic {
       toggleSteps: () => this.props.onSteps?.(it.key), stepsRot: it.open ? '180deg' : '0deg',
       nestM: it.inSteps ? '9px' : '0', nestP: it.inSteps ? '10px' : '0', nestB: it.inSteps ? '1px solid var(--line2)' : 'none',
       agentLabel: this.props.agentName || 'agent',
+      // retry: the model picker of the refused request this session stopped at; earlier ones only say what happened.
+      retry: this.props.retry || {}, canRetry: !!it.isPolicy && this.props.retry?.key === it.key,
       userLabel: this.props.userLabel || '나',
       // onUser (opencode2): a tap or Enter on one of the user's messages opens its actions. A tap that ends a text
       // selection in it, or lands on a picture, is left alone.

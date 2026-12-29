@@ -689,6 +689,14 @@ export class MockClient {
   }
   _genericScript(t, turn, text) {
     if (/백그라운드/.test(text)) return this._bgScript(t, turn);
+    // "정책 차단" is refused as Claude's safety filter does it; "추론 과정" in it plays one no other model helps with.
+    if (/정책 차단/.test(text)) {
+      const reword = /추론 과정/.test(text), area = reword ? '추론 과정 출력' : '사이버 보안';
+      const reason = reword ? 'This request asks for the model’s reasoning.' : 'This request triggered restrictions on violative cyber content and was blocked under Anthropic\'s Usage Policy. To learn more, see https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback.';
+      const error = { message: `정책 차단 · ${area} · ${reason}`, policy: { area, reason, model: t.settings.model, retry: !reword } };
+      this._run(t, [[900, () => this._item(t, turn, think('요청 파악'), true)], [900, () => { this._notify('error', { threadId: t.id, error, willRetry: false }); this._endTurn(t, turn, 'failed', error); }]]);
+      return;
+    }
     this._run(t, [
       [900, () => this._item(t, turn, think(`요청 파악: ${text.slice(0, 60)}`), true)],
       [1300, () => { const it = dyn('read', { path: 'README.md' }, '82 lines'); this._startItem(t, turn, it); setTimeout(() => this._doneItem(t, turn, it), 900 / Math.max(this.speed, 0.2)); }],
@@ -845,10 +853,15 @@ export class MockClient {
       return {};
     },
     'thread/settings/update'({ threadId, model, effort }) {
-      const t = this._th(threadId);
+      const t = this._th(threadId), from = t.settings.model;
       if (model) t.settings = { model, effort: this.models.find((m) => m.id === model)?.defaultReasoningEffort };
       if (effort) t.settings.effort = effort;
       this._notify('thread/settings/updated', { threadId, threadSettings: t.settings }, false);
+      if (model && model !== from && t.turns.length) {
+        const item = { type: 'modelChange', id: nid('it'), status: 'completed', from, to: model }, turn = this._curTurn(t);
+        if (turn) this._item(t, turn, item, true);
+        else { t.turns.at(-1).items.push(item); this._notify('thread/model/changed', { threadId, item }); }
+      }
       return {};
     },
     'model/list'() { return { data: this.catalogReady ? this.models : [], nextCursor: null }; },
